@@ -20,8 +20,8 @@ main-side IdleReadyTimeout removal + bubble-retract fix — do not touch
 | ID | Task | Notes |
 |----|------|--------|
 | RSVP-CORE | `:reader` module + `RsvpEngine` (tokenizer, slides/phrases/lines/sentences, delay, ORP) + `TokenIndexMap` | Step 2 — done on branch. Pure Kotlin, no Android APIs. |
-| RSVP-ENGINE | `WordPlayer` + clock/speaker contracts + WPM timer driver + `SpeechProvider` speaker adapter | Step 3 — in progress on branch. |
-| RSVP-PROVIDER | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` | Step 4 — enables word sync when the engine fires it. |
+| RSVP-ENGINE | `WordPlayer` + clock/speaker contracts + WPM timer driver + `SpeechProvider` speaker adapter | Step 3 — done on branch. |
+| RSVP-PROVIDER | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` | Step 4 — in progress on branch. Enables word sync when the engine fires it. |
 | RSVP-SETTINGS | `bubbleMode` pref (`speak`/`fast_read`) + Settings control (Core toggles card) | Step 5 — one shared setting with the bubble menu toggle. |
 | RSVP-LITE | `ReaderViewModel` + Lite overlay panel (topbar/bottom bar, 2 styles, gestures) | Step 6 — panel launch from bubble is step 9 (blocked). |
 | RSVP-READ-TAB | Read tab (bottom bar, left of Speak) + `ReadScreen` Full reader | Step 7 — explicit tab mapping (see `SeeLessAppRoot` `else` trap). |
