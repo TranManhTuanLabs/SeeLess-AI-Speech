@@ -14,7 +14,7 @@ import java.util.UUID
 // WordPlayer: one shared word pointer, two drivers (WPM timer / speech).
 // Ported from TransPeek-Windows WordPlayer: pause keeps the pointer, resume
 // re-speaks the phrase containing the current word, seek restarts pacing.
-class WordPlayer(
+class DefaultWordPlayer(
     private val scope: CoroutineScope,
     private val clock: WordPlayerClock,
     private val speaker: WordPlayerSpeaker,

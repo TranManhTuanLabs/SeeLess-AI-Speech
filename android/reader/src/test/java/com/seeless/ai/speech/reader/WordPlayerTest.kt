@@ -93,7 +93,7 @@ class WordPlayerTest {
     @Test
     fun `timer advances by slide and finishes`() = runTest {
         val clock = FakeClock()
-        val player = WordPlayer(this, clock, FakeSpeaker())
+        val player = DefaultWordPlayer(this, clock, FakeSpeaker())
         player.load(input())
         player.play()
         advanceUntilIdle()
@@ -114,7 +114,7 @@ class WordPlayerTest {
     fun `speech advances by phrase and finishes`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker()
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.setSpeechEnabled(true)
         player.play()
@@ -138,7 +138,7 @@ class WordPlayerTest {
     fun `pause keeps the word and resume re-speaks the phrase`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker()
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.setSpeechEnabled(true)
         player.play()
@@ -157,7 +157,7 @@ class WordPlayerTest {
     @Test
     fun `seek moves the pointer and restarts pacing`() = runTest {
         val clock = FakeClock()
-        val player = WordPlayer(this, clock, FakeSpeaker())
+        val player = DefaultWordPlayer(this, clock, FakeSpeaker())
         player.load(input())
         player.play()
         advanceUntilIdle()
@@ -175,7 +175,7 @@ class WordPlayerTest {
     fun `stale speechEnded after seek is ignored`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker()
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.setSpeechEnabled(true)
         player.play()
@@ -193,7 +193,7 @@ class WordPlayerTest {
     fun `speech failure falls back to timer for that unit`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker().apply { speakResult = false }
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.setSpeechEnabled(true)
         player.play()
@@ -210,7 +210,7 @@ class WordPlayerTest {
     @Test
     fun `line advance mode moves by line`() = runTest {
         val clock = FakeClock()
-        val player = WordPlayer(this, clock, FakeSpeaker())
+        val player = DefaultWordPlayer(this, clock, FakeSpeaker())
         player.load(input(advanceBy = WordPlayerAdvance.Line))
         player.play()
         advanceUntilIdle()
@@ -223,7 +223,7 @@ class WordPlayerTest {
     fun `setSpeechEnabled switches driver while playing`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker()
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.play()
         advanceUntilIdle()
@@ -237,7 +237,7 @@ class WordPlayerTest {
     @Test
     fun `play after finish restarts from word zero`() = runTest {
         val clock = FakeClock()
-        val player = WordPlayer(this, clock, FakeSpeaker())
+        val player = DefaultWordPlayer(this, clock, FakeSpeaker())
         player.load(input())
         player.play()
         advanceUntilIdle()
@@ -257,7 +257,7 @@ class WordPlayerTest {
     fun `onRangeStart advances the word inside the phrase`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker()
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.setSpeechEnabled(true)
         player.play()
@@ -279,7 +279,7 @@ class WordPlayerTest {
     fun `no range in the first phrase latches to phrase mode`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker()
-        val player = WordPlayer(this, clock, speaker)
+        val player = DefaultWordPlayer(this, clock, speaker)
         player.load(input())
         player.setSpeechEnabled(true)
         player.play()
@@ -298,7 +298,7 @@ class WordPlayerTest {
     @Test
     fun `next and previous sentence seek`() = runTest {
         val clock = FakeClock()
-        val player = WordPlayer(this, clock, FakeSpeaker())
+        val player = DefaultWordPlayer(this, clock, FakeSpeaker())
         player.load(input())
         player.seekToNextSentence()
         assertEquals(3, player.currentWordIndex.value)

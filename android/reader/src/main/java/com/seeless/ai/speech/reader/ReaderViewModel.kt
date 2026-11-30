@@ -53,7 +53,7 @@ class ReaderViewModel(
     private val speaker: WordPlayerSpeaker,
 ) {
     private val clock = CoroutineTicker(scope)
-    private val player: WordPlayer = WordPlayer(scope, clock, speaker)
+    private val player: WordPlayer = DefaultWordPlayer(scope, clock, speaker)
 
     private val _settings = MutableStateFlow(ReaderSettings())
     val settings: StateFlow<ReaderSettings> = _settings.asStateFlow()

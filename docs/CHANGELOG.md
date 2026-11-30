@@ -30,6 +30,9 @@
   offsets), `WordPlayerTest` (timer/speech advance, pause/resume, seek,
   stale callbacks, fallback, sentence seek, rate mapping) with fake clock
   and speaker
+- **Fix:** `WordPlayer` implementation renamed to `DefaultWordPlayer` — it
+  redeclared the interface name (self-implementation cycle), breaking the
+  build (`Tests` #17 / `Build` #18 red on the same cause)
 - **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
   `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
 - **Not merged, not device-tested.** Bubble wiring blocked until the
