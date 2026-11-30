@@ -54,6 +54,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
 
+      # gradlew lost its executable bit in the Drive ZIP + snapshot push
+      # (neither preserves file modes) — restore it on every run.
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
       # Always use the wrapper, never a global Gradle install.
       - name: Run unit tests
         run: ./gradlew testDebugUnitTest --stacktrace

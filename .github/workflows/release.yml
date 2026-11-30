@@ -60,6 +60,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v3
 
+      # gradlew lost its executable bit in the Drive ZIP + snapshot push
+      # (neither preserves file modes) — restore it on every run.
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
       # Always use the wrapper, never a global Gradle install.
       - name: Build release AAB and APK
         run: ./gradlew :app:bundleRelease :app:assembleRelease --stacktrace
