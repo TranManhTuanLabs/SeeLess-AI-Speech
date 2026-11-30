@@ -7,15 +7,17 @@ import org.junit.Test
 class IdleReadyTimeoutTest {
 
     @Test
-    fun timer_runs_only_in_idle_ready_window() {
-        assertTrue(
+    fun timer_disabled_while_m1_lock_off() {
+        // M1 lock: ENABLED=false, so the timer never runs, even in the Idle/Ready window.
+        assertFalse(IdleReadyTimeoutPolicy.ENABLED)
+        assertFalse(
             IdleReadyTimeoutPolicy.shouldRunTimer(
                 hasUsableActiveText = true,
                 speech = SpeechSessionState.Completed,
                 bubbleVisible = true,
             )
         )
-        assertTrue(
+        assertFalse(
             IdleReadyTimeoutPolicy.shouldRunTimer(
                 hasUsableActiveText = true,
                 speech = SpeechSessionState.Idle,
@@ -38,16 +40,16 @@ class IdleReadyTimeoutTest {
         )
         assertFalse(
             IdleReadyTimeoutPolicy.shouldRunTimer(
-                hasUsableActiveText = true,
+                hasUsableActiveText = false,
                 speech = SpeechSessionState.Completed,
-                bubbleVisible = false,
+                bubbleVisible = true,
             )
         )
         assertFalse(
             IdleReadyTimeoutPolicy.shouldRunTimer(
-                hasUsableActiveText = false,
+                hasUsableActiveText = true,
                 speech = SpeechSessionState.Completed,
-                bubbleVisible = true,
+                bubbleVisible = false,
             )
         )
     }
