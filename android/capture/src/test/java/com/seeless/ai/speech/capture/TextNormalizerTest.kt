@@ -9,15 +9,9 @@ class TextNormalizerTest {
 
     @Test
     fun normalize_trimsAndCollapsesBlankLines() {
+        // Input with CRLF blank lines; normalize collapses them to one blank line.
         val input = "  Hello\r\n\r\n\r\nWorld  "
-        // In source we use real escapes
-        val real = "  Hello
-
-
-World  "
-        assertEquals("Hello
-
-World", TextNormalizer.normalize(real))
+        assertEquals("Hello\n\nWorld", TextNormalizer.normalize(input))
     }
 
     @Test
