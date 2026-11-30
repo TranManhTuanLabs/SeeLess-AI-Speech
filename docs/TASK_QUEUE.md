@@ -23,8 +23,8 @@ main-side IdleReadyTimeout removal + bubble-retract fix — do not touch
 | RSVP-ENGINE | `WordPlayer` + clock/speaker contracts + WPM timer driver + `SpeechProvider` speaker adapter | Step 3 — done on branch. |
 | RSVP-PROVIDER | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` | Step 4 — done on branch. Enables word sync when the engine fires it. |
 | RSVP-SETTINGS | `bubbleMode` pref (`speak`/`fast_read`) + Settings control (Core toggles card) | Step 5 — done on branch. One shared setting with the bubble menu toggle. |
-| RSVP-LITE | `ReaderViewModel` + Lite overlay panel (topbar/bottom bar, 2 styles, gestures) | Step 6 — in progress on branch. Panel launch from bubble is step 9 (blocked). |
-| RSVP-READ-TAB | Read tab (bottom bar, left of Speak) + `ReadScreen` Full reader | Step 7 — explicit tab mapping (see `SeeLessAppRoot` `else` trap). |
+| RSVP-LITE | `ReaderViewModel` + Lite overlay panel (topbar/bottom bar, 2 styles, gestures) | Step 6 — done on branch. Panel launch from bubble is step 9 (blocked). |
+| RSVP-READ-TAB | Read tab (bottom bar, left of Speak) + `ReadScreen` Full reader | Step 7 — in progress on branch. Explicit tab mapping (see `SeeLessAppRoot` `else` trap). |
 | RSVP-TESTS | Unit tests for `:reader` (tokenizer, TokenIndexMap, RsvpEngine, WordPlayer) | Step 8 — CI is the only build check (no Android SDK on this machine). |
 | RSVP-BUBBLE | Bubble wiring: tap-mode branch + expand-menu toggle row (first row, 2s dismiss) + Lite launch | Step 9 — **BLOCKED** on main-side fix (see above). |
 

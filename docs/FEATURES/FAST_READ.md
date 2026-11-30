@@ -79,7 +79,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 4. Provider range | `feat(tts): forward TextToSpeech.onRangeStart to SpeakListener` | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` |
 | 5. Settings mode | `feat(settings): add Smart Bubble For mode setting (Speak / Fast Read)` | `bubbleMode` pref + Settings control |
 | 6. Lite overlay | `feat(reader): add ReaderViewModel + Lite overlay panel (2 styles, gestures)` | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
-| 7. Read tab | — | Read tab + `ReadScreen` (Full reader) |
+| 7. Read tab | `feat(read): add Read tab with full reader (shared content + controls)` | Read tab + `ReadScreen` (Full reader) |
 | 8. Tests | — | Unit tests for `:reader` |
 | 9. Bubble wiring | **BLOCKED** — parent fixes main first (IdleReadyTimeout removal + bubble-retract bug); do not touch `SmartBubbleController` / `SmartSidebarOverlayManager` / `BubbleOverlayManager` / `BubbleAffordanceMapper` until told | Tap-mode branch + expand-menu toggle row + Lite launch from bubble |
 

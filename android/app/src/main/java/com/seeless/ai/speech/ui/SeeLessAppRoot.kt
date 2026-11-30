@@ -25,6 +25,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.VolumeUp
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.seeless.ai.speech.ui.home.HomeScreen
 import com.seeless.ai.speech.ui.plan.PlanScreen
+import com.seeless.ai.speech.ui.read.ReadScreen
 import com.seeless.ai.speech.ui.settings.SettingsScreen
 import com.seeless.ai.speech.ui.speak.SpeakScreen
 import com.seeless.ai.speech.ui.voice.VoiceScreen
@@ -61,6 +63,7 @@ private data class Dest(
 
 private val Tabs = listOf(
     Dest("Home", "SeeLess AI Speech", Icons.Filled.Home),
+    Dest("Read", "Read", Icons.Filled.MenuBook),
     Dest("Speak", "Speak", Icons.Filled.VolumeUp),
     Dest("Voices", "Voices", Icons.Filled.RecordVoiceOver),
     Dest("Settings", "Settings", Icons.Filled.Settings),
@@ -133,8 +136,11 @@ fun SeeLessAppRoot() {
                 }
             }
 
+            // Pager swipe is off on the Read tab: its own left/right swipes
+            // move between sentences (bottom nav still switches tabs).
             HorizontalPager(
                 state = pagerState,
+                userScrollEnabled = page != 1,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -147,10 +153,12 @@ fun SeeLessAppRoot() {
                         .background(rootBg)
                         .padding(bottom = floatingNavContentInset),
                 ) {
+                    // Explicit mapping for all 5 tabs (no else trap).
                     when (index) {
                         0 -> HomeScreen(showTopTitle = false)
-                        1 -> SpeakScreen(showTopTitle = false)
-                        2 -> VoiceScreen(showTopTitle = false)
+                        1 -> ReadScreen(showTopTitle = false)
+                        2 -> SpeakScreen(showTopTitle = false)
+                        3 -> VoiceScreen(showTopTitle = false)
                         else -> SettingsScreen(showTopTitle = false)
                     }
                 }

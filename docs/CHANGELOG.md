@@ -21,6 +21,10 @@
   swipe font size + sentence seek, WPM slider) + `LiteReaderOverlayManager`
   (centred `TYPE_APPLICATION_OVERLAY` window, auto-hide on finish); wired in
   `SeeLessApp` (bubble launch comes in step 9)
+- **Read tab:** `ReadScreen` (own `ReaderViewModel`, ActiveText auto-load
+  once + Reload, "Open Lite overlay" test path) + `ReaderContent` /
+  `ReaderControls` shared with the Lite panel; pager swipe off on the Read
+  tab so its own left/right swipes move between sentences
 - **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
   `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
 - **Not merged, not device-tested.** Bubble wiring blocked until the
