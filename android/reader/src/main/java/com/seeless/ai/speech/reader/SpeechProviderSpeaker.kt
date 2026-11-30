@@ -32,7 +32,7 @@ class SpeechProviderSpeaker(
 
     override suspend fun speak(
         text: String,
-        languageTag: String,
+        languageTag: String?,
         speechRate: Float,
         utteranceId: String,
     ): Boolean {

@@ -78,7 +78,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 3. WordPlayer | `feat(reader): add WordPlayer with timer and speech drivers` | `WordPlayer` + clock/speaker contracts + timer + `SpeechProvider` speaker adapter |
 | 4. Provider range | `feat(tts): forward TextToSpeech.onRangeStart to SpeakListener` | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` |
 | 5. Settings mode | `feat(settings): add Smart Bubble For mode setting (Speak / Fast Read)` | `bubbleMode` pref + Settings control |
-| 6. Lite overlay | — | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
+| 6. Lite overlay | `feat(reader): add ReaderViewModel + Lite overlay panel (2 styles, gestures)` | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
 | 7. Read tab | — | Read tab + `ReadScreen` (Full reader) |
 | 8. Tests | — | Unit tests for `:reader` |
 | 9. Bubble wiring | **BLOCKED** — parent fixes main first (IdleReadyTimeout removal + bubble-retract bug); do not touch `SmartBubbleController` / `SmartSidebarOverlayManager` / `BubbleOverlayManager` / `BubbleAffordanceMapper` until told | Tap-mode branch + expand-menu toggle row + Lite launch from bubble |
@@ -98,3 +98,9 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 - Device checks still owed after CI green: `onRangeStart` per engine
   (Google TTS vs others), gesture feel, Lite panel over Facebook on a
   weak-RAM device, WPM→speech-rate calibration by listening.
+- Speak while reading (reverse one-voice path): Speak flushes the reader's
+  audio at the engine and the reader falls back to its timer; the reader
+  does not pause itself. A proper takeover path is follow-up work, not this
+  branch.
+- ORP pivot is highlighted (orange char, centred) but the pivot column is
+  not yet a fixed ruler across slides — refinement, not a blocker.

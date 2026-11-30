@@ -28,6 +28,8 @@ import com.seeless.ai.speech.overlay.SmartBubbleController
 import com.seeless.ai.speech.playback.DefaultPlaybackController
 import com.seeless.ai.speech.playback.PlaybackController
 import com.seeless.ai.speech.playback.PlaybackForegroundService
+import com.seeless.ai.speech.reader.SpeechProviderSpeaker
+import com.seeless.ai.speech.ui.lite.LiteReaderOverlayManager
 import com.seeless.ai.speech.providersandroid.AndroidTtsEngineDiscovery
 import com.seeless.ai.speech.providersandroid.AndroidTtsSpeechProvider
 import com.seeless.ai.speech.providersapi.DefaultProviderResolver
@@ -64,6 +66,7 @@ class SeeLessApp : Application() {
     lateinit var playbackController: PlaybackController
         private set
     lateinit var smartBubbleController: SmartBubbleController
+    lateinit var liteReaderOverlay: LiteReaderOverlayManager
     lateinit var entitlementResolver: EntitlementResolver
     private lateinit var sidebarOverlay: SmartSidebarOverlayManager
         private set
@@ -193,6 +196,14 @@ class SeeLessApp : Application() {
         )
         sidebarOverlay = overlay
         smartBubbleController = bubbleController
+        // Lite reader overlay (Fast Read): same provider as Speak, one voice
+        // via onSpeechStarting; bubble launch wiring comes in a later step.
+        liteReaderOverlay = LiteReaderOverlayManager(
+            context = this,
+            speaker = SpeechProviderSpeaker(speechProvider),
+            scope = appScope,
+            onSpeechStarting = { playbackController.stop() },
+        )
         entitlementResolver = EntitlementResolver(
             DevTestEntitlementSource(
                 enabled = { featurePreferences.devPaidFeaturesEnabled },

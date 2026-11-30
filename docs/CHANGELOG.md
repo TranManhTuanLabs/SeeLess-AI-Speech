@@ -15,6 +15,12 @@
 - **Settings:** `bubbleMode` pref (`speak`/`fast_read`, default `speak`) +
   "Smart Bubble For" chips in the Core toggles card (same setting the bubble
   menu toggle will write)
+- **Lite overlay:** `ReaderViewModel` (one ViewModel for Lite + Read tab,
+  WPM/chunk/style/font settings, sentence seek) + `LiteReaderPanel`
+  (topbar with drag handle + X, ORP Focus / Basic lines, tap pause/resume,
+  swipe font size + sentence seek, WPM slider) + `LiteReaderOverlayManager`
+  (centred `TYPE_APPLICATION_OVERLAY` window, auto-hide on finish); wired in
+  `SeeLessApp` (bubble launch comes in step 9)
 - **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
   `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
 - **Not merged, not device-tested.** Bubble wiring blocked until the

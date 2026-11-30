@@ -58,6 +58,7 @@ dependencies {
     implementation(project(":providers-local"))
     implementation(project(":providers-cloud"))
     implementation(project(":ai"))
+    implementation(project(":reader"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)

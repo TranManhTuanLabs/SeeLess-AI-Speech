@@ -21,7 +21,7 @@ interface WordPlayerSpeaker {
      */
     suspend fun speak(
         text: String,
-        languageTag: String,
+        languageTag: String?,
         speechRate: Float = 1.0f,
         utteranceId: String,
     ): Boolean
@@ -48,7 +48,7 @@ data class WordPlayerInput(
     val phrases: List<RsvpEngine.RsvpPhrase>,
     val unitDelayForWord: (Int) -> Long,
     val advanceBy: WordPlayerAdvance,
-    val languageTag: String,
+    val languageTag: String?,
     val speechRate: Float = 1.0f,
 )
 

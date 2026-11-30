@@ -1,0 +1,130 @@
+package com.seeless.ai.speech.ui.lite
+
+import android.content.Context
+import android.graphics.PixelFormat
+import android.os.Build
+import android.util.Log
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import androidx.compose.ui.platform.ComposeView
+import com.seeless.ai.speech.overlay.OverlayPermission
+import com.seeless.ai.speech.reader.ReaderViewModel
+import com.seeless.ai.speech.reader.WordPlayerSpeaker
+import com.seeless.ai.speech.ui.theme.SeeLessTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+
+// Lite reader overlay: a centred floating panel over other apps, hosted in
+// a WindowManager overlay window (no Activity, so the app under it never
+// reloads). The panel hides when a read finishes; the Smart Bubble stays.
+//
+// One voice, reader side: when the reader starts speaking it asks the app
+// (via onSpeechStarting) to stop other playback first. The reverse path
+// (Speak while reading) is not handled here: Speak flushes the reader's
+// audio at the engine, the reader falls back to its timer; see FAST_READ.md.
+class LiteReaderOverlayManager(
+    private val context: Context,
+    speaker: WordPlayerSpeaker,
+    private val scope: CoroutineScope,
+    private val onSpeechStarting: () -> Unit = {},
+) {
+    private val windowManager =
+        context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val viewModel = ReaderViewModel(scope, speaker)
+
+    private var panelView: View? = null
+    private var layoutParams: WindowManager.LayoutParams? = null
+
+    val isVisible: Boolean get() = panelView != null
+
+    init {
+        // Reader starts speaking: stop other playback first (one voice).
+        viewModel.speechStarting.onEach { onSpeechStarting() }.launchIn(scope)
+        // Reading finished: hide Lite only, keep the Smart Bubble.
+        viewModel.finished.onEach { hide() }.launchIn(scope)
+    }
+
+    /** Open the panel with [text] (no-op without overlay permission). */
+    fun show(text: String, languageTag: String?) {
+        if (!OverlayPermission.canDrawOverlays(context)) {
+            Log.w(TAG, "show blocked: no overlay permission")
+            return
+        }
+        if (text.isBlank()) return
+        if (panelView != null) {
+            viewModel.loadText(text, languageTag)
+            return
+        }
+        viewModel.loadText(text, languageTag)
+        val (screenWidth, screenHeight) = screenSize()
+        val params = WindowManager.LayoutParams(
+            (screenWidth * 0.92).toInt(),
+            (screenHeight * 0.72).toInt(),
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT,
+        ).apply { gravity = Gravity.CENTER }
+        val view = ComposeView(context).apply {
+            setContent {
+                SeeLessTheme {
+                    LiteReaderPanel(
+                        viewModel = viewModel,
+                        onClose = { hide() },
+                        onTopBarDrag = { drag -> moveBy(drag.x, drag.y) },
+                    )
+                }
+            }
+        }
+        try {
+            windowManager.addView(view, params)
+        } catch (t: Throwable) {
+            Log.w(TAG, "addView failed: ${t.message}")
+            return
+        }
+        panelView = view
+        layoutParams = params
+    }
+
+    /** Stop reading and remove the panel (bubble stays). */
+    fun hide() {
+        val view = panelView ?: return
+        viewModel.stop()
+        try {
+            windowManager.removeView(view)
+        } catch (_: Throwable) {
+        }
+        panelView = null
+        layoutParams = null
+    }
+
+    // Topbar drag moves the whole window (the only way to move the panel).
+    private fun moveBy(dx: Float, dy: Float) {
+        val view = panelView ?: return
+        val params = layoutParams ?: return
+        params.x += dx.toInt()
+        params.y += dy.toInt()
+        try {
+            windowManager.updateViewLayout(view, params)
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun screenSize(): Pair<Int, Int> {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            bounds.width() to bounds.height()
+        } else {
+            @Suppress("DEPRECATION")
+            val dm = context.resources.displayMetrics
+            dm.widthPixels to dm.heightPixels
+        }
+    }
+
+    companion object {
+        private const val TAG = "SeeLessLiteReader"
+    }
+}
