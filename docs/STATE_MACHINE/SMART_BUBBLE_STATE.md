@@ -30,10 +30,11 @@ Hidden ──► EdgeIdle ──► Active ──► Expanded
 |-------|--------|
 | ActiveText usable | May show EdgeIdle |
 | Playback Playing/Paused | Active |
-| Playback completed | EdgeIdle if text remains (timeout policy optional) |
+| Playback completed | EdgeIdle if text remains |
 | Primary tap | Capture+Speak (not pause) |
 | Long-press | Expanded |
 | Hide / feature off | Hidden |
-| Idle timeout | Only if `IdleReadyTimeoutPolicy.ENABLED` (false at 0.9.12) |
+| Idle timeout | Removed 2026-12-01 — no auto-hide; bubble stays until the user hides it |
+| Drag release | Snaps to the nearest edge; tucks to EdgeIdle half-peek when idle, full tab while Playing/Paused |
 
 Dismissing UI **does not** stop playback.

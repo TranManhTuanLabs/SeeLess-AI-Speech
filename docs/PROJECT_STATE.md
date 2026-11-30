@@ -65,7 +65,7 @@ Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
 - Accessibility as clipboard reader
 - Cloud TTS production path
 - Translate / Summarize (menu slots may show; incomplete)
-- Idle 8-minute auto-hide (**policy present, ENABLED=false**)
+- Idle 8-minute auto-hide (**removed 2026-12-01**, Manh decision: auto-hide fights app behavior)
 - History / Saved Text library
 
 ## Known platform limitations

@@ -373,7 +373,7 @@ Do not combine into one combined state name.
 - **Primary tap (always):** Capture Clipboard Now → ActiveText → Speak from beginning — **never** Pause/Resume  
 - **Long press:** Expand Features Menu (locked order below)  
 - **Replay / Stop:** menu or Speak tab / MediaSession — not primary tap  
-- Idle 8-min auto-hide: policy exists, **`ENABLED = false`** at 0.9.12  
+- Idle 8-min auto-hide: **removed 2026-12-01** (Manh: auto-hide fights app behavior, the user loses the interaction button). Bubble stays until the user hides it.
 
 Detailed behavior: `docs/FEATURES/SMART_BUBBLE.md`, `docs/ARCHITECTURE.md`, `docs/STATE_MACHINE/*`
 
@@ -953,7 +953,7 @@ SeeLess does **not** own clipboard interception.
 SeeLess owns explicit capture, focused clipboard access, and the speech pipeline.  
 Background clipboard observation is optional / best-effort only.
 
-M1: Smart Bubble stays available as capture entry (`IdleReadyTimeoutPolicy.ENABLED = false`).  
+M1: Smart Bubble stays available as capture entry (auto-hide timer removed 2026-12-01).
 Do not reopen clipboard daemon / polling / Accessibility AutoSpeak as default work.
 
 ## Documentation map additions (0.9.10-dev)

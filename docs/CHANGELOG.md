@@ -1,3 +1,10 @@
+## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
+
+### Bubble: remove auto-hide timer, tuck to edge after drag
+- **Removed `IdleReadyTimeout`** (policy + tracker + wiring + test): Manh decided the 8-minute auto-hide fights app behavior — the bubble disappearing removes the user's interaction button. Bubble now stays until the user hides it.
+- **Fixed drag release**: after dragging the bubble off the edge and releasing, it snapped to the edge at full size (`snapToEdge(halfRetract = false)`, "no half-peek"). It now tucks to the EdgeIdle half-peek when idle, same rule as the menu-dismiss and `show()` paths; full tab while Playing/Paused.
+- Docs updated in the same round (`AI_CONTEXT.md`, `ARCHITECTURE.md`, `FEATURES/SETTINGS.md`, `STATE_MACHINE/SMART_BUBBLE_STATE.md`, `PROJECT_STATE.md`, `GIT-CI-BUILD-SETUP.md`, `TASK_QUEUE.md`).
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
 
 ### Architecture docs dual-file cleanup
