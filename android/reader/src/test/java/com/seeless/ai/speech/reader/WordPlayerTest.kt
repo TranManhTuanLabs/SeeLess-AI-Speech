@@ -1,0 +1,321 @@
+package com.seeless.ai.speech.reader
+
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+// WordPlayer: one pointer, two drivers (timer / speech).
+class WordPlayerTest {
+
+    // Manual clock: the test emits ticks by hand.
+    private class FakeClock : WordPlayerClock {
+        private val _ticks = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
+        override val ticks: SharedFlow<Unit> = _ticks.asSharedFlow()
+        val startIntervals = mutableListOf<Long>()
+        var startCount = 0
+        var stopCount = 0
+        override fun start(intervalMs: Long) {
+            startCount++
+            startIntervals.add(intervalMs)
+        }
+        override fun stop() { stopCount++ }
+        fun emitTick() { _ticks.tryEmit(Unit) }
+    }
+
+    // Manual speaker: utterances recorded, completion driven by the test.
+    private class FakeSpeaker : WordPlayerSpeaker {
+        val texts = mutableListOf<String>()
+        val utteranceIds = mutableListOf<String>()
+        var speakResult: Boolean = true
+        private val pending = mutableListOf<CompletableDeferred<Boolean>>()
+        private val _speechEnded = MutableSharedFlow<String>(extraBufferCapacity = 64)
+        override val speechEnded: SharedFlow<String> = _speechEnded.asSharedFlow()
+        private val _rangeStarts = MutableSharedFlow<RangeStart>(extraBufferCapacity = 64)
+        override val rangeStarts: SharedFlow<RangeStart> = _rangeStarts.asSharedFlow()
+        private var speaking = false
+        override val isSpeaking: Boolean get() = speaking
+        var stopCount = 0
+
+        override suspend fun speak(
+            text: String,
+            languageTag: String?,
+            speechRate: Float,
+            utteranceId: String,
+        ): Boolean {
+            texts.add(text)
+            utteranceIds.add(utteranceId)
+            speaking = true
+            val done = CompletableDeferred<Boolean>()
+            pending.add(done)
+            return try {
+                done.await()
+            } finally {
+                speaking = false
+            }
+        }
+
+        fun completeSpeak(index: Int, ok: Boolean = speakResult) {
+            pending[index].complete(ok)
+        }
+
+        fun emitSpeechEnded(utteranceId: String) { _speechEnded.tryEmit(utteranceId) }
+        fun emitRange(range: RangeStart) { _rangeStarts.tryEmit(range) }
+        override fun stop() {
+            stopCount++
+            speaking = false
+            pending.forEach { it.cancel() }
+            pending.clear()
+        }
+    }
+
+    private fun input(
+        text: String = RsvpEngineTest.SAMPLE,
+        chunkSize: Int = 1,
+        advanceBy: WordPlayerAdvance = WordPlayerAdvance.Slide,
+    ): WordPlayerInput {
+        val paras = RsvpEngine.splitParagraphs(text)
+        return WordPlayerInput(
+            map = RsvpEngine.buildTokenMap(text, chunkSize),
+            phrases = RsvpEngine.buildPhrases(paras),
+            unitDelayForWord = { 100L },
+            advanceBy = advanceBy,
+            languageTag = "en",
+        )
+    }
+
+    @Test
+    fun `timer advances by slide and finishes`() = runTest {
+        val clock = FakeClock()
+        val player = WordPlayer(this, clock, FakeSpeaker())
+        player.load(input())
+        player.play()
+        advanceUntilIdle()
+        assertEquals(0, player.currentWordIndex.value)
+        repeat(13) {
+            clock.emitTick()
+            advanceUntilIdle()
+        }
+        assertEquals(13, player.currentWordIndex.value)
+        assertFalse(player.isFinished.value)
+        clock.emitTick()
+        advanceUntilIdle()
+        assertTrue(player.isFinished.value)
+        assertFalse(player.isPlaying.value)
+    }
+
+    @Test
+    fun `speech advances by phrase and finishes`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(listOf("One two three."), speaker.texts)
+        speaker.emitSpeechEnded(speaker.utteranceIds[0])
+        speaker.completeSpeak(0)
+        advanceUntilIdle()
+        assertEquals(3, player.currentWordIndex.value)
+        assertEquals(
+            "Four five six seven eight nine ten eleven twelve thirteen fourteen.",
+            speaker.texts[1],
+        )
+        speaker.emitSpeechEnded(speaker.utteranceIds[1])
+        speaker.completeSpeak(1)
+        advanceUntilIdle()
+        assertTrue(player.isFinished.value)
+    }
+
+    @Test
+    fun `pause keeps the word and resume re-speaks the phrase`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(1, speaker.texts.size)
+        player.pause()
+        advanceUntilIdle()
+        assertEquals(0, player.currentWordIndex.value)
+        assertTrue(speaker.stopCount > 0)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(2, speaker.texts.size)
+        assertEquals("One two three.", speaker.texts[1])
+    }
+
+    @Test
+    fun `seek moves the pointer and restarts pacing`() = runTest {
+        val clock = FakeClock()
+        val player = WordPlayer(this, clock, FakeSpeaker())
+        player.load(input())
+        player.play()
+        advanceUntilIdle()
+        clock.emitTick()
+        advanceUntilIdle()
+        assertEquals(1, player.currentWordIndex.value)
+        val starts = clock.startCount
+        player.seekToWord(10)
+        advanceUntilIdle()
+        assertEquals(10, player.currentWordIndex.value)
+        assertTrue(clock.startCount > starts)
+    }
+
+    @Test
+    fun `stale speechEnded after seek is ignored`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        val firstId = speaker.utteranceIds[0]
+        player.seekToWord(5)
+        advanceUntilIdle()
+        assertEquals(5, player.currentWordIndex.value)
+        speaker.emitSpeechEnded(firstId)
+        advanceUntilIdle()
+        assertEquals(5, player.currentWordIndex.value)
+    }
+
+    @Test
+    fun `speech failure falls back to timer for that unit`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker().apply { speakResult = false }
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        val starts = clock.startCount
+        speaker.completeSpeak(0, ok = false)
+        advanceUntilIdle()
+        assertTrue(clock.startCount > starts)
+        clock.emitTick()
+        advanceUntilIdle()
+        assertEquals(1, player.currentWordIndex.value)
+    }
+
+    @Test
+    fun `line advance mode moves by line`() = runTest {
+        val clock = FakeClock()
+        val player = WordPlayer(this, clock, FakeSpeaker())
+        player.load(input(advanceBy = WordPlayerAdvance.Line))
+        player.play()
+        advanceUntilIdle()
+        clock.emitTick()
+        advanceUntilIdle()
+        assertEquals(12, player.currentWordIndex.value)
+    }
+
+    @Test
+    fun `setSpeechEnabled switches driver while playing`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.play()
+        advanceUntilIdle()
+        assertEquals(1, clock.startCount)
+        assertTrue(speaker.texts.isEmpty())
+        player.setSpeechEnabled(true)
+        advanceUntilIdle()
+        assertEquals(listOf("One two three."), speaker.texts)
+    }
+
+    @Test
+    fun `play after finish restarts from word zero`() = runTest {
+        val clock = FakeClock()
+        val player = WordPlayer(this, clock, FakeSpeaker())
+        player.load(input())
+        player.play()
+        advanceUntilIdle()
+        repeat(14) {
+            clock.emitTick()
+            advanceUntilIdle()
+        }
+        assertTrue(player.isFinished.value)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(0, player.currentWordIndex.value)
+        assertFalse(player.isFinished.value)
+        assertTrue(player.isPlaying.value)
+    }
+
+    @Test
+    fun `onRangeStart advances the word inside the phrase`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        val id = speaker.utteranceIds[0]
+        // Phrase "One two three.": word starts at 0, 4, 8 in the phrase text.
+        speaker.emitRange(RangeStart(id, 4, 7))
+        advanceUntilIdle()
+        assertEquals(1, player.currentWordIndex.value)
+        speaker.emitRange(RangeStart(id, 8, 14))
+        advanceUntilIdle()
+        assertEquals(2, player.currentWordIndex.value)
+        speaker.emitRange(RangeStart("stale-id", 0, 3))
+        advanceUntilIdle()
+        assertEquals(2, player.currentWordIndex.value)
+    }
+
+    @Test
+    fun `no range in the first phrase latches to phrase mode`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = WordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        val firstId = speaker.utteranceIds[0]
+        speaker.emitSpeechEnded(firstId)
+        speaker.completeSpeak(0)
+        advanceUntilIdle()
+        assertEquals(3, player.currentWordIndex.value)
+        val secondId = speaker.utteranceIds[1]
+        speaker.emitRange(RangeStart(secondId, 4, 8))
+        advanceUntilIdle()
+        assertEquals(3, player.currentWordIndex.value)
+    }
+
+    @Test
+    fun `next and previous sentence seek`() = runTest {
+        val clock = FakeClock()
+        val player = WordPlayer(this, clock, FakeSpeaker())
+        player.load(input())
+        player.seekToNextSentence()
+        assertEquals(3, player.currentWordIndex.value)
+        player.seekToNextSentence()
+        assertEquals(3, player.currentWordIndex.value)
+        player.seekToWord(5)
+        player.seekToPreviousSentence()
+        assertEquals(3, player.currentWordIndex.value)
+        player.seekToWord(4)
+        player.seekToPreviousSentence()
+        assertEquals(0, player.currentWordIndex.value)
+    }
+
+    @Test
+    fun `wpm maps to speech rate clamped to provider range`() {
+        assertEquals(1.0f, ReaderViewModel.speechRateFor(150), 0.001f)
+        assertEquals(3.0f, ReaderViewModel.speechRateFor(500), 0.001f)
+        assertEquals(0.333f, ReaderViewModel.speechRateFor(50), 0.001f)
+    }
+}

@@ -25,6 +25,11 @@
   once + Reload, "Open Lite overlay" test path) + `ReaderContent` /
   `ReaderControls` shared with the Lite panel; pager swipe off on the Read
   tab so its own left/right swipes move between sentences
+- **Tests:** `RsvpEngineTest` (tokenizer, phrases/lines/sentences, delays,
+  ORP, document), `TokenIndexMapTest` (partitions, lookups, clamping, char
+  offsets), `WordPlayerTest` (timer/speech advance, pause/resume, seek,
+  stale callbacks, fallback, sentence seek, rate mapping) with fake clock
+  and speaker
 - **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
   `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
 - **Not merged, not device-tested.** Bubble wiring blocked until the
