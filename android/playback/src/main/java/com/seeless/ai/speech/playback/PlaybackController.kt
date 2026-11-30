@@ -115,10 +115,10 @@ class DefaultPlaybackController(
                 }
 
                 override fun onDone() {
-                    // Completed then Idle: Idle/Ready keeps ActiveText for Replay
+                    // Natural end: state rests at Completed (state machine doc);
+                    // Completed is in the Idle/Ready window, ActiveText stays for Replay.
                     setStateLocked(SpeechSessionState.Completed)
                     _events.tryEmit(PlaybackEvent.Completed(session.id))
-                    setStateLocked(SpeechSessionState.Idle)
                 }
 
                 override fun onError(error: DomainError) {
