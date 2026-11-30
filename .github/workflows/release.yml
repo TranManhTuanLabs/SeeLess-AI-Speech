@@ -43,8 +43,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      # Default packages are "tools platform-tools"; "tools" no longer exists
+      # in Google's repository, so install nothing here — the sdkmanager
+      # step below installs the packages this project needs.
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: ''
 
       # Install exactly the packages BUILD.md requires (SDK 35 + build-tools 35).
       - name: Install Android SDK packages
