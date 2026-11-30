@@ -32,8 +32,8 @@ Gradle wrapper 8.9 — always `./gradlew`, never a global Gradle install).
 
 | Workflow | File | Trigger | What it does |
 |----------|------|---------|--------------|
-| Tests | `test.yml` | Push / PR to `main` | `./gradlew testDebugUnitTest` (JUnit4 tests in `core`, `capture`, `overlay`, `playback`, `providers-api`, `providers-android`) |
-| Build | `build.yml` | Push / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` (30 days) |
+| Tests | `test.yml` | Push to `main` + `feature/**` / PR to `main` | `./gradlew testDebugUnitTest` (JUnit4 tests in `core`, `capture`, `overlay`, `playback`, `providers-api`, `providers-android`, `reader`) |
+| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days) |
 | Release | `release.yml` | Manual dispatch only | Builds release AAB + APK, creates a **draft** GitHub release |
 
 Runner for all three: `ubuntu-latest`, JDK 17 (Temurin), Android SDK 35 +
@@ -43,8 +43,9 @@ build-tools 35.0.0, Gradle 8.9 via wrapper.
 for `docs/**`, `**/*.md`, `marketing/**`.
 
 **Every code push builds the app artifact.** There is no opt-in flag for
-building; the Build workflow runs on each push to `main` so Manh can always
-download the newest debug APK from the Actions run.
+building; the Build workflow runs on each push to `main` and `feature/**`
+branches so Manh can always download the newest debug APK from the Actions
+run (branch builds carry a `-branch` artifact suffix).
 
 **Release is dispatch-only, never by pushing a tag.** `release.yml` takes a
 `version_name` input (e.g. `0.9.13`). `gh release create` fails if the tag
