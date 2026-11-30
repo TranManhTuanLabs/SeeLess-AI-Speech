@@ -1,0 +1,256 @@
+## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
+
+### Architecture docs dual-file cleanup
+- **`ARCHITECTURE-old-chatGPT-initial.md`**: updated in place for 0.9.12 source truth (Bubble tap=Capture+Speak, IdleReady timeout ENABLED=false, focused capture, AutoSpeak best-effort, DockRestore/HIT_PADDING, appendix)
+- **`ARCHITECTURE.md`**: remains canonical medium SOT; points to long-form companion
+- **Deleted** `ARCHITECTURE.snapshot-0.9.12-short.md` (redundant shorter copy)
+- Only two architecture files remain under docs/
+- **No production code changes**
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
+
+### Changelog consolidation
+- Migrated entire `WEB_REPORT/WEB_CHANGELOG.md` (+ `WEB_CHECKPOINTS.md` note) into **`docs/CHANGELOG.md`** historical appendix
+- Deleted folder **`WEB_REPORT/`**
+- Updated docs/tree references (`AI_CONTEXT`, `STRUCTURE_MAP`, `README`, `BUILD_FROM_ZERO`, `android/README`, `AGENT_HANDOFF`) — no longer point at WEB_REPORT
+- **No production code changes**
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
+
+### Architecture doc reconciliation
+- Canonical `docs/ARCHITECTURE.md` rewritten in **detailed ChatGPT-initial structure** with **0.9.12 source truth**
+- Archived prior short snapshot: `docs/ARCHITECTURE.md`
+- Archived original Drive draft: `docs/ARCHITECTURE-old-chatGPT-initial.md` (historical)
+- Corrected outdated claims: Bubble tap=Pause, guaranteed clipboard, 8-min hide always on, Seek, History
+- Locked current facts: focused ClipboardCaptureActivity, LatestClipboardSnapshot, Smart Sidebar dock/HIT_PADDING, AutoSpeak best-effort, IdleReady ENABLED=false, ICON2+v5 adaptive, DEV entitlement
+- **No production code changes**
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-11-29)
+
+### Docs handoff normalization
+- Added `docs/AGENT_HANDOFF.md` for new-agent takeover
+- Refreshed `TASK_QUEUE.md`, `BUILD_STATUS.md`, `PLAY_STORE_READINESS.md` to 0.9.12 / Icon2-v1
+- Clarified icon ICON2 content vs v5 adaptive architecture in `PROJECT_STATE`
+- AI_CONTEXT / AGENTS read-order point at handoff doc
+- **No production code changes**
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### Icon2-v1 — Replace launcher artwork with ICON2
+- Visual masters (`assets/icon/SeelessAI-ICON-base-512.png`, `…-1024.png`) content replaced with approved **ICON2** artwork (filenames unchanged)
+- Regenerated legacy `ic_launcher` / `ic_launcher_round` (full master) and adaptive `ic_launcher_foreground` (v5 inset ~66/108)
+- Play Store icon updated from 512 master
+- Adaptive background remains `#7024C7`; XML/manifest unchanged
+- versionName / versionCode **40** unchanged
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### HomeUX-PureDark-v8 — Custom Background UI micro-fix
+- Title: **Dark Theme: Custom Background**
+- Expand/collapse header only (no ON/OFF toggle); HEX Apply/Reset logic unchanged
+- Description: Set Dark theme first; page background only; Light/Pure Dark unaffected
+- versionName / versionCode **40** unchanged
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### HomeUX-PureDark-v7 — Quick Start wording + Custom Background (DEV)
+- Quick Start #6: **AI features are optional** (not "All features")
+- Quick Start #2 + Home card: canonical name **Google Text-to-Speech**
+- **Custom Background** (Developer / Testing only): Dark-derived page background HEX override (`#RRGGBB`); surfaces/cards/text/purple unchanged; does **not** affect Light or Pure Dark; not a 5th theme
+- Pure Dark remains Dark + `#000000` only
+- versionName / versionCode **40** unchanged
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### HomeUX-PureDark-v6 — Icon architecture documentation hardening
+- **Docs only** — no icon PNG/XML/manifest/source changes
+- Primary SOT: `docs/DESIGN_SYSTEM/ICON_GUIDELINE.md` (three layers: Visual Master / Play Store / Android runtime)
+- Documented **v4 failure:** full-bleed rounded-square master as adaptive foreground → OEM zoom/crop/double-mask
+- Documented **v5 solution:** masters unchanged; adaptive FG = mechanical inset from 1024; legacy = full master; BG `#7024C7`
+- Recorded **Xiaomi DEVICE_TEST PASS** for v5 visual match to approved 512/1024
+- Future icon replacement procedure + “Do Not Repeat v4” agent rules
+- `STRUCTURE_MAP.md` / `PROJECT_STATE.md` aligned with frozen v5 implementation
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### HomeUX-PureDark-v5 — Adaptive Icon safe-zone fix (Option A)
+- **Masters immutable:** `assets/icon/SeelessAI-ICON-base-512.png`, `…-1024.png` (byte-unchanged)
+- **Play Store:** `marketing/play-store/icon/play-store-icon.png` remains identical to approved 512
+- **Adaptive foreground (derived only):** regenerate `mipmap-*/ic_launcher_foreground.png` — master 1024 scaled proportionally to **66/108 (~61.1%)** of canvas, centered, transparent padding (no white, no recolor, no redraw)
+- **Adaptive background:** keep `#7024C7` (`ic_launcher_background`)
+- **Legacy** `ic_launcher` / `ic_launcher_round` density PNGs: **unchanged** full master
+- Manifest / versionName / versionCode **40** unchanged
+- OEM masks still vary; pixel-identical appearance across all launchers is not guaranteed
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### HomeUX-PureDark-v4 — Approved app launcher icon
+- Integrated approved masters `assets/icon/SeelessAI-ICON-base-512.png` (512×512) and `…-1024.png` (1024×1024); **do not modify or redesign**
+- Android: adaptive `mipmap-anydpi-v26/ic_launcher(.xml|_round)` + density `mipmap-*/ic_launcher(.png|_round.png|_foreground.png)`; background `#7024C7`
+- Manifest: `android:icon` / `android:roundIcon` → `@mipmap/ic_launcher` / `@mipmap/ic_launcher_round` (was system `ic_btn_speak_now`)
+- Play Store marketing: `marketing/play-store/icon/play-store-icon.png` (512×512, identical to approved 512)
+- Version unchanged: `0.9.12-FreePlan-Stable-Release-OK` / versionCode **40**
+
+## 0.9.12-FreePlan-Stable-Release-OK (2026-09-23)
+
+### HomeUX-PureDark-v3 — Google TTS minimum requirement + tab safe spacing
+- Home: conditional **Google Text-to-Speech Required** panel when `com.google.android.tts` package is missing (PackageManager identity; hide when installed; refresh on resume)
+- Quick Start: step for Google TTS install; Discover SeeLess unchanged (no duplicate requirements)
+- Voices: Play Store provider display names resolved via PackageManager `loadLabel` when installed (not hard-coded English)
+- Shared helpers on `AndroidTtsEngineDiscovery`: `GOOGLE_TTS_PACKAGE`, `isGoogleTtsInstalled`, `applicationLabel`
+- Bottom safe spacing (24.dp) on Home / Speak / Voices (Settings/Plan already had spacing)
+- versionName / versionCode **unchanged** (40)
+
+### HomeUX-PureDark-v1 — Home/Speak/Settings/Voices content polish
+- Home Discover: long-press Smart Sidebar → Expand Features Menu explanation (locked 7-item contract; docs only)
+- Speak: test/debug notice under Latest Clipboard Snapshot
+- Settings: Privacy + About & Support expandable (Discover-style)
+- Voices: expandable **Download Text-to-Speech (TTS) Engines** help links (Google Play + GitHub; sherpa-onnx = dev-only)
+- versionName / versionCode **unchanged** (40)
+
+### HomeUX-PureDark — official UX/UI color baseline
+- Plan cards: Free **neutral**; Plus + Pro **highlighted** (shared visual language)
+- Home Enable Smart Bubble: Light fill/text = Dark treatment; **Enable permission** button unchanged
+- Themes locked: Light / Dark / Pure Dark (Pure Dark = Dark + `#000000` page background only)
+- Homecolors.zip remains recoverable color reference; this checkpoint extends it — **not** an overwrite
+- versionName / versionCode **unchanged** (40)
+
+### Documentation re-audit (`docs-full-update-FullSource-2` / initial re-audit)
+- Forensic pass on **agent entry path** (AGENTS → AI_CONTEXT → PROJECT_STATE → ARCHITECTURE…)
+- **Expand Features Menu** corrected to locked 0.9.12 source order (Capture, STOP, Replay, Translate/Summarize placeholders, Hide, Open app)
+- Removed OCR/Explain as **current** menu contracts from AI_CONTEXT + UX specs (kept as historical/future where appropriate)
+- README + BUILD_FROM_ZERO aligned to 0.9.12 baseline (not Phase 1 RC wording)
+- Product versionName/versionCode **unchanged** (docs-only)
+
+### Prior docs-full-update
+- ARCHITECTURE / PROJECT_STATE / STRUCTURE_MAP / Bubble / capture / state machines source-aligned
+
+### Product source baseline
+- versionCode **40** · Free Plan stable source (not Play-published)
+
+### Non-claims
+APK_BUILD / DEVICE_TEST not PASS by docs checkpoint alone.
+
+---
+
+## 0.9.11 (historical)
+DockRestore, hit padding, expand menu lock, theme polish, Voices UX, DEV paid toggle.
+
+## Earlier
+0.9.5 chunker · 0.8.4 M1 focused capture · Phase 7 TTS architecture
+
+---
+
+## Historical appendix — migrated from WEB_REPORT/WEB_CHANGELOG.md
+
+> **Migration (2026-11-30):** All web-phase changelog entries were moved here.  
+> Folder `WEB_REPORT/` was **removed**. Do not recreate `WEB_CHANGELOG.md` or `WEB_CHECKPOINTS.md`.  
+> Single changelog SOT: **`docs/CHANGELOG.md`**.
+
+## 2026-09-08 — Phase 7 Corrective Build Fix (0.7.2-phase7-buildfix)
+
+### Source
+- AiProvider.kt: fixed broken string templates in translate/summarize/explain
+
+### Build reproducibility
+- gradlew + gradlew.bat + wrapper jar/properties (Gradle 8.9)
+- gradle.properties memory: -Xmx2g -XX:MaxMetaspaceSize=512m
+- BUILD.md, tools/check-build-env.sh
+
+### Sandbox
+- Full assembleDebug blocked by environment (I/O / RAM)
+- Official APK build: Local Mac via ./gradlew
+
+
+## 2026-09-08 — Phase 7 FGS Fix (0.7.3-phase7-fgs-fix)
+
+- Fix ForegroundServiceDidNotStartInTimeException on app launch (targetSdk 35)
+- FGS starts only for Preparing/Playing/Paused; Idle no longer calls startForegroundService
+- onStartCommand always calls startForeground() immediately on FGS start path
+- versionCode 10
+
+
+## 2026-09-08 — 0.7.4-phase7-functional-fix
+- Bubble: hide on cold start; context-driven visibility
+- Long press: GestureDetector + expanded menu
+- Providers: real Android TTS engine discovery; per-engine AndroidTtsSpeechProvider
+- Voice UI: Available / Not installed statuses; versionCode 11
+
+
+## 2026-09-08 — 0.7.5-phase7-tts-architecture
+- Manifest <queries> for TTS_SERVICE
+- Platform TTS discovery + OnInit await + ranked auto-select
+- VoiceScreen diagnostics only
+- Bubble IdleReady → Docked; docs SPEECH_ENGINE/VOICE_UX v0.2
+
+
+## 2026-09-08 — 0.7.6-phase7-active-tts-provider
+- Active master ON/OFF (persistent)
+- Smart Bubble / Auto Speak independent toggles
+- TTS Provider Auto vs Manual (discovered engines only)
+- Probe-then-shutdown non-selected TTS; bind selected only
+- Settings UI structure; Speak/Accessibility/MainActivity gates
+
+
+## 2026-09-08 — 0.7.7-phase7-clipboard-sidebar
+- ClipboardSessionMonitor (OnPrimaryClipChangedListener, dedupe, sensitive skip)
+- Smart Sidebar edge strip (14dp × 112dp), flush dock
+- SpeakScreen verticalScroll
+- Wired to Active master + optional Auto Speak
+
+
+## 2026-09-08 — 0.7.8-phase7-android16-clipboard-quickball
+- Root cause: getPrimaryClip null without input focus (Android 10+/16)
+- Notification-mediated capture when background read blocked
+- Diagnostic CLIP_* logs (no content)
+- Quick Ball half-retract EDGE_IDLE edge UX
+
+
+## 2026-09-08 — 0.7.9-phase7-smartsidebar-clipboard-final
+- TextCaptureEngine hybrid facade
+- BubbleUiState EdgeIdle / Active / Expanded
+- TEXT_CAPTURE + SMART_BUBBLE docs v0.2 (Android 16)
+
+## 2026-09-08 — 0.7.9.1-clipboard-sidebar-runtime-fix
+- SeeLessCapture mandatory logs + ensureClipboardMonitoring on resume
+- Smart Sidebar 20×128dp vertical tab, no capsule/circle look
+- SeeLessSidebar / SeeLessOverlay runtime class logs
+
+## 2026-09-08 — 0.7.10-smartsidebar-quickball
+- ActiveTextHolder.changes StateFlow → sidebar reacts to clipboard
+- SmartSidebarOverlayManager replaces BubbleOverlayManager in app
+- FEATURES/SMART_SIDEBAR.md state machine + logs
+
+## 2026-09-08 — 0.7.10.1 source fix (shouldHide → isExpired)
+
+- SmartBubbleController idle timeout uses isExpired()
+- Adaptive validation: SOURCE PASS, PREBUILD ENV_UNAVAILABLE
+- No Sandbox APK; Mac is APK gate
+## 2026-09-08 — 0.7.10.1 shouldHide→isExpired
+- SOURCE PASS; PREBUILD ENV_UNAVAILABLE; APK NOT_RUN
+
+## 2026-09-10 — Docs alignment M1/M2 (no code feature work)
+- AI_CONTEXT v0.5 Canonical Architecture Summary
+- MASTER_PLAN major milestones M1/M2
+
+## 2026-09-11 — Docs tree cleanup
+- One map in AI_CONTEXT; removed STRUCTURE_MAP, CURRENT_TASK, PLAYBACK_STATE
+
+
+## 2026-09-11 — 0.8.3 TOUCH-DIAGNOSTIC-FULL package
+- Full source ZIP with log-only touch instrumentation
+- gradlew included; M1 NOT DONE
+
+## 2026-09-11 — 0.9.4 docs alignment
+- AutoSpeak best-effort closed; Share/ProcessText PASS documented
+- No code change in this pass
+
+### Historical checkpoint note (migrated from former WEB_CHECKPOINTS.md)
+
+**Checkpoint:** SeeLess-AI-Speech-0.9.11-dev-NavLayer-BubbleSidebarAppearance.zip  
+**Version:** 0.9.11-dev / 35  
+
+Design principles applied (not Liquid Glass clone):
+- Floating tab as one navigation layer above continuous page background (iOS 26 / HyperOS consistency intent)
+- No opaque bottom slab under nav
+

@@ -1,0 +1,128 @@
+# PROJECT_STATE.md
+
+**Last Updated:** 2026-11-29  
+**Documentation checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`  
+**Agent entry:** `docs/AGENT_HANDOFF.md`  
+**Architecture SOT:** `docs/ARCHITECTURE.md` (detailed, source-aligned; long-form narrative kept as ARCHITECTURE-old-chatGPT-initial.md (source-aligned))
+
+---
+
+## Current baseline
+
+| Field | Value |
+|-------|--------|
+| **versionName** | `0.9.12-FreePlan-Stable-Release-OK` |
+| **versionCode** | `40` |
+| **Role** | Stable **product source** baseline for release preparation |
+| **UX/UI color baseline** | **HomeUX-PureDark** (extends Homecolors.zip; do not overwrite Homecolors) |
+| **Google Play published** | **NO** |
+| **Investigation workspace** | Isolated (`SMART_BUBBLE_REGRESSION_INVESTIGATION/`) — not product SOT |
+
+### Gates (do not collapse)
+
+| Gate | Status |
+|------|--------|
+| SOURCE | PASS (static + docs aligned this checkpoint) |
+| PREBUILD | ENV_UNAVAILABLE |
+| APK_BUILD | NOT_RUN at docs checkpoint |
+| DEVICE_TEST | NOT_STARTED at docs checkpoint |
+
+Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
+
+---
+
+## What is implemented (Free Plan core)
+
+- Focused clipboard capture via `ClipboardCaptureActivity`
+- Share / ProcessText capture entry
+- `LatestClipboardSnapshot` + `ActiveText` separation
+- AutoSpeak **best-effort** (same focused pipeline when events fire)
+- Smart Sidebar overlay (edge dock, hit padding, expand menu)
+- Android system TTS providers + ranking / Auto engine
+- Long-text `TtsTextChunker`
+- PlaybackController + MediaSession Play/Pause/Stop
+- Voices / rate / pitch / volume prefs; Experiment OFF clears manual voices
+- Official themes: **Light / Dark / Pure Dark** (System follows OS Light/Dark)
+- Pure Dark = Dark surfaces + page background **#000000** only (Main + Plan)
+- Permission attention panel: Light uses same fill/text as Dark (`tertiaryContainer`); Enable button locked to primary/onPrimary
+- Plan visual hierarchy: Free neutral; Plus + Pro highlighted (not entitlement logic)
+- Home Discover explains long-press → Expand Features Menu (contract unchanged)
+- Speak tab marked as testing/debugging surface (not primary workflow)
+- Settings Privacy + About & Support expandable cards
+- Voices: official TTS engine **download links** (help only; not provider registry)
+- **Minimum runtime:** Smart Bubble overlay permission + usable TTS engine; Google TTS (`com.google.android.tts`) is the supported default install path; Home shows install panel only when package is missing
+- Provider UI labels for installed apps: PackageManager localized label (identity ≠ display name)
+- Bottom content safe spacing above floating nav on all main tabs
+- DEV entitlement foundation (not Play Billing)
+- **Approved app launcher icon** integrated; **v5** adaptive FG = derived inset (safe zone ~66/108) from master 1024; masters immutable (`@mipmap/ic_launcher` / adaptive); masters in `assets/icon/` (do not redesign)
+- Master Active ON/OFF gate
+
+## Intentionally not implemented / foundation only
+
+- Google Play Billing (Plan UI is presentation + DEV gates)
+- Seek in system playback capsule
+- Guaranteed background clipboard interception
+- Accessibility as clipboard reader
+- Cloud TTS production path
+- Translate / Summarize (menu slots may show; incomplete)
+- Idle 8-minute auto-hide (**policy present, ENABLED=false**)
+- History / Saved Text library
+
+## Known platform limitations
+
+- OEM/Android may not deliver `OnPrimaryClipChanged` while SeeLess is background
+- Overlay coordinate space: use maximum/real metrics (DockRestore)
+- Without `FLAG_LAYOUT_NO_LIMITS`, half-retract uses **width shrink**, not negative X
+
+## Architecture locks (do not regress)
+
+- DockRestore + `HIT_PADDING_DP=28` + no `FLAG_LAYOUT_NO_LIMITS`
+- Bubble tap = Capture+Speak (not Pause/Resume)
+- Expand menu order locked
+- Experiment OFF clears manual voice selection
+- Provider apps own voice management
+- Source-first: conflicts → update docs, not silent source “to match old docs”
+
+## Next phase
+
+**Release preparation / Play Store readiness** — not feature redesign loops.  
+Allowed: release blockers, policy, critical a11y, real bugs, store requirements.  
+
+Queue: `docs/TASK_QUEUE.md` · New agent start: `docs/AGENT_HANDOFF.md`
+
+---
+
+## Prior version lineage (historical)
+
+- 0.9.11-minor-fix-ver1…ver3 — dock, theme, expand lock  
+- 0.9.11-dev — UI evolution, Voices, DEV paid toggle  
+- 0.8.4 M1 focused capture DONE  
+- 0.9.x M2 Simple AutoSpeak exploration  
+
+Detail belongs in CHANGELOG / SMART_BUBBLE_EVOLUTION — not duplicated here.
+
+## App launcher icon (current)
+
+| Item | State |
+|------|--------|
+| Architecture | **v5** adaptive construction (inset FG, not full-bleed) |
+| Artwork content | **ICON2** (Icon2-v1) — master **filenames** unchanged |
+| Visual masters | `assets/icon/SeelessAI-ICON-base-{1024,512}.png` |
+| Play Store | `marketing/play-store/icon/play-store-icon.png` = current 512 master |
+| Adaptive FG | Derived inset from 1024 master (≈ 66/108); transparent pad |
+| Adaptive BG | `#7024C7` |
+| Legacy mipmaps | Full master densities |
+| Docs SOT | `docs/DESIGN_SYSTEM/ICON_GUIDELINE.md` + CHANGELOG Icon2-v1 |
+| Further icon changes | Only with PO-approved new artwork; never full-bleed master as adaptive FG |
+
+Do not claim universal OEM launcher parity. Do not regenerate icons without PO approval.
+
+## Theme contract (v7)
+
+| Mode | Behavior |
+|------|----------|
+| System / Light / Dark / Pure Dark | User-facing themes only |
+| Pure Dark | Dark roles + background **#000000** |
+| **Custom Background** | **DEV only** — Dark + custom `#RRGGBB` background; not a 5th theme; ignored on Light & Pure Dark |
+
+Canonical Google TTS UI name: **Google Text-to-Speech** (Quick Start + Home requirement card).

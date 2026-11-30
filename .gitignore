@@ -1,0 +1,9 @@
+# macOS / Drive artefacts — never commit these.
+.DS_Store
+__MACOSX/
+# Gradle caches (android/.gitignore already covers .gradle/ and build/).
+android/.kotlin/
+# Local SDK path (per-machine, see BUILD.md).
+android/local.properties
+# Built APKs (CI uploads them as artifacts instead).
+*.apk

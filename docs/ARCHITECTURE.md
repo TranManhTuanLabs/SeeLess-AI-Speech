@@ -1,0 +1,818 @@
+# 🏗️ SeeLess AI Speech — Architecture Document
+
+**Version:** 0.9.12-FreePlan-Stable-Release-OK  
+**versionCode:** 40  
+**Status:** Canonical architecture aligned to **actual source** (Icon2-v1 / docs-agent-handoff baseline)  
+**Last Updated:** 2026-11-30  
+**Document role:** Canonical architecture SOT (medium detail). Long-form twin: `ARCHITECTURE-old-chatGPT-initial.md`
+
+**Conflict rule:** If this document and Kotlin/XML source disagree → **source is truth**; update this document after verification.
+
+**Companion long-form narrative (same source truth, more prose):** `docs/ARCHITECTURE-old-chatGPT-initial.md`  
+(Updated 2026-11-30 for 0.9.12; if conflict → source + this file.)
+
+---
+
+## PROJECT STATE CONNECTION
+
+| Concern | Document |
+|---------|----------|
+| Runtime / product reality | `docs/PROJECT_STATE.md` |
+| This architecture | `docs/ARCHITECTURE.md` (this file) |
+| Executable tasks | `docs/TASK_QUEUE.md` |
+| Agent entry | `docs/AGENT_HANDOFF.md` |
+| Product context | `AI_CONTEXT.md` |
+| Ops rules | `AGENTS.md` |
+| Tree map | `docs/STRUCTURE_MAP.md` |
+| Feature detail | `docs/FEATURES/*` |
+| State machines | `docs/STATE_MACHINE/*` |
+| Contracts | `docs/CONTRACTS/*` |
+
+---
+
+## Contents
+
+1. Architecture Overview  
+2. Architecture Principles  
+3. High-Level System Architecture  
+4. Application Module Architecture  
+5. Module Responsibilities  
+6. Main Application UX Architecture  
+7. Text Model Architecture  
+8. Capture Architecture  
+9. Text Processing Architecture  
+10. Bilingual Speech Architecture  
+11. Action Orchestration Architecture  
+12. Smart Bubble / Smart Sidebar Architecture  
+13. Smart Bubble Lifecycle  
+14. Playback Architecture  
+15. Speech Provider Architecture  
+16. Provider Capability Model  
+17. Provider Resolver & Fallback  
+18. AI Provider Architecture  
+19. Expand Features Menu  
+20. AI / API Configuration  
+21. System Media Architecture  
+22. Dynamic Island / OEM Architecture  
+23. Foreground Playback Service  
+24. Accessibility Shortcut Architecture  
+25. Settings Architecture  
+26. Application Lifecycle  
+27. Permission Strategy  
+28. Error Handling Architecture  
+29. Security & Privacy  
+30. Testing Architecture  
+31. State Management  
+32. Architecture Boundaries  
+33. Future Extension Points  
+34. Architecture Constraints  
+35. Implementation Status (vs original phases)  
+36. Current Architecture Status  
+37. Related Documents  
+38. Hard locks for future agents  
+
+---
+
+## 1. Architecture Overview
+
+SeeLess AI Speech is a **lightweight Android speech orchestration layer**.
+
+It is **not**:
+
+- a monolithic TTS engine product  
+- a note / History library app  
+- a full AI assistant / chat head  
+- an OEM Quick Ball clone that depends on proprietary APIs  
+
+**Core responsibility:**
+
+```text
+Capture text
+    ↓
+Normalize / session context (ActiveText)
+    ↓
+User action (or best-effort AutoSpeak when platform allows)
+    ↓
+SpeechProvider synthesizes audio
+    ↓
+PlaybackController owns session
+    ↓
+Smart Sidebar presents control surface
+    ↓
+User returns to original app when capture Activity finishes
+```
+
+**Primary daily experience (implemented):**
+
+```text
+User copies text in another app
+    ↓
+(optional) ClipboardChanged may refresh LatestClipboardSnapshot — best-effort
+    ↓
+User taps Smart Sidebar (or Capture Clipboard Now)
+    ↓
+ClipboardCaptureActivity gains focus briefly
+    ↓
+getPrimaryClip() → ActiveText → Speak
+    ↓
+Activity finish() → return to prior app
+    ↓
+Sidebar stays available for Replay / Stop / further capture
+```
+
+**Product naming:**
+
+- **Smart Bubble** = product concept (contextual speech control surface)  
+- **Smart Sidebar** = current UI implementation (edge tab via `SmartSidebarOverlayManager`)  
+- Do not treat “Bubble” as a Messenger-style permanent chat head  
+
+---
+
+## 2. Architecture Principles
+
+### 2.1 Human Architect + AI Agents
+
+The Human is Product Owner and Architect (vision, UX, priorities, final approval).
+
+AI agents implement, test, research, and maintain docs. **Git / repository state is permanent memory**; chat is temporary.
+
+Only **one** implementation agent should modify the codebase at a time (`AGENTS.md`).
+
+### 2.2 Single Responsibility
+
+| Layer | Responsibility |
+|-------|----------------|
+| Capture | Obtain text |
+| Text processing | Normalize / prepare text |
+| Action orchestration | Decide *what* to do with text (Speak, future AI actions) |
+| AI Provider | Transform text only (optional) |
+| Speech Provider | Synthesize audio |
+| PlaybackController | Own playback session lifecycle |
+| Smart Sidebar / Bubble | Contextual **presentation** + user commands |
+| System media | MediaSession / OEM surfaces |
+
+Layers must not absorb foreign responsibilities (e.g. overlay must not synthesize TTS).
+
+### 2.3 Provider-First Architecture
+
+SeeLess does **not** embed a single mandatory TTS engine.
+
+Speech goes through `SpeechProvider`. Runtime Free Plan uses **Android system engines** discovered via `TextToSpeech.getEngines()` (Google TTS, Hayai, Sherpa package engines when installed, etc.).
+
+Provider apps own voice packs and language data. SeeLess selects **engine package** and optional voice ids when Experiment is ON.
+
+### 2.4 AI and Speech Are Separate
+
+```text
+AI Provider  →  text only
+SpeechProvider → audio only
+```
+
+Basic Speak **must work without** AI. Summarize/Translate (when enabled) produce text that then enters the same speech pipeline.
+
+---
+
+## 3. High-Level System Architecture
+
+```text
+                         USER
+                          │
+            ┌─────────────┼─────────────┐
+            ▼             ▼             ▼
+     Clipboard path   Share/ProcessText   Speak tab (debug/manual)
+            │             │             │
+            └──────┬──────┴──────┬──────┘
+                   ▼             ▼
+         LatestClipboardSnapshot   ActiveTextHolder
+                   │             │
+                   │    (explicit consume / AutoSpeak path)
+                   └──────┬──────┘
+                          ▼
+                  PlaybackController
+                          │
+                          ▼
+               SpeechProvider (Android TTS + chunker)
+                          │
+              ┌───────────┼───────────┐
+              ▼           ▼           ▼
+            Audio    MediaSession   Session state
+                          │
+                          ▼
+              SmartBubbleController
+                          │
+                          ▼
+           SmartSidebarOverlayManager (WindowManager)
+```
+
+
+```mermaid
+flowchart TD
+  CS[Capture sources] --> CE[Capture pipeline]
+  CE --> LS[LatestClipboardSnapshot]
+  CE --> AT[ActiveTextHolder]
+  LS -->|explicit consume / AutoSpeak path| AT
+  AT --> PC[PlaybackController]
+  PC --> SP[SpeechProvider / Android TTS]
+  SP --> AU[Audio + MediaSession]
+  AT --> SBC[SmartBubbleController]
+  PC --> SBC
+  SBC --> SSO[SmartSidebarOverlayManager]
+```
+
+**AI module is off the core path** unless a contextual action explicitly requests it.
+
+---
+
+## 4. Application Module Architecture
+
+Actual Gradle modules (`android/settings.gradle.kts`):
+
+```text
+android/
+├── app                 # UI, wiring, capture Activities, entitlement DEV
+├── core                # Domain models, policies
+├── capture             # Clipboard monitor, TextCaptureEngine, normalizer
+├── overlay             # SmartBubbleController, SmartSidebarOverlayManager
+├── playback            # PlaybackController, MediaSession, FGS
+├── providers-api       # SpeechProvider contracts
+├── providers-android   # System TTS discovery + speak + chunker
+├── providers-local     # Stub / future offline
+├── providers-cloud     # Stub / future cloud
+├── ai                  # Optional text actions
+└── common              # Shared utilities only
+```
+
+Architectural **boundaries** matter more than package spelling; do not collapse modules without PO approval.
+
+---
+
+## 5. Module Responsibilities
+
+### 5.1 `:app`
+
+- `SeeLessApp` — wires holders, monitors, bubble, playback, theme, entitlement  
+- Compose: Home, Speak, Voices, Settings, Plan  
+- `ClipboardCaptureActivity` — **transient focused** clipboard read  
+- `TextCaptureEntryActivity` — Share / ProcessText headless entry  
+- `AppFeaturePreferences` — SharedPreferences persistence  
+- `DevTestEntitlementSource` — DEBUG-only Free/Plus/Pro simulation  
+
+Does **not** embed TTS synthesis logic.
+
+### 5.2 `:core`
+
+Domain, minimal Android:
+
+- `ActiveText`, `ActiveTextHolder` / `InMemoryActiveTextHolder`  
+- `LatestClipboardSnapshot`  
+- `SpeechSessionState`, `PlaybackCommand`, `PlaybackEvent`  
+- `IdleReadyTimeoutPolicy` (**`ENABLED = false`** at 0.9.12)  
+- Capture source enums / domain results  
+
+### 5.3 `:capture`
+
+- `TextCaptureEngine`, `ClipboardSessionMonitor`, `ClipboardTextCapture`, `TextNormalizer`  
+- No UI; no playback ownership  
+
+### 5.4 `:overlay`
+
+- `SmartBubbleController` — maps ActiveText + playback → presentation; **tap → capture callback**  
+- `SmartSidebarOverlayManager` — WindowManager overlay, dock, hit padding, expand menu  
+- Does **not** call TTS or AI providers directly  
+
+### 5.5 `:playback`
+
+- `PlaybackController` — play / pause / resume / stop / completion  
+- MediaSession + foreground service for ongoing speech  
+- **Seek is NOT implemented** (do not fake UI as working Seek)  
+
+### 5.6 `:providers-api`
+
+SpeechProvider interface, resolver contracts, capability models.
+
+### 5.7 `:providers-android`
+
+- `AndroidTtsEngineDiscovery` — `TextToSpeech.getEngines()`  
+- `AndroidTtsSpeechProvider` / engine binding by package  
+- `TtsTextChunker` — long text under `getMaxSpeechInputLength()`  
+
+### 5.8–5.10 `:providers-local`, `:providers-cloud`, `:ai`
+
+Present for extension; **not required** for Free Plan core speech. Cloud/AI production paths are foundation/docs, not full product features.
+
+### 5.11 `:common`
+
+Small shared utilities only — not a business-logic dump.
+
+---
+
+## 6. Main Application UX Architecture
+
+Tabs (Compose + HorizontalPager where implemented):
+
+```text
+Home · Speak · Voices · Settings
+(+ Plan route from Home / navigation)
+```
+
+- **Home:** product identity, Quick Start, permission / Google TTS requirement panels, Discover, support  
+- **Speak:** manual/debug surface (not the primary capture path)  
+- **Voices:** engine selection, Experiment voices, rate/pitch/volume, provider download help  
+- **Settings:** theme, Bubble appearance, Privacy, About, DEV tools  
+- **Plan:** visual Free/Plus/Pro (not Play Billing)  
+
+Floating bottom navigation is a **single layer** over theme background (no white slab).
+
+UI language may be EN/VI; domain logic must not depend on UI locale strings for engine identity (use package names).
+
+---
+
+## 7. Text Model Architecture
+
+There is **no** core History / Saved Text library.
+
+```text
+Capture event / focused read / Share / ProcessText / Speak input
+        ↓
+LatestClipboardSnapshot   ← observation cache only
+        ↓ (explicit promote / AutoSpeak path)
+ActiveText                ← current speech session text
+        ↓
+Playback / Bubble presentation
+```
+
+| | LatestClipboardSnapshot | ActiveText |
+|--|-------------------------|------------|
+| Role | Cache of latest usable clipboard text | Speech session context |
+| AutoSpeak OFF | May update | Unchanged until explicit capture |
+| Consume | `consume()` clears after use | Replaced on new session |
+| Persistence | Memory only | Memory only |
+
+---
+
+## 8. Capture Architecture
+
+### 8.1 Capture sources (implemented)
+
+1. **Focused clipboard** — `ClipboardCaptureActivity` (Bubble tap / Capture Now / AutoSpeak candidate)  
+2. **Share / ProcessText** — `TextCaptureEntryActivity` → ActiveText → Speak → `finish()`  
+3. **Speak tab** — manual/debug entry  
+4. **ClipboardChanged listener** — may refresh snapshot when OS delivers events (**not** guaranteed)
+
+### 8.2 Clipboard restrictions (platform — not a product bug)
+
+Android/OEM may:
+
+- block `getPrimaryClip()` without focus  
+- omit `OnPrimaryClipChanged` while process is background  
+
+**Canonical speak path:** focused Activity.  
+
+**Forbidden by architecture:** continuous polling, Accessibility-as-clipboard-reader for AutoSpeak, OEM clipboard hacks, FGS used only to “unlock” clipboard.
+
+### 8.3 AutoSpeak (0.9.12 actual)
+
+- Preference exists (default ON in prefs) but behavior is **best-effort**  
+- When event delivered + AutoSpeak ON → same focused capture pipeline  
+- When OS does not deliver event → **no automatic action**  
+
+---
+
+## 9. Text Processing Architecture
+
+Implemented lightly:
+
+```text
+raw text → TextNormalizer (trim, newline normalize) → usable check → ActiveText / snapshot
+```
+
+Long-form speech uses **`TtsTextChunker`** at provider layer (not by truncating ActiveText).
+
+Full bilingual segmentation pipeline remains a **research/future** direction (`docs/RESEARCH/AUTO_DETECT_LANGUAGE.md`); do not claim full mixed-language segmenter as done.
+
+---
+
+## 10. Bilingual Speech Architecture
+
+- App targets EN + VI UX and voice Experiment selectors  
+- Engine/voice selection via Android TTS voice list when Experiment ON  
+- Experiment OFF → Default / auto-pick; clears manual VI/EN ids  
+- Provider switch clears stale voice ids  
+
+Do not implement a separate SeeLess voice database that duplicates provider catalogs.
+
+---
+
+## 11. Action Orchestration Architecture
+
+```text
+ActiveText
+    ↓
+User / system action
+    ├── Speak (core — implemented)
+    ├── Capture Clipboard Now (implemented)
+    ├── Replay / Stop (implemented)
+    ├── Translate + Speak (menu slot; incomplete — feature flag)
+    └── Summarize + Speak (menu slot; incomplete — feature flag)
+```
+
+Incomplete AI actions must not be removed from the **architecture slot list**; they may be hidden by `SHOW_INCOMPLETE_AI_MENU`.
+
+---
+
+## 12. Smart Bubble / Smart Sidebar Architecture
+
+### 12.1 Product vs implementation
+
+- **Smart Bubble** = product name for the contextual control surface  
+- **Implementation** = edge **Smart Sidebar** (`SmartSidebarOverlayManager`) + `SmartBubbleController`  
+
+Not:
+
+- Android system Bubble API product  
+- OEM Quick Ball SDK dependency  
+- permanent chat-head assistant  
+
+### 12.2 Interaction (M1 semantic — locked)
+
+| Input | Behavior |
+|-------|----------|
+| Primary **tap** | Capture Clipboard Now → ActiveText → Speak from start |
+| Long-press | Expand Features Menu |
+| Menu STOP | Stop playback (same controller as Speak tab) |
+| Menu Replay | Replay current ActiveText if valid |
+| Drag + release | `snapToEdge` dock |
+
+**Primary tap is never Pause/Resume.**
+
+### 12.3 Docking (DockRestore — source)
+
+- Edge metrics: maximum / real display metrics suitable for `TYPE_APPLICATION_OVERLAY`  
+- `snapToEdge` pins X to left/right edge  
+- EdgeIdle uses **width shrink**, not negative-X retract as design  
+- **No `FLAG_LAYOUT_NO_LIMITS`** (status/nav flash regression)  
+- **`HIT_PADDING_DP = 28`**: window wider than visual tab for touch  
+- **`TAB_WIDTH_DP = 36`**, height ~120–136 dp  
+- Rotation: reseeds preferred edge → snap  
+
+### 12.4 Appearance
+
+Shared Bubble/Sidebar presets (Blue / Purple / Pearl / Dark), opacity, optional user auto-rotate — via preferences + overlay resolver.  
+`DEV_VISUAL_TRIAL_ENABLED = false` (trial architecture retained, runtime off).
+
+---
+
+## 13. Smart Bubble Lifecycle
+
+### Presentation vs playback (separate)
+
+```text
+Presentation (UI):   Hidden | EdgeIdle | Active | Expanded
+Playback:            Idle | Preparing | Playing | Paused | Completed | Stopped | Error
+```
+
+**Invariant:** Playing or Paused → presentation treated as **Active (docked)**.
+
+Hiding the overlay must **not** stop audio by itself.
+
+### Idle timeout
+
+- Policy constant: 8 minutes  
+- **`IdleReadyTimeoutPolicy.ENABLED = false`** at 0.9.12 so the surface remains a capture entry  
+- Architecture retains the timer for a future configurable policy  
+
+---
+
+## 14. Playback Architecture
+
+### 14.1 Responsibilities (`PlaybackController`)
+
+- Accept commands: play ActiveText, pause, resume, stop  
+- Drive SpeechProvider  
+- Emit session state / events  
+- Integrate MediaSession  
+
+### 14.2 Independence
+
+- Playback continues when UI is not focused  
+- Overlay is not the owner of audio  
+- Completion returns session toward Idle/Ready semantics without requiring a full app reopen  
+
+### 14.3 Long text
+
+```text
+ActiveText (full string kept)
+    → SpeechProvider.speak
+    → TtsTextChunker under max input length
+    → sequential QUEUE utterances
+```
+
+UI may preview shorter text; **spoken content is not truncated** by UI preview.
+
+---
+
+## 15. Speech Provider Architecture
+
+- Abstraction: `SpeechProvider`  
+- Android implementation binds **engine package** explicitly  
+- Usable requires successful engine init, not merely package installed  
+- Ranking / Auto selection via resolver  
+
+---
+
+
+### Voice Experiment (preference gate)
+
+- `voiceExperimentEnabled` default **OFF**
+- OFF → clear VI/EN manual voice ids; speak uses Default / Auto-pick
+- ON → manual VI/EN dropdowns allowed
+- Turning OFF must **not** reset rate / pitch / volume / language / provider
+
+## 16. Provider Capability Model
+
+Capabilities are derived from discovered engines and runtime init success.
+
+UI surfaces:
+
+- Provider list / Auto  
+- Manage voices / Open app / App info (intents into provider or system settings)  
+
+SeeLess does **not** own provider voice download UIs.
+
+---
+
+## 17. Provider Resolver & Fallback
+
+- Auto mode ranks usable engines (Google preferred when available — see ranking tests/source)  
+- Manual mode persists selected package  
+- Fallback when preferred engine fails init  
+
+Exact ranking constants live in source tests (`EngineRankingTest` et al.).
+
+---
+
+## 18. AI Provider Architecture
+
+- Module `:ai` returns **text**  
+- Not required for Speak  
+- Menu actions Translate/Summarize are **incomplete** product features  
+
+---
+
+## 19. Expand Features Menu
+
+**Locked order:**
+
+1. Capture Clipboard Now  
+2. STOP  
+3. Replay  
+4. Translate + Speak *(flag-gated)*  
+5. Summarize + Speak *(flag-gated)*  
+6. Hide sidebar  
+7. Open AI Speech  
+
+Do not reorder casually. Do not delete slots for incomplete features.
+
+---
+
+## 20. AI / API Configuration
+
+- Optional Google Cloud TTS key storage exists as preference foundation  
+- Production cloud speak is **not** Free Plan core  
+- See `docs/CLOUD_TTS_ARCHITECTURE.md` for future design only  
+
+---
+
+## 21. System Media Architecture
+
+- MediaSession exposes play/pause/stop to system UI where wired  
+- Seek **not** implemented — do not advertise as working  
+
+---
+
+## 22. Dynamic Island / OEM Architecture
+
+SeeLess uses **standard overlay APIs**. It does not depend on OEM exclusive Island/Quick Ball APIs. Visual inspiration (edge tab) is UX only.
+
+---
+
+## 23. Foreground Playback Service
+
+FGS supports ongoing media/speech while app is backgrounded.  
+It is **not** a clipboard unlock mechanism.
+
+---
+
+## 24. Accessibility Shortcut Architecture
+
+Narrow/accessibility experiments may exist historically in source; **Accessibility is not** the clipboard capture architecture for AutoSpeak. Do not expand into screen-reader capture without PO decision.
+
+---
+
+
+### Entitlement foundation (DEV)
+
+```text
+DevTestEntitlementSource → EntitlementResolver → FREE | PLUS | PRO
+```
+
+- **Not** Google Play Billing
+- Plan UI is presentation + DEV gates
+- Appearance / DEV visual trial / user auto-rotate / paid plan are **separate** concepts
+- `DEV_VISUAL_TRIAL_ENABLED = false` in overlay
+
+## 25. Settings Architecture
+
+Preferences in `AppFeaturePreferences`:
+
+- Master Active ON/OFF  
+- Smart Bubble enabled  
+- AutoSpeak  
+- Theme: System / Light / Dark / Pure Dark  
+- DEV Custom Background HEX (Dark page background override only)  
+- TTS mode Auto/Manual + package  
+- Voice experiment + VI/EN voice names  
+- Rate / pitch / volume  
+- Bubble appearance  
+- DEV paid entitlement simulation  
+
+Themes: Pure Dark = Dark surfaces + background `#000000` only. Custom Background is **not** a fifth user theme.
+
+**Official UX/UI color baseline:** Homecolors → **HomeUX-PureDark** (single source `Theme.kt`).
+
+| Theme | Page background | Surfaces / purple / chips / nav |
+|-------|-----------------|----------------------------------|
+| Light | `#F0F0F0` | Material3 baseline (Homecolors) |
+| Dark | `#252628` | Material3 baseline (Homecolors) |
+| Pure Dark | `#000000` | **Same as Dark** (background override only) |
+| System | follows OS Light/Dark | not a fourth palette |
+
+| Role | Notes |
+|------|--------|
+| primary / primaryContainer / secondaryContainer | Selected chips, buttons, nav indicator |
+| tertiaryContainer `#3E2F61` | Enable Smart Bubble permission panel — **same Light + Dark** |
+| onTertiaryContainer | Panel header/body text |
+| Enable permission button | primary / onPrimary — locked |
+
+Plan visual hierarchy only: Free neutral; Plus + Pro highlighted (not billing).
+Pure Dark **must not** flatten cards/text/accents into pure black.
+
+---
+
+## 26. Application Lifecycle
+
+- `SeeLessApp.onCreate` wires core graph  
+- Theme / custom dark bg exposed as StateFlow to Compose  
+- Overlay lifecycle independent of MainActivity visibility once permission granted  
+- Capture Activities are short-lived and finish after work  
+
+---
+
+## 27. Permission Strategy
+
+- **Overlay** — required for Sidebar  
+- **Notifications** — as required by FGS/media on modern Android  
+- Clipboard — no special “always read” permission; focus rules apply  
+- Do not request Accessibility for core capture  
+
+Home shows **Google Text-to-Speech Required** when `com.google.android.tts` is missing.
+
+---
+
+## 28. Error Handling Architecture
+
+- Domain `DomainResult` / provider errors surface to UI without crashing on missing engines  
+- Capture failures (blocked/empty) must not corrupt ActiveText with silent wrong text  
+- Prefer explicit failure paths over fake success  
+
+---
+
+## 29. Security & Privacy
+
+- No continuous clipboard storage / History library  
+- On-device TTS by default  
+- No Accessibility abuse for capture  
+- Privacy copy: `docs/PRIVACY.md`, store wording: `docs/PLAY_STORE_READINESS.md`  
+
+---
+
+## 30. Testing Architecture
+
+Gates must stay separate:
+
+| Gate | Meaning |
+|------|---------|
+| SOURCE | Static consistency |
+| PREBUILD | Early Gradle when env allows |
+| APK_BUILD | Mac `assembleDebug` BUILD SUCCESSFUL |
+| DEVICE_TEST | Xiaomi (or target) evidence |
+
+Sandbox may report `PREBUILD=ENV_UNAVAILABLE`. That is not SOURCE failure.
+
+---
+
+## 31. State Management
+
+- ActiveTextHolder + StateFlow patterns for UI  
+- Preferences for durable user settings  
+- Overlay state derived from ActiveText + playback — presentation not a second playback owner  
+
+---
+
+## 32. Architecture Boundaries
+
+**Must not:**
+
+- Overlay owns TTS  
+- AI owns audio  
+- ClipboardChanged auto-Speak when AutoSpeak OFF  
+- Primary Bubble tap = Pause  
+- Polling clipboard daemon  
+- Fake Seek  
+- History as core product  
+
+---
+
+## 33. Future Extension Points
+
+| Item | Status |
+|------|--------|
+| Bubble ↔ Sidebar gesture switch | Research only — not implemented |
+| Cloud TTS production | Documented foundation |
+| Play Billing | DEV entitlement only |
+| Full bilingual segmenter | Research |
+| Configurable 8-min hide policy | Policy present, ENABLED=false |
+| Translate / Summarize | Menu slots, incomplete |
+
+---
+
+## 34. Architecture Constraints
+
+1. Provider-first TTS  
+2. Focused clipboard for reliable read  
+3. AutoSpeak best-effort only  
+4. UI freeze after 0.9.12 except bugs/release/a11y  
+5. Adaptive icon: inset FG, masters under `assets/icon/` (ICON2 content)  
+6. One implementation agent at a time  
+
+---
+
+## 35. Implementation Status (vs original phase story)
+
+Original docs described Phase 0–7 planning. **Product baseline is now 0.9.12 Free Plan source.**
+
+| Area | Status |
+|------|--------|
+| Module skeleton | Done |
+| Domain + contracts | Done |
+| Focused capture M1 | Done (historical Xiaomi PASS on 0.8.4 path) |
+| AutoSpeak M2 simple | Best-effort implemented |
+| Sidebar overlay | Done |
+| Android TTS + chunker | Done |
+| Themes Pure Dark + Custom BG DEV | Done |
+| Play Billing / Cloud production | Not done |
+| Full 0.9.12 APK_BUILD + DEVICE_TEST on Icon2 tree | **NOT_RUN / NOT_STARTED** as of handoff |
+
+---
+
+## 36. Current Architecture Status
+
+```text
+versionName: 0.9.12-FreePlan-Stable-Release-OK
+versionCode: 40
+Role: Stable SOURCE baseline for release preparation
+Play published: NO
+```
+
+Primary next work is **release path** (Mac APK, Xiaomi regression, Play checklist) — not architecture redesign.
+
+---
+
+## 37. Related Documents
+
+- `docs/AGENT_HANDOFF.md`  
+- `docs/PROJECT_STATE.md`  
+- `docs/TASK_QUEUE.md`  
+- `docs/FEATURES/SMART_BUBBLE.md`, `SMART_SIDEBAR.md`, `TEXT_CAPTURE.md`  
+- `docs/STATE_MACHINE/*`  
+- `docs/CONTRACTS/*`  
+- `docs/DESIGN_SYSTEM/ICON_GUIDELINE.md`  
+- `docs/PLAY_STORE_READINESS.md`  
+
+---
+
+## 38. Hard locks for future agents
+
+1. Do not reintroduce `FLAG_LAYOUT_NO_LIMITS` for peek  
+2. Do not use negative-X retract as the docking design of record  
+3. Do not treat ClipboardChanged as guaranteed payload  
+4. Do not make Bubble primary tap = Pause/Resume  
+5. Do not implement fake Seek  
+6. Do not merge AI Provider into SpeechProvider  
+7. Do not invent History / Saved Text libraries  
+8. Do not use full-bleed master artwork as adaptive foreground  
+9. Prefer updating **this document** when behavior changes — after source verification  
+
+---
+
+*End of architecture document.*
