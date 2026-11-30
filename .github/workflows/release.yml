@@ -1,0 +1,99 @@
+# SeeLess AI Speech — release. Dispatch only, never on a tag push.
+# Builds the release AAB + APK. Signs them only when keystore secrets exist
+# (ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD / ANDROID_KEY_ALIAS /
+# ANDROID_KEY_PASSWORD); without a keystore the artifacts stay UNSIGNED and
+# the release stays a DRAFT pre-release — never for the Play Store.
+# See docs/TASK_QUEUE.md (PLAY-SIGN) and docs/PLAY_STORE_READINESS.md.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'versionName for this release (e.g. 0.9.13)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+# Releases are never cancelled by a newer push.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 17 matches BUILD.md (Temurin) and app/build.gradle.kts (jvmTarget 17).
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      # Install exactly the packages BUILD.md requires (SDK 35 + build-tools 35).
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # Always use the wrapper, never a global Gradle install.
+      - name: Build release AAB and APK
+        run: ./gradlew :app:bundleRelease :app:assembleRelease --stacktrace
+
+      # Signing is optional until PLAY-SIGN lands. No secrets -> unsigned, draft only.
+      - name: Sign release artifacts when a keystore is configured
+        id: sign
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "No keystore configured — artifacts stay unsigned."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > /tmp/seeless.keystore
+          # Align the APK first, then sign it (apksigner needs the aligned file).
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk /tmp/app-release-aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks /tmp/seeless.keystore --ks-pass "pass:$KEYSTORE_PASSWORD" --ks-key-alias "$KEY_ALIAS" --key-pass "pass:$KEY_PASSWORD" --out app/build/outputs/apk/release/app-release.apk /tmp/app-release-aligned.apk
+          # Sign the AAB in place.
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 -keystore /tmp/seeless.keystore -storepass "$KEYSTORE_PASSWORD" -keypass "$KEY_PASSWORD" app/build/outputs/bundle/release/app-release.aab "$KEY_ALIAS"
+          rm -f /tmp/seeless.keystore /tmp/app-release-aligned.apk
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
+      # Guard: gh fails if the tag already exists, so a version can never be silently overwritten.
+      - name: Create draft GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SIGNED: ${{ steps.sign.outputs.signed }}
+        run: |
+          TAG="v${{ inputs.version_name }}"
+          if [ "$SIGNED" = "true" ]; then
+            NOTES="Signed release build for SeeLess ${{ inputs.version_name }}."
+            APK_FILE="app/build/outputs/apk/release/app-release.apk"
+          else
+            NOTES="UNSIGNED preview build for SeeLess ${{ inputs.version_name }} — internal testing only, NOT for the Play Store (no keystore configured yet, see PLAY-SIGN in docs/TASK_QUEUE.md)."
+            APK_FILE="app/build/outputs/apk/release/app-release-unsigned.apk"
+          fi
+          gh release create "$TAG" --draft --prerelease="${{ inputs.prerelease }}" --title "SeeLess $TAG" --notes "$NOTES" "app/build/outputs/bundle/release/app-release.aab" "$APK_FILE"
