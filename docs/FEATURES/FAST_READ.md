@@ -54,7 +54,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
     (visual/silent) and audio (phrase-by-phrase speech via `SpeechProvider`,
     word sync via `TextToSpeech.onRangeStart` when the engine fires it,
     phrase advance otherwise). Pause keeps the pointer; resume re-speaks the
-    phrase containing the current word.
+    phrase containing the current word. Two deltas from the design note:
+    `speechEnded`/`rangeStarts` carry the caller-owned utteranceId so stale
+    callbacks are dropped, and `speak()` takes the WPM-mapped rate plus that
+    id (no generation counter — job cancellation + id check instead).
 - **Reuse (do not rebuild):** `SpeechProvider`, `AndroidTtsSpeechProvider`,
   `TtsTextChunker`, `PlaybackController`. Reader pause bypasses
   `PlaybackController` (its pause is stop + replay-from-start); the reader
@@ -72,7 +75,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 |------|--------|-------------|
 | 1. CI trigger | `ci: run Tests + Build on feature/** branches, branch artifact gets -branch suffix` | `test.yml`/`build.yml` run on `main` + `feature/**`; branch artifact `SeeLess-Android-<run>-branch` |
 | 2. Reader core | `feat(reader): add RSVP engine core (tokenizer, TokenIndexMap, pacing, ORP)` | `:reader` module + `RsvpEngine` + `TokenIndexMap` + this doc |
-| 3. WordPlayer | — | `WordPlayer` + clock/speaker contracts + timer + `SpeechProvider` speaker adapter |
+| 3. WordPlayer | `feat(reader): add WordPlayer with timer and speech drivers` | `WordPlayer` + clock/speaker contracts + timer + `SpeechProvider` speaker adapter |
 | 4. Provider range | — | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` |
 | 5. Settings mode | — | `bubbleMode` pref + Settings control |
 | 6. Lite overlay | — | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |

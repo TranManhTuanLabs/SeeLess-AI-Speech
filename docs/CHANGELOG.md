@@ -6,7 +6,9 @@
   (main keeps `SeeLess-Android-<run>`)
 - **New module `:reader`:** `RsvpEngine` (tokenizer, slides/phrases/lines/
   sentences, delay formula, ORP pivot) + `TokenIndexMap` (unit partitions,
-  binary-search lookups, word char spans for `onRangeStart` mapping)
+  binary-search lookups, word char spans for `onRangeStart` mapping) +
+  `WordPlayer` (shared `currentWordIndex`, WPM timer driver, `SpeechProvider`
+  speaker adapter with per-utterance word timing + phrase fallback)
 - **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
   `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
 - **Not merged, not device-tested.** Bubble wiring blocked until the
