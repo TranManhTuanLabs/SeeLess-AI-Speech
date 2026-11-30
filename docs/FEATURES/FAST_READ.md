@@ -81,7 +81,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 6. Lite overlay | `feat(reader): add ReaderViewModel + Lite overlay panel (2 styles, gestures)` | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
 | 7. Read tab | `feat(read): add Read tab with full reader (shared content + controls)` | Read tab + `ReadScreen` (Full reader) |
 | 8. Tests | `test(reader): add unit tests for engine, token map and player` | Unit tests for `:reader` |
-| 9. Bubble wiring | **BLOCKED** — parent fixes main first (IdleReadyTimeout removal + bubble-retract bug); do not touch `SmartBubbleController` / `SmartSidebarOverlayManager` / `BubbleOverlayManager` / `BubbleAffordanceMapper` until told | Tap-mode branch + expand-menu toggle row + Lite launch from bubble |
+| 9. Bubble wiring | `feat(bubble): wire Fast Read tap + menu mode toggle to Lite overlay` | Tap branches on `bubbleMode`; Fast Read tap captures via the focused activity (`EXTRA_OPEN_LITE_READER`) and opens Lite — no Speak, no main app; menu toggle row first, label flips in place, menu closes after ~2s; same `bubbleMode` setting as Settings |
 
 ## 5. Non-goals
 
@@ -98,6 +98,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 - Device checks still owed after CI green: `onRangeStart` per engine
   (Google TTS vs others), gesture feel, Lite panel over Facebook on a
   weak-RAM device, WPM→speech-rate calibration by listening.
+- Bubble wiring (step 9) device checks: tap in Fast Read mode over
+  Facebook (Lite opens, Facebook keeps its place, no Speak), menu toggle
+  row label flips in place and the menu closes after ~2s, toggle and
+  Settings stay in sync.
 - Speak while reading (reverse one-voice path): Speak flushes the reader's
   audio at the engine and the reader falls back to its timer; the reader
   does not pause itself. A proper takeover path is follow-up work, not this

@@ -35,8 +35,13 @@
   build (`Tests` #17 / `Build` #18 red on the same cause)
 - **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
   `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
-- **Not merged, not device-tested.** Bubble wiring blocked until the
-  main-side IdleReadyTimeout removal + bubble-retract fix lands.
+- **Bubble wiring (step 9):** bubble tap branches on `bubbleMode`
+  (Fast Read → focused capture opens Lite, no Speak, no main app) +
+  expand-menu toggle row first ("Smart Bubble For: Speak / Fast Read",
+  label flips in place, menu closes after ~2s) — same `bubbleMode`
+  setting as Settings
+- **Not merged, not device-tested.** Branch needs rebase onto new main
+  (timer removal) + CI green + live test.
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
 

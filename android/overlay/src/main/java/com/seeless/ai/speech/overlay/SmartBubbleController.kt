@@ -44,6 +44,14 @@ class SmartBubbleController(
     private val onStopPlayback: (() -> Unit)? = null,
     /** Open main SeeLess app from expand menu. */
     private val onOpenMainApp: (() -> Unit)? = null,
+    /** Fast Read tap mode: current bubbleMode == fast_read (shared Settings pref). */
+    private val isFastReadMode: () -> Boolean = { false },
+    /** Capture for Fast Read: focused capture that opens Lite, never Speaks. */
+    private val onCaptureForFastRead: (suspend () -> Boolean)? = null,
+    /** Current mode label for the expand-menu toggle row ("Speak" / "Fast Read"). */
+    private val bubbleModeLabel: () -> String = { "Speak" },
+    /** Flip bubbleMode; returns the new label (same setting as Settings). */
+    private val onToggleBubbleMode: () -> String = { "Speak" },
 ) {
     private val _uiState = MutableStateFlow(BubbleUiState.Hidden)
     val uiState: StateFlow<BubbleUiState> = _uiState.asStateFlow()
@@ -140,8 +148,14 @@ class SmartBubbleController(
         Log.i(TAG, "BUBBLE_TAP")
         Log.i(TAG, "CAPTURE_CLIPBOARD_COMMAND source=primary_tap")
         scope.launch {
-            val ok = onCaptureClipboardNow?.invoke() == true
-            Log.i(TAG, "BUBBLE_TAP result=$ok")
+            // Fast Read tap: capture then open Lite (no Speak, no main app).
+            val fastRead = isFastReadMode()
+            val ok = if (fastRead) {
+                onCaptureForFastRead?.invoke() == true
+            } else {
+                onCaptureClipboardNow?.invoke() == true
+            }
+            Log.i(TAG, "BUBBLE_TAP result=$ok fastRead=$fastRead")
             refresh()
         }
     }
@@ -184,6 +198,8 @@ class SmartBubbleController(
                     Log.i(TAG, "OPEN_APP_MENU")
                     onOpenMainApp?.invoke()
                 },
+                bubbleModeLabel = bubbleModeLabel(),
+                onToggleBubbleMode = onToggleBubbleMode,
             )
         } else {
             Log.w(TAG, "LONG_PRESS host_not_SmartSidebarOverlayManager")

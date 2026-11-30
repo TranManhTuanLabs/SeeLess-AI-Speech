@@ -69,8 +69,21 @@ class ClipboardCaptureActivity : Activity() {
             scope.launch {
                 val app = application as SeeLessApp
                 Log.i(TAG, "CAPTURE_ACTIVITY_READ_START")
+                // Fast Read tap: capture without Speak, open Lite instead
+                // (the main app stays closed so the app under it keeps its place).
+                val openLite = intent.getBooleanExtra(SeeLessApp.EXTRA_OPEN_LITE_READER, false)
                 val ok = try {
-                    app.captureClipboardNowAndSpeak()
+                    if (openLite) {
+                        val text = app.captureClipboardNowForRead()
+                        if (text != null) {
+                            app.liteReaderOverlay.show(text, app.defaultSpeakOptions().languageTag)
+                            true
+                        } else {
+                            false
+                        }
+                    } else {
+                        app.captureClipboardNowAndSpeak()
+                    }
                 } catch (t: Throwable) {
                     Log.e(TAG, "CAPTURE_ACTIVITY_ERROR ${t.javaClass.simpleName}: ${t.message}")
                     false

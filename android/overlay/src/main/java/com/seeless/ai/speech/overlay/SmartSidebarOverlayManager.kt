@@ -181,6 +181,10 @@ class SmartSidebarOverlayManager(
         onSummarizePlaceholder: () -> Unit = {},
         onHide: () -> Unit = onDismissRequest,
         onOpenApp: () -> Unit = {},
+        /** Current bubble-mode label for the toggle row; null hides the row. */
+        bubbleModeLabel: String? = null,
+        /** Flip bubbleMode; returns the new label to show in place. */
+        onToggleBubbleMode: (() -> String)? = null,
     ) {
         val anchor = container ?: return
         dismissMenu()
@@ -208,6 +212,27 @@ class SmartSidebarOverlayManager(
                     }
                 },
             )
+        }
+        // Fast Read mode toggle — first row (Manh): shortcut into the same
+        // bubbleMode setting as Settings. Tap flips the label in place; the
+        // menu closes ~2s later so the user sees the change.
+        if (bubbleModeLabel != null && onToggleBubbleMode != null) {
+            val toggleView = TextView(appContext).apply {
+                text = modeToggleTitle(bubbleModeLabel)
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+            }
+            toggleView.setOnClickListener {
+                val newLabel = onToggleBubbleMode()
+                toggleView.text = modeToggleTitle(newLabel)
+                Log.i(TAG, "MODE_TOGGLE to=$newLabel")
+                val shownPopup = menuPopup
+                mainHandler.postDelayed({
+                    if (menuPopup === shownPopup) dismissMenu()
+                }, MODE_TOGGLE_DISMISS_DELAY_MS)
+            }
+            panel.addView(toggleView)
         }
         // Expand Features Menu — structure LOCKED (do not reorder/rename/remove slots).
         // Incomplete AI actions may be hidden via SHOW_INCOMPLETE_AI_MENU; architecture slots remain.
@@ -260,6 +285,9 @@ class SmartSidebarOverlayManager(
             onLongPress()
         }
     }
+
+    /** Expand-menu mode toggle row title ("Smart Bubble For: Speak / Fast Read"). */
+    private fun modeToggleTitle(label: String): String = "🫧 Smart Bubble For: $label"
 
     private fun dismissMenu() {
         try { menuPopup?.dismiss() } catch (_: Throwable) {}
@@ -609,6 +637,8 @@ class SmartSidebarOverlayManager(
         private const val TRIAL_STYLE_PERIOD_MS = 2L * 60L * 1000L
         /** When true, DEV trial color cycle overrides user appearance presets. Currently OFF. */
         private const val DEV_VISUAL_TRIAL_ENABLED = false
+        /** Delay before the expand menu closes after a mode-toggle tap. */
+        private const val MODE_TOGGLE_DISMISS_DELAY_MS = 2000L
         private const val TAB_WIDTH_DP = 36
         /**
          * Invisible inner touch padding when edge-docked.
