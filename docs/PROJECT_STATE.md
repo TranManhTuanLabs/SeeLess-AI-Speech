@@ -1,9 +1,21 @@
 # PROJECT_STATE.md
 
-**Last Updated:** 2026-11-29  
-**Documentation checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`  
-**Agent entry:** `docs/AGENT_HANDOFF.md`  
+**Last Updated:** 2026-12-01
+**Documentation checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`
+**Agent entry:** `docs/AGENT_HANDOFF.md`
 **Architecture SOT:** `docs/ARCHITECTURE.md` (detailed, source-aligned; long-form narrative kept as ARCHITECTURE-old-chatGPT-initial.md (source-aligned))
+
+---
+
+## In-progress branch work (not on main)
+
+**Fast Read (RSVP)** — branch `feature/rsvp-lite-overlay` (base `main` @
+`89d1297`). Spec + step progress → `docs/FEATURES/FAST_READ.md`; queue →
+`docs/TASK_QUEUE.md` (Fast Read section). Step 1 (CI trigger for
+`feature/**` + `-branch` artifact) and step 2 (`:reader` module +
+`RsvpEngine` + `TokenIndexMap`) are done on the branch; bubble wiring is
+blocked until the parent finishes the main-side IdleReadyTimeout removal +
+bubble-retract fix. Nothing in this section is merged or device-tested yet.
 
 ---
 

@@ -1,3 +1,17 @@
+## Unreleased — branch `feature/rsvp-lite-overlay` (Fast Read, in progress)
+
+### CI trigger + reader core (2026-12-01)
+- **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
+  branch Build artifact is `SeeLess-Android-<run>-branch`
+  (main keeps `SeeLess-Android-<run>`)
+- **New module `:reader`:** `RsvpEngine` (tokenizer, slides/phrases/lines/
+  sentences, delay formula, ORP pivot) + `TokenIndexMap` (unit partitions,
+  binary-search lookups, word char spans for `onRangeStart` mapping)
+- **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
+  `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
+- **Not merged, not device-tested.** Bubble wiring blocked until the
+  main-side IdleReadyTimeout removal + bubble-retract fix lands.
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
 
 ### Architecture docs dual-file cleanup

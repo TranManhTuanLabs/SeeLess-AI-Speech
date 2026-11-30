@@ -1,0 +1,97 @@
+# Fast Read (RSVP) — feature doc
+
+**Status:** in progress on branch `feature/rsvp-lite-overlay` (base: `main` @ `89d1297`).
+**Owner decisions:** Manh (frame approved 2026-12-01; "cho thêm 2 style hiện có vào luôn", test build next morning).
+**Related:** `docs/TASK_QUEUE.md` (Fast Read section) · `docs/PROJECT_STATE.md` (branch work) · `CHANGELOG.md` · `docs/STATE_MACHINE/SPEECH_SESSION_STATE.md` · `docs/CONTRACTS/PLAYBACK_CONTROLLER.md` · `docs/GIT-CI-BUILD-SETUP.md` (branch CI).
+
+---
+
+## 1. What it is
+
+Fast Read reads the captured text aloud **and** shows it word-by-word (RSVP)
+so the user can listen or read. One shared RSVP engine drives two surfaces:
+
+- **Lite overlay** — floating panel over other apps (e.g. Facebook), opened
+  from the Smart Bubble when the mode is Fast Read. Never opens the main app.
+- **Read tab** — full reader in the main app (bottom bar, left of Speak).
+
+## 2. Decisions (Manh)
+
+- **One shared mode setting** (`speak` / `fast_read`): a control in Settings
+  (Core toggles card) and the first row of the Smart Bubble expand menu is a
+  shortcut into the same setting — change it in either place, both remember.
+- **Lite panel:** centred floating panel (not full-screen), topbar + bottom
+  bar for controls, X at top-right stops reading + exits. Reading finished →
+  auto-hide Lite only, keep the Smart Bubble.
+- **Gestures (middle of the screen):** while reading, swipe up/down changes
+  font size, left/right goes to the previous/next sentence; when paused, the
+  full text shows and swipe up/down scrolls it; tap pauses/resumes. The panel
+  is dragged **only by its topbar**, so drag never fights reading gestures.
+- **Two styles** (both in): Style 1 **RSVP Focus** (default — one chunk
+  centred, ORP pivot) and Style 2 **Basic Reading** (full-page scroll, whole
+  text). Switchable inside the reader.
+- **No per-word highlight on another app's own text** (Android has no API
+  for word positions in another app) and **no block highlight** (no value
+  like a sentence/cluster — dropped by Manh). Word highlight only inside
+  SeeLess's own panel (its own copy of the text).
+- **Pre-release file name:** `SeeLess-AI-Speech-preview-<run>.apk`
+  (tag `v<version>-preview-<run>`); release keeps
+  `SeeLess-AI-Speech-<version>.apk`.
+
+## 3. Architecture
+
+- **New module `:reader`** (`android/reader/`, package
+  `com.seeless.ai.speech.reader`): pure RSVP logic, no UI.
+  - `RsvpEngine` — tokenizer (words = runs of non-whitespace, punctuation
+    attached), slides (1–6 words, break early at sentence/paragraph end),
+    phrases (≤20 words, end at sentence/clause/paragraph end), lines (≤12
+    words), sentences; delay `Σ 60000/WPM × (1+extras) − 30ms`, floor 50ms;
+    ORP pivot `floor(n/2)` / char `length/2`, orange `#F6861F`.
+  - `TokenIndexMap` — slides/phrases/lines/sentences partition the words
+    exactly once, in order; lookups by binary search; word char spans map
+    `onRangeStart` offsets back to word indices.
+  - `WordPlayer` — one shared `currentWordIndex`, two drivers: WPM timer
+    (visual/silent) and audio (phrase-by-phrase speech via `SpeechProvider`,
+    word sync via `TextToSpeech.onRangeStart` when the engine fires it,
+    phrase advance otherwise). Pause keeps the pointer; resume re-speaks the
+    phrase containing the current word.
+- **Reuse (do not rebuild):** `SpeechProvider`, `AndroidTtsSpeechProvider`,
+  `TtsTextChunker`, `PlaybackController`. Reader pause bypasses
+  `PlaybackController` (its pause is stop + replay-from-start); the reader
+  only notifies it for the one-voice rule.
+- **Constants (mac RSVP baseline):** WPM default 500, min 50, max 2000;
+  chunk 1–6 (default 1); context ±150 words on pause.
+- **Port source:** TransPeek-Windows `feature/wordplayer-tokenize`
+  (`TokenIndexMap` / `WordPlayer` / `RsvpEngine`, steps 1–5) + SwiftRead
+  report patterns only (MAX_WPM 450, chunk 1–6, 1 interface + 2 drivers,
+  shared `currentTokenIdx`). No APK code copied.
+
+## 4. Progress (per step, one commit each)
+
+| Step | Commit | What landed |
+|------|--------|-------------|
+| 1. CI trigger | `ci: run Tests + Build on feature/** branches, branch artifact gets -branch suffix` | `test.yml`/`build.yml` run on `main` + `feature/**`; branch artifact `SeeLess-Android-<run>-branch` |
+| 2. Reader core | `feat(reader): add RSVP engine core (tokenizer, TokenIndexMap, pacing, ORP)` | `:reader` module + `RsvpEngine` + `TokenIndexMap` + this doc |
+| 3. WordPlayer | — | `WordPlayer` + clock/speaker contracts + timer + `SpeechProvider` speaker adapter |
+| 4. Provider range | — | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` |
+| 5. Settings mode | — | `bubbleMode` pref + Settings control |
+| 6. Lite overlay | — | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
+| 7. Read tab | — | Read tab + `ReadScreen` (Full reader) |
+| 8. Tests | — | Unit tests for `:reader` |
+| 9. Bubble wiring | **BLOCKED** — parent fixes main first (IdleReadyTimeout removal + bubble-retract bug); do not touch `SmartBubbleController` / `SmartSidebarOverlayManager` / `BubbleOverlayManager` / `BubbleAffordanceMapper` until told | Tap-mode branch + expand-menu toggle row + Lite launch from bubble |
+
+## 5. Non-goals
+
+- Per-word or block highlight on another app's text.
+- Cloud TTS (Azure timepoints) — later driver swap behind the same
+  `WordPlayerSpeaker` interface, not this branch.
+- Changing `PlaybackController`'s session state machine.
+- Re-enabling or reusing the deleted `IdleReadyTimeout` auto-hide timer.
+
+## 6. Verification
+
+- No Android SDK on the build machine — **CI is the only build check**
+  (`Tests` + `Build` on every push to the branch).
+- Device checks still owed after CI green: `onRangeStart` per engine
+  (Google TTS vs others), gesture feel, Lite panel over Facebook on a
+  weak-RAM device, WPM→speech-rate calibration by listening.

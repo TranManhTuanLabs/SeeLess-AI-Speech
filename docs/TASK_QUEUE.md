@@ -1,10 +1,32 @@
 # TASK_QUEUE.md
 
-**Updated:** 2026-11-29  
-**Baseline:** `0.9.12-FreePlan-Stable-Release-OK` · versionCode **40**  
+**Updated:** 2026-12-01
+**Baseline:** `0.9.12-FreePlan-Stable-Release-OK` · versionCode **40**
 **Checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`
 
 Executable work only. Status of product reality → `PROJECT_STATE.md`. History → `CHANGELOG.md`.
+
+---
+
+## Open — Fast Read (RSVP) — branch `feature/rsvp-lite-overlay`
+
+Spec + progress → `docs/FEATURES/FAST_READ.md`. One commit per step; CI runs
+on the branch (see `docs/GIT-CI-BUILD-SETUP.md` §2). Bubble wiring (tap-mode
+branch + expand-menu toggle row) is BLOCKED until the parent finishes the
+main-side IdleReadyTimeout removal + bubble-retract fix — do not touch
+`SmartBubbleController` / `SmartSidebarOverlayManager` /
+`BubbleOverlayManager` / `BubbleAffordanceMapper` until told.
+
+| ID | Task | Notes |
+|----|------|--------|
+| RSVP-CORE | `:reader` module + `RsvpEngine` (tokenizer, slides/phrases/lines/sentences, delay, ORP) + `TokenIndexMap` | Step 2 — in progress on branch. Pure Kotlin, no Android APIs. |
+| RSVP-ENGINE | `WordPlayer` + clock/speaker contracts + WPM timer driver + `SpeechProvider` speaker adapter | Step 3 — after CORE. |
+| RSVP-PROVIDER | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` | Step 4 — enables word sync when the engine fires it. |
+| RSVP-SETTINGS | `bubbleMode` pref (`speak`/`fast_read`) + Settings control (Core toggles card) | Step 5 — one shared setting with the bubble menu toggle. |
+| RSVP-LITE | `ReaderViewModel` + Lite overlay panel (topbar/bottom bar, 2 styles, gestures) | Step 6 — panel launch from bubble is step 9 (blocked). |
+| RSVP-READ-TAB | Read tab (bottom bar, left of Speak) + `ReadScreen` Full reader | Step 7 — explicit tab mapping (see `SeeLessAppRoot` `else` trap). |
+| RSVP-TESTS | Unit tests for `:reader` (tokenizer, TokenIndexMap, RsvpEngine, WordPlayer) | Step 8 — CI is the only build check (no Android SDK on this machine). |
+| RSVP-BUBBLE | Bubble wiring: tap-mode branch + expand-menu toggle row (first row, 2s dismiss) + Lite launch | Step 9 — **BLOCKED** on main-side fix (see above). |
 
 ---
 
