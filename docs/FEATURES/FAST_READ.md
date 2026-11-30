@@ -77,7 +77,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 2. Reader core | `feat(reader): add RSVP engine core (tokenizer, TokenIndexMap, pacing, ORP)` | `:reader` module + `RsvpEngine` + `TokenIndexMap` + this doc |
 | 3. WordPlayer | `feat(reader): add WordPlayer with timer and speech drivers` | `WordPlayer` + clock/speaker contracts + timer + `SpeechProvider` speaker adapter |
 | 4. Provider range | `feat(tts): forward TextToSpeech.onRangeStart to SpeakListener` | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` |
-| 5. Settings mode | — | `bubbleMode` pref + Settings control |
+| 5. Settings mode | `feat(settings): add Smart Bubble For mode setting (Speak / Fast Read)` | `bubbleMode` pref + Settings control |
 | 6. Lite overlay | — | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
 | 7. Read tab | — | Read tab + `ReadScreen` (Full reader) |
 | 8. Tests | — | Unit tests for `:reader` |
