@@ -1,0 +1,96 @@
+# SeeLess AI Speech — preview release. Dispatch only, never on a tag push.
+# Builds the DEBUG apk (debug-signed, installs directly) and publishes it as a
+# pre-release asset so the owner can download the .apk straight, no unzip.
+# Naming: file SeeLess-AI-Speech-preview-<run>.apk, tag v<version>-preview-<run>.
+# Old preview releases are deleted first, so only the newest preview stays
+# (same rule as the mac/Windows repos).
+# Update the "What's new" line below when the milestone changes.
+name: Preview Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: 'versionName for this preview (e.g. 0.9.12)'
+        required: true
+        default: '0.9.12'
+        type: string
+
+permissions:
+  contents: write
+
+# Preview releases are never cancelled by a newer push.
+concurrency:
+  group: preview-release
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 17 matches BUILD.md (Temurin) and app/build.gradle.kts (jvmTarget 17).
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Default packages are "tools platform-tools"; "tools" no longer exists
+      # in Google's repository, so install nothing here — the sdkmanager
+      # step below installs the packages this project needs.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      # Install exactly the packages BUILD.md requires (SDK 35 + build-tools 35).
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # gradlew lost its executable bit in the Drive ZIP + snapshot push
+      # (neither preserves file modes) — restore it on every run.
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # Always use the wrapper, never a global Gradle install.
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      # Debug APK is debug-signed, so it installs directly (unlike the
+      # unsigned release APK from release.yml).
+      - name: Rename APK for the pre-release
+        run: cp app/build/outputs/apk/debug/app-debug.apk "SeeLess-AI-Speech-preview-${{ github.run_number }}.apk"
+
+      # Delete older preview releases first, so only the newest preview stays.
+      - name: Delete older preview releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^v[0-9.]+-preview-[0-9]+$' || true); do
+            echo "Deleting old preview release $tag"
+            gh release delete "$tag" -y --cleanup-tag || true
+            gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$tag" || true
+          done
+
+      # Guard: gh fails if the tag already exists, so a version can never be silently overwritten.
+      - name: Create preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ inputs.version_name }}-preview-${{ github.run_number }}"
+          APK="SeeLess-AI-Speech-preview-${{ github.run_number }}.apk"
+          NOTES="Preview build from CI run ${{ github.run_number }} (commit ${{ github.sha }}). Debug-signed APK — installs directly, no unzip needed. Not a stable release.
+
+          ## What's new
+          $(git log -1 --pretty=%B | head -5)"
+          gh release create "$TAG" --prerelease --title "SeeLess $TAG" --notes "$NOTES" "$APK"
