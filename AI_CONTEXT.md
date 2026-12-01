@@ -874,15 +874,15 @@ One clear responsibility, useful context, minimal unnecessary duplication.
 
 **Factual runtime/source state (do not invent):**
 
-* Development around **0.7.10-smartsidebar-quickball** / versionCode **18**
+* Development around **0.9.12-FreePlan-Stable-Release-OK** / versionCode **40**
 * Checkpoint gates: SOURCE = PASS · PREBUILD = ENV_UNAVAILABLE · APK_BUILD = NOT_RUN · DEVICE_TEST = NOT_STARTED
-* Last Xiaomi-validated APK remains **0.7.9** / versionCode **17** unless proven otherwise — do not reuse 0.9.x/0.7.9 logs as 0.7.10 evidence
+* Last Xiaomi-validated APK: **0.9.12** preview-2 (Manh live-tested 2026-12-01) — do not reuse older logs as 0.9.12 evidence
 
 **Roadmap (major product milestones):**
 
 * **M1 — Usable Baseline** (**0.8.4**): AutoSpeak OFF, focused capture — **DONE** (Xiaomi DEVICE_TEST PASS)
 * **M2 — AutoSpeak**: best-effort only when OS exposes clipboard events — **CLOSED** (no further chase)
-* Current product version: **0.9.4** / versionCode **28** (Home Support + compile fix)
+* Current product version: **0.9.12** / versionCode **40** (Fast Read + Lite overlay)
 * **1.0.0** is a future stable product milestone
 
 Share / ProcessText headless (`TextCaptureEntryActivity`) is **PASS**.
@@ -941,7 +941,7 @@ M1 and M2 share this model; only the capture trigger and AutoSpeak differ.
 - M1 DONE: focused ClipboardCaptureActivity capture (0.8.4 Xiaomi PASS)
 - Share / ProcessText headless PASS (TextCaptureEntryActivity)
 - M2 CLOSED: AutoSpeak best-effort only; platform limitation, not a SeeLess bug
-- Product version 0.9.4 / 28 — Home Support + HomeScreen compile fix
+- Product version 0.9.12 / 40 — Fast Read + Lite overlay
 
 ## Provider Boundary Contract (0.9.3)
 

@@ -72,6 +72,7 @@ Contents
   • 5.9 :providers-cloud
   • 5.10 :ai
   • 5.11 :common
+  • 5.12 :reader
 6. Main Application UX Architecture
 7. Text Model Architecture
 8. Capture Architecture
@@ -162,11 +163,15 @@ Speech ends → Idle / Ready
       ↓
 Replay available via **menu / explicit control** (primary Bubble **tap is NOT Replay**)
       ↓
-8-minute Idle/Ready auto-hide: **policy exists, ENABLED = false** (Bubble remains available as capture entry)
+No auto-hide: the 8-minute Idle/Ready auto-hide was **deleted** 2026-12-01
+(`IdleReadyTimeout` removed, not just disabled) — the Bubble stays
+available as a capture entry until the user hides it.
 
 **Primary Bubble / Sidebar tap (locked):**
-Capture Clipboard Now → consume LatestClipboardSnapshot or focused read → ActiveText → Speak from start.
-**Not** Pause / Resume / Replay.
+Capture in the current bubble mode — Speak mode: Capture Clipboard Now →
+consume LatestClipboardSnapshot or focused read → ActiveText → Speak from
+start; Fast Read mode: focused capture → open Read Lite (no Speak, no
+main app). **Not** Pause / Resume / Replay.
 
 ⸻
 
@@ -301,7 +306,7 @@ This separation also allows the application to use AI features without unnecessa
                      │                   │
                      │          ┌────────┼────────┐
                      │          │        │        │
-                     │       Translate Summarize OCR
+                     │       Translate Summarize OCR (future)
                      │          │        │        │
                      │          └────────┼────────┘
                      │                   │
@@ -341,30 +346,21 @@ The Bubble does not directly perform speech synthesis.
 
 4. Application Module Architecture
 
-Initial logical module structure:
+Actual Gradle modules (`android/settings.gradle.kts`):
 
 seeless-ai-speech/
 ├── app
-│
 ├── core
-│
+├── common
 ├── capture
-│
 ├── overlay
-│
 ├── playback
-│
-├── providers
-│   ├── providers-api
-│   ├── providers-android
-│   ├── providers-local
-│   └── providers-cloud
-│
+├── providers-api
+├── providers-android
+├── providers-local
+├── providers-cloud
 ├── ai
-│
-└── common
-
-The exact Gradle/module structure may evolve during implementation.
+└── reader
 
 The architectural boundaries are more important than the physical module names.
 
@@ -446,7 +442,7 @@ Responsibilities:
 • Handle tap / long-press interaction
 • Display the Features Menu
 • Transition between Bubble UI states
-• Maintain the 8-minute inactivity timeout
+• Auto-tuck after 4s idle (tuck to half-peek, not hide); no auto-hide
 • Request Replay / Pause / Resume actions from the appropriate controller
 
 The overlay layer must not:
@@ -583,23 +579,32 @@ Small genuinely shared utilities only.
 
 common must not become a dumping ground for unrelated business logic.
 
+5.12 :reader — shared RSVP reading engine (Fast Read)
+
+Pure Kotlin, no Android APIs (`RsvpEngine` + `TokenIndexMap` +
+`WordPlayer`, ported from TransPeek-Windows `feature/wordplayer-tokenize`).
+One engine drives two surfaces — **Read Full** (in-app `ReadScreen`) and
+**Read Lite** (overlay panel) — each with its own `ReaderViewModel` over
+one shared `ReaderSettingsStore` (speed, font size, chunk size, style,
+around-text, Reader speaker). Content (`ReaderContent`), controls
+(`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
+composables; the surfaces differ only in layout (Lite compact, Full
+shows all). Reader settings are in-memory only (not persisted across
+restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
+28sp (range 14–48sp), chunk size in words per slide (slider 1–6), style
+Focus, around-text off, Reader speaker off. Details + settled names →
+`docs/FEATURES/FAST_READ.md`.
+
 ⸻
 
 6. Main Application UX Architecture
 
 The main application uses a modern, minimal Android UI.
 
-Current preferred navigation:
+Current navigation (bottom tabs, `SeeLessAppRoot`):
 
-Home
-  │
-  ├── Speak
-  │
-  ├── Voice
-  │
-  ├── Other / Future features
-  │
-  └── Settings
+Home · Read · Speak · Voices · Settings
+(+ Plan route from Home / navigation)
 
 The UI supports:
 
@@ -716,6 +721,9 @@ TextPreprocessor may handle:
 
 Language detection is a separate conceptual responsibility even if implementations are combined.
 
+Full mixed-language segmentation is research/future, not implemented:
+`:reader` has no language segmentation (one language tag per document).
+
 ⸻
 
 10. Bilingual Speech Architecture
@@ -773,6 +781,9 @@ It does not directly select a specific provider implementation.
 
 Provider capability determines which speech engine/voice is appropriate.
 
+Full language segmentation of long mixed text is design/future, not
+implemented — current speech reads through the selected provider directly.
+
 ⸻
 
 11. Action Orchestration Architecture
@@ -802,7 +813,7 @@ The Action Orchestrator coordinates actions but should not contain provider-spec
 Capture Sources are **not** limited to Clipboard:
 
 ```
-ClipboardChanged | Manual Clipboard Capture | ShareText | ProcessText | AccessibilitySelection | future
+ClipboardChanged | Manual Clipboard Capture | ShareText | ProcessText | future
 
 ### Clipboard access evidence (Xiaomi, v0.8.0)
 
@@ -862,22 +873,12 @@ Docking implementation constraints (0.9.11 DockRestore, Xiaomi PASS):
 
 Smart Bubble Visibility Model
 
-Smart Bubble is contextual, not permanently visible.
-
-Smart Bubble should appear when there is an active speech context or recent user interaction that requires the Bubble.
+Smart Bubble is contextual, not permanently visible — but under the M1
+simplified rule it stays available as a capture entry while the feature
+is ON: EdgeIdle (half-peek) when ready, docked (Active) while Playing /
+Paused. There is no auto-hide: the Bubble stays until the user hides it.
 
 Smart Bubble should not be used as an indicator that the application itself is enabled or running.
-
-The application feature state and Bubble visibility are separate concepts:
-Smart Bubble = ON
-        │
-        ├── No active speech context
-        │       ↓
-        │     Hidden
-        │
-        └── New ActiveText / speech context
-                ↓
-          Bubble becomes visible
 
 This allows Smart Bubble to remain lightweight and avoid permanently occupying screen space.
 
@@ -892,9 +893,8 @@ Smart Bubble is responsible for:
 • Dragging
 • Features Menu presentation
 • Bubble-specific UI state
-• Pause / Resume interaction while speech is active
 • Replay interaction while the current ActiveText remains available
-• Inactivity timeout handling
+• Auto-tuck after 4s idle (tuck to half-peek, not hide); no auto-hide
 
 Smart Bubble does not own:
 
@@ -922,13 +922,13 @@ older paragraphs.
 
 12.1 Bubble Interaction
 
-**SOURCE TRUTH (0.8.x → 0.9.12):** Primary single tap is **not** Pause/Resume/Replay.
+**SOURCE TRUTH (0.9.12 + Fast Read):** Primary single tap is **not** Pause/Resume/Replay.
 
-Primary interaction:
+Primary interaction (follows the bubble mode):
 
 Single Tap
     ↓
-Capture Clipboard Now
+Speak mode: Capture Clipboard Now
     ↓
 LatestClipboardSnapshot.consume() if available
     else focused clipboard read (ClipboardCaptureActivity when required)
@@ -936,6 +936,8 @@ LatestClipboardSnapshot.consume() if available
 ActiveText = newest usable text
     ↓
 Speak from the beginning (restart session if needed)
+
+Fast Read mode: focused capture → open Read Lite (no Speak, no main app)
 
 Long press:
 
@@ -970,18 +972,22 @@ Edge proximity:
 
 Collapsed / Edge-Docked State
 
-**Primary tap is always Capture+Speak** (same command as menu “Capture Clipboard Now”), regardless of Playing / Paused / IdleReady:
+**Primary tap follows the bubble mode** (same command as the menu Capture
+row's opposite), regardless of Playing / Paused / IdleReady:
 
 Tap while Playing
-  → Capture latest clipboard → replace ActiveText → **restart Speak** from start
+  → Speak mode: capture latest clipboard → replace ActiveText → **restart Speak** from start
+  → Fast Read mode: focused capture → open Read Lite
   (Pause is **not** the primary tap; use Expand Menu → STOP or system media controls)
 
 Tap while Paused
-  → Capture latest clipboard → replace ActiveText → Speak from start
+  → Speak mode: capture latest clipboard → replace ActiveText → Speak from start
+  → Fast Read mode: focused capture → open Read Lite
   (Resume is via media controls / explicit UI — **not** primary Bubble tap)
 
 Tap while Idle / Ready
-  → Capture latest clipboard → Speak (if snapshot/clip available)
+  → Speak mode: capture latest clipboard → Speak (if snapshot/clip available)
+  → Fast Read mode: focused capture → open Read Lite
   → Does **not** mean “Replay old ActiveText only” unless capture returns the same text
 
 Long press
@@ -1032,7 +1038,7 @@ Hidden
    ↓
 Appearing / EdgeIdle
    ↓
-User primary tap → Capture+Speak (not “only Resume”)
+User primary tap → capture in the current bubble mode (not “only Resume”)
    ↓
 Docked while Playing
    ↕
@@ -1042,9 +1048,9 @@ Speech ends
    ↓
 Idle / Ready (docked; entry still usable)
    │
-   ├── Primary tap → Capture+Speak again (may replace ActiveText)
+   ├── Primary tap → capture in the current bubble mode again (may replace ActiveText)
    ├── Menu Replay → Replay current ActiveText (if still held)
-   └── 8 min inactivity → Hidden **only if IdleReadyTimeoutPolicy.ENABLED** (currently **false**)
+   └── No auto-hide — the Bubble stays until the user hides it
 
 Expanded interaction:
 
@@ -1064,9 +1070,9 @@ Docked while Playing / Paused
    ↓
 Idle / Ready
    │
-   ├── Primary tap → Capture+Speak
+   ├── Primary tap → capture in the current bubble mode
    ├── Menu Replay → Replay ActiveText if available
-   └── 8 min → Hidden only if policy ENABLED (currently false)
+   └── No auto-hide — the Bubble stays until the user hides it
 
 Bubble Lifecycle Behavior
 
@@ -1081,7 +1087,7 @@ The Bubble is being presented after a new relevant text/session event.
 Visible / Floating  
 The Bubble is displayed as a normal floating contextual overlay.  
 User may:  
-• Tap → Start Speak  
+• Tap → capture in the current bubble mode (Speak: Start Speak; Fast Read: open Read Lite)  
 • Long press → Expand Features Menu  
 • Drag → Move Bubble  
 • Move near screen edge → Optionally snap to left or right edge
@@ -1094,7 +1100,7 @@ This keeps the speech interaction available without leaving a large floating con
 Docked (presentation) while Playing (playback)  
 The Sidebar remains visible as a small edge-docked controller while speech is playing.  
 User may:  
-• **Primary tap → Capture Clipboard Now + Speak** (may replace session)  
+• **Primary tap → capture in the current bubble mode** (Speak: Capture Clipboard Now + Speak; Fast Read: open Read Lite; may replace session)  
 • Long press → Expand Features Menu (includes **STOP**, **Replay**)  
 • Drag → Reposition / **snapToEdge** on release  
 
@@ -1108,17 +1114,18 @@ Idle / Ready
 When speech finishes, the docked control may remain.  
 ActiveText may remain available for **Replay** via Expand Menu.
 
-**Idle Timeout Rule (policy):**
+**Idle Timeout Rule:**
 
-- Designed for Idle/Ready only; suspended during Playing/Paused.
-- **Current runtime:** `IdleReadyTimeoutPolicy.ENABLED = false` — auto-hide is **not** enforced.
-- Product may re-enable later; agents must not assume timeout is active.
+- Deleted 2026-12-01: the 8-minute auto-hide (`IdleReadyTimeout`) was
+  removed from the code, not just disabled. There is no auto-hide; the
+  Bubble stays until the user hides it. Re-enabling is a product decision.
 
 Replay Behavior
 
 Replay is supported while ActiveText remains available, typically via **Expand Features Menu → Replay** (or equivalent explicit control).
 
-Primary Bubble **tap** is **Capture+Speak**, not “Replay only”.
+Primary Bubble **tap** is capture in the current bubble mode (Speak:
+Capture+Speak; Fast Read: open Read Lite), not “Replay only”.
 
 If ActiveText was released and no snapshot/clip is available, user must capture again (copy + tap, Share, ProcessText, or in-app Speak).
 -----
@@ -1183,9 +1190,7 @@ Idle / Ready
      ↓
 Replay allowed
      ↓
-8 min inactivity
-     ↓
-ActiveText may be released
+ActiveText stays until replaced by a new capture (no timed release)
 
 No persistent storage is required for this behavior.
 ⸻
@@ -1249,7 +1254,7 @@ The Bubble lifecycle and playback lifecycle are separate.
 Bubble:
 Visible / Floating
    ↓
-Tap Speak
+Tap (capture in the current bubble mode)
    ↓
 Edge-dock (Docked)
    ↓
@@ -1257,7 +1262,7 @@ Playing / Paused
    ↓
 Speech ends → Idle / Ready
    ↓
-8 min inactivity → Hidden
+No auto-hide — stays until the user hides it
 
 Playback:
 Preparing
@@ -1335,15 +1340,10 @@ Suitable Voice / Engine
 
 Provider resolution should not be unnecessarily complex during MVP development.
 
-Phase 1
-
-Use Android System TTS as the baseline provider.
-
-No large provider-resolution framework is required.
-
-Later phases
-
-A ProviderResolver may select a suitable provider based on:
+Implemented: Auto mode ranks usable engines (Google preferred when
+available); manual mode persists the selected package; fallback when the
+preferred engine fails init. The resolver selects a suitable provider
+based on:
 
 * User preference
 * Language
@@ -1414,17 +1414,15 @@ Potential actions:
 - Future Actions
 
 Translate + Speak:
-- May use available local/system translation capabilities.
-- May use Google/system translation capabilities where available.
-- AI API is optional.
-- The resulting translated text is passed to the existing SpeechProvider and PlaybackController pipeline.
+- Incomplete slot — placeholder, no backend (not functional yet).
+- When implemented, the resulting translated text is passed to the existing SpeechProvider and PlaybackController pipeline.
 
 OCR + Speak:
 - Future feature.
 - Not part of the core MVP.
 
 Summarize + Speak:
-- Requires an AI Provider/API.
+- Incomplete slot — requires an AI Provider/API.
 - AI produces summary text only.
 - Summary text is passed to the existing SpeechProvider and PlaybackController pipeline.
 
@@ -1545,7 +1543,7 @@ Instead:
 Feature ON
     ≠
 Bubble Always Visible
-The Bubble appears when there is a relevant text/speech context, remains available for Replay after speech ends, and automatically returns to Hidden after 8 minutes of inactivity.
+The Bubble appears when there is a relevant text/speech context, remains available for Replay after speech ends, and stays until the user hides it (no auto-hide — the 8-minute timeout was deleted).
 
 This preserves:
 
@@ -1629,13 +1627,17 @@ The exact service lifecycle, Android version behavior, and restrictions must be 
 
 24. Accessibility Shortcut Architecture
 
-A narrow Accessibility Shortcut is planned as a system entry point.
+A narrow Accessibility Service exists as a stub
+(`SeeLessAccessibilityService`): `eventTypes = 0` (no screen
+monitoring), empty event handler, no UI trigger wired to it — it is not
+a working entry point. Reading the clipboard via Accessibility is
+forbidden by this architecture.
 
-Target behavior:
+Target behavior if wired later (product decision):
 
 Accessibility Shortcut
        ↓
-Read current Clipboard
+Focused clipboard capture (existing pipeline, not Accessibility events)
        ↓
 Create ActiveText
        ↓
@@ -1670,6 +1672,8 @@ Settings
    ├── Language
    │
    ├── Voice
+   │
+   ├── Bubble (Use Bubble For: Speak / Fast Read)
    │
    ├── Speech
    │
@@ -2078,7 +2082,7 @@ Current authoritative architectural decisions include:
 * Smart Bubble is contextual and temporary
 * Smart Bubble edge-docks (collapses) when speech starts
 * After speech ends, Bubble enters Idle / Ready state (Replay available)
-* After 8 minutes of inactivity in Idle / Ready, Bubble hides and ActiveText may be released
+* No auto-hide: the Bubble stays until the user hides it; ActiveText stays until replaced
 * Playback continues independently of Bubble visibility
 * Playback is controlled by PlaybackController
 * Speech is provider-based
@@ -2184,8 +2188,10 @@ Agents must not reopen clipboard-daemon, polling, Accessibility-as-AutoSpeak, or
 
 ### Smart Bubble visibility (M1)
 
-`IdleReadyTimeoutPolicy.ENABLED = false`: Bubble stays available as user-triggered capture entry.  
-8-minute Idle/Ready architecture remains in code for future configurable policy.
+No auto-hide: the 8-minute Idle/Ready auto-hide was deleted
+(`IdleReadyTimeout` removed 2026-12-01, not just disabled). The Bubble
+stays available as a user-triggered capture entry until the user hides
+it. Re-enabling an auto-hide is a product decision.
 
 ## App shell (0.9.8-dev)
 
@@ -2268,7 +2274,7 @@ This appendix overrides any older contradictory prose above.
 - Runtime owner: **SmartSidebarOverlayManager**
 - Edge dock + DockRestore; **no** `FLAG_LAYOUT_NO_LIMITS` for half-retract (width shrink)
 - **HIT_PADDING_DP = 28** while docked
-- Primary tap = **Capture + Speak** (not Pause/Resume)
+- Primary tap = capture in the current bubble mode — Speak mode: **Capture + Speak**; Fast Read mode: focused capture → open Read Lite (not Pause/Resume)
 - Expand menu structure **LOCKED** ("Use Bubble For: Speak / Fast Read" toggle first, then "Speak From Clipboard" / "Read From Clipboard", STOP, Replay, Translate, Summarize, Hide, Open app)
 - Translate/Summarize may be feature-flag incomplete — do not delete slots
 - Auto-tuck 4s after no touch (tuck, not hide); menu close also schedules the 4s tuck; 8-minute auto-hide deleted
@@ -2284,7 +2290,10 @@ one shared `ReaderSettingsStore` (speed, font size, chunk size, style,
 around-text, Reader speaker). Content (`ReaderContent`), controls
 (`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
 composables; the surfaces differ only in layout (Lite compact, Full
-shows all). Details + settled names → `docs/FEATURES/FAST_READ.md`.
+shows all). Reader settings are in-memory only (not persisted across
+restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
+28sp (range 14–48sp), chunk size in words per slide (slider 1–6), style
+Focus, around-text off, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
 
 ### Playback
 - PlaybackController owns session; SpeechProvider synthesizes only
