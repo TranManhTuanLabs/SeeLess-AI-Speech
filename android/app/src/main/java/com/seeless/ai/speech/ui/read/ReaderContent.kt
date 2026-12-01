@@ -40,7 +40,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.awaitPointerEventScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -136,6 +135,8 @@ fun ReaderContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (uiState.style == ReaderStyle.Focus) {
+            // Copy to a local val: a public property from another module cannot be smart-cast.
+            val pauseContext = uiState.pauseContext
             if (uiState.isPlaying) {
                 OrpChunkText(
                     slideText = uiState.slideText,
@@ -143,9 +144,9 @@ fun ReaderContent(
                     pivotCharIndex = uiState.pivotCharIndex,
                     fontSizeSp = uiState.fontSizeSp,
                 )
-            } else if (uiState.showContext && uiState.pauseContext != null) {
+            } else if (uiState.showContext && pauseContext != null) {
                 ContextTextView(
-                    context = uiState.pauseContext,
+                    context = pauseContext,
                     fontSizeSp = uiState.fontSizeSp,
                 )
             } else {
