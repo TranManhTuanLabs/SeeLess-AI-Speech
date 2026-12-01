@@ -3,9 +3,9 @@ package com.seeless.ai.speech.reader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
@@ -31,7 +31,8 @@ data class ReaderUiState(
     val wpm: Int = RsvpEngine.DEFAULT_WPM,
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
     val fontSizeSp: Float = 28f,
-    val pauseContext: RsvpEngine.RsvpContext? = null,
+    /** Words around the current slide (pause view + Focus playing view). */
+    val slideContext: RsvpEngine.RsvpContext? = null,
     /** Line the user tapped (paused only); play starts from its first word. */
     val selectedLineIndex: Int? = null,
     /** Show the words around the current slide while paused. */
@@ -49,20 +50,29 @@ data class ReaderSettings(
     val fontSizeSp: Float = 28f,
     /** Pause view shows the words around the current slide (Focus only). */
     val showContext: Boolean = false,
+    /** Reader speaker on/off (Lite + Full share it; NOT Speak's speaker). */
+    val speechEnabled: Boolean = false,
 )
 
 // One ViewModel for both reader surfaces (Lite overlay panel + Read tab).
 // Owns the document, the WordPlayer pointer, and the settings; screens
 // only render uiState. Style switch keeps the word and stops the sound.
+// Settings live in one shared store: both surfaces see the same values.
 class ReaderViewModel(
     private val scope: CoroutineScope,
     private val speaker: WordPlayerSpeaker,
+    private val settingsStore: ReaderSettingsStore = ReaderSettingsStore(),
 ) {
     private val clock = CoroutineTicker(scope)
     private val player: WordPlayer = DefaultWordPlayer(scope, clock, speaker)
 
-    private val _settings = MutableStateFlow(ReaderSettings())
-    val settings: StateFlow<ReaderSettings> = _settings.asStateFlow()
+    val settings: StateFlow<ReaderSettings> = settingsStore.settings
+
+    init {
+        // The other surface's speaker toggle arrives via the store; the
+        // forward is a no-op when the player already has the value.
+        scope.launch { settings.collect { player.setSpeechEnabled(it.speechEnabled) } }
+    }
 
     private val _document = MutableStateFlow<RsvpEngine.RsvpDocument?>(null)
 
@@ -96,7 +106,7 @@ class ReaderViewModel(
             player.isFinished,
             player.speechEnabled,
         ) { word, playing, finished, speech -> PlayerState(word, playing, finished, speech) },
-        _settings,
+        settingsStore.settings,
         _selectedLine,
     ) { doc, playerState, settings, selectedLine ->
         if (doc == null || doc.totalWords == 0) {
@@ -142,7 +152,7 @@ class ReaderViewModel(
                 wpm = settings.wpm,
                 chunkSize = settings.chunkSize,
                 fontSizeSp = settings.fontSizeSp,
-                pauseContext = if (!playerState.playing) doc.context(slideIndex) else null,
+                slideContext = doc.context(slideIndex),
                 selectedLineIndex = if (!playerState.playing) selectedLine else null,
                 showContext = settings.showContext,
             )
@@ -153,7 +163,7 @@ class ReaderViewModel(
         rawText = text
         this.languageTag = languageTag
         _selectedLine.value = null
-        val settings = _settings.value
+        val settings = settingsStore.settings.value
         val doc = RsvpEngine.build(text, settings.wpm, settings.chunkSize)
         _document.value = doc
         player.load(buildInput(doc))
@@ -202,40 +212,45 @@ class ReaderViewModel(
         selectLine(doc.map.lineIndexForWord(player.currentWordIndex.value))
     }
 
-    fun setSpeechEnabled(enabled: Boolean) = player.setSpeechEnabled(enabled)
+    fun setSpeechEnabled(enabled: Boolean) {
+        // Immediate locally + shared: the other surface follows via the
+        // store collect in init (its forward is a no-op here — same value).
+        player.setSpeechEnabled(enabled)
+        settingsStore.update { it.copy(speechEnabled = enabled) }
+    }
 
     fun setStyle(style: ReaderStyle) {
-        if (_settings.value.style == style) return
-        _settings.value = _settings.value.copy(style = style)
+        if (settingsStore.settings.value.style == style) return
+        settingsStore.update { it.copy(style = style) }
         // Style switch stops the sound; re-enable it to resume with voice.
-        player.setSpeechEnabled(false)
+        setSpeechEnabled(false)
         rebuild()
     }
 
     fun setWpm(wpm: Int) {
         val clamped = wpm.coerceIn(RsvpEngine.MIN_WPM, RsvpEngine.MAX_WPM)
-        if (_settings.value.wpm == clamped) return
-        _settings.value = _settings.value.copy(wpm = clamped)
+        if (settingsStore.settings.value.wpm == clamped) return
+        settingsStore.update { it.copy(wpm = clamped) }
         rebuild()
     }
 
     fun setChunkSize(chunkSize: Int) {
         val clamped = chunkSize.coerceIn(RsvpEngine.MIN_CHUNK_SIZE, RsvpEngine.MAX_CHUNK_SIZE)
-        if (_settings.value.chunkSize == clamped) return
-        _settings.value = _settings.value.copy(chunkSize = clamped)
+        if (settingsStore.settings.value.chunkSize == clamped) return
+        settingsStore.update { it.copy(chunkSize = clamped) }
         rebuild()
     }
 
     fun setFontSizeSp(sizeSp: Float) {
         val clamped = sizeSp.coerceIn(14f, 48f)
-        if (_settings.value.fontSizeSp == clamped) return
-        _settings.value = _settings.value.copy(fontSizeSp = clamped)
+        if (settingsStore.settings.value.fontSizeSp == clamped) return
+        settingsStore.update { it.copy(fontSizeSp = clamped) }
     }
 
     /** Pause view: whole text, or only the words around the current slide. */
     fun setShowContext(show: Boolean) {
-        if (_settings.value.showContext == show) return
-        _settings.value = _settings.value.copy(showContext = show)
+        if (settingsStore.settings.value.showContext == show) return
+        settingsStore.update { it.copy(showContext = show) }
     }
 
     // Rebuild the document (new WPM/chunk/style) keeping the current word.
@@ -244,7 +259,7 @@ class ReaderViewModel(
         val keepWord = player.currentWordIndex.value
         val wasPlaying = player.isPlaying.value
         val wasFinished = player.isFinished.value
-        val settings = _settings.value
+        val settings = settingsStore.settings.value
         val doc = RsvpEngine.build(rawText, settings.wpm, settings.chunkSize)
         _document.value = doc
         player.load(buildInput(doc))
@@ -253,7 +268,7 @@ class ReaderViewModel(
     }
 
     private fun buildInput(doc: RsvpEngine.RsvpDocument): WordPlayerInput {
-        val settings = _settings.value
+        val settings = settingsStore.settings.value
         return WordPlayerInput(
             map = doc.map,
             phrases = RsvpEngine.buildPhrases(RsvpEngine.splitParagraphs(rawText)),
