@@ -60,6 +60,15 @@
   jobs and exposes `close()`, which the tests call at the end of each
   body (`DefaultWordPlayer` only — production cleanup still rides on the
   ViewModel scope)
+- **Tap-to-read auto-play + inverted Capture row (Manh 2026-12-01):**
+  tap in Fast Read mode opens Lite and reads aloud at once (speech on,
+  like Speak); `LiteReaderOverlayManager.show(..., autoPlay)` + the
+  capture activity passes `autoPlay = true` for the bubble path only
+  (Read tab "Open Lite overlay" stays paused). The expand-menu Capture
+  row now does the opposite of the tap mode — Speak mode → Fast Read
+  ("📖 Capture Clipboard to Read"), Fast Read mode → Speak
+  ("🔊 Capture Clipboard Now") — label and action fixed at menu-open time
+  so they always agree
 - **Not merged, not device-tested.** Branch needs rebase onto new main
   (timer removal) + CI green + live test.
 

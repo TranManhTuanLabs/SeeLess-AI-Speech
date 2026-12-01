@@ -47,7 +47,7 @@ class LiteReaderOverlayManager(
     }
 
     /** Open the panel with [text] (no-op without overlay permission). */
-    fun show(text: String, languageTag: String?) {
+    fun show(text: String, languageTag: String?, autoPlay: Boolean = false) {
         if (!OverlayPermission.canDrawOverlays(context)) {
             Log.w(TAG, "show blocked: no overlay permission")
             return
@@ -55,6 +55,8 @@ class LiteReaderOverlayManager(
         if (text.isBlank()) return
         if (panelView != null) {
             viewModel.loadText(text, languageTag)
+            // Panel already open: reload then read aloud when asked.
+            if (autoPlay) startReadingAloud()
             return
         }
         viewModel.loadText(text, languageTag)
@@ -87,6 +89,14 @@ class LiteReaderOverlayManager(
         }
         panelView = view
         layoutParams = params
+        // Bubble tap in Fast Read mode: read aloud at once, like Speak.
+        if (autoPlay) startReadingAloud()
+    }
+
+    // Speech on + play: the one-voice hook (speechStarting) stops other playback.
+    private fun startReadingAloud() {
+        viewModel.setSpeechEnabled(true)
+        viewModel.play()
     }
 
     /** Stop reading and remove the panel (bubble stays). */

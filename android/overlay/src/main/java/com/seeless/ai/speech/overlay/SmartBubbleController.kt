@@ -165,6 +165,9 @@ class SmartBubbleController(
         Log.i(TAG, "LONG_PRESS_MENU")
         val host = overlay
         if (host is SmartSidebarOverlayManager) {
+            // Menu Capture row does the opposite of the tap mode (fixed at
+            // menu-open time, so its label and its action always agree).
+            val fastRead = isFastReadMode()
             host.showExpandedMenu(
                 onReplay = {
                     scope.launch {
@@ -177,8 +180,12 @@ class SmartBubbleController(
                     Log.i(TAG, "CAPTURE_MENU_TAP")
                     Log.i(TAG, "CAPTURE_CLIPBOARD_COMMAND source=menu")
                     scope.launch {
-                        val ok = onCaptureClipboardNow?.invoke() == true
-                        Log.i(TAG, "MENU_CAPTURE ok=$ok")
+                        val ok = if (fastRead) {
+                            onCaptureClipboardNow?.invoke() == true
+                        } else {
+                            onCaptureForFastRead?.invoke() == true
+                        }
+                        Log.i(TAG, "MENU_CAPTURE ok=$ok fastRead=$fastRead")
                         refresh()
                     }
                 },
@@ -200,6 +207,12 @@ class SmartBubbleController(
                 },
                 bubbleModeLabel = bubbleModeLabel(),
                 onToggleBubbleMode = onToggleBubbleMode,
+                // Opposite of the tap: Fast Read mode → Speak, Speak mode → Fast Read.
+                captureRowTitle = if (fastRead) {
+                    "🔊 Capture Clipboard Now"
+                } else {
+                    "📖 Capture Clipboard to Read"
+                },
             )
         } else {
             Log.w(TAG, "LONG_PRESS host_not_SmartSidebarOverlayManager")

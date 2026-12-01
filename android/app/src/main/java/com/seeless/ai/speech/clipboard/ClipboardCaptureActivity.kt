@@ -76,7 +76,11 @@ class ClipboardCaptureActivity : Activity() {
                     if (openLite) {
                         val text = app.captureClipboardNowForRead()
                         if (text != null) {
-                            app.liteReaderOverlay.show(text, app.defaultSpeakOptions().languageTag)
+                            app.liteReaderOverlay.show(
+                                text,
+                                app.defaultSpeakOptions().languageTag,
+                                autoPlay = true,
+                            )
                             true
                         } else {
                             false

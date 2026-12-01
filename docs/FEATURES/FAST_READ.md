@@ -30,6 +30,12 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 - **Two styles** (both in): Style 1 **RSVP Focus** (default — one chunk
   centred, ORP pivot) and Style 2 **Basic Reading** (full-page scroll, whole
   text). Switchable inside the reader.
+- **Tap in Fast Read mode reads aloud at once** (Manh 2026-12-01): Lite
+  opens with speech on and starts reading, parity with Speak (tap speaks
+  at once). The Read tab "Open Lite overlay" button still opens paused.
+- **Expand-menu Capture row does the opposite of the tap mode** (Manh
+  2026-12-01): Speak mode → the row does Fast Read, Fast Read mode → the
+  row does Speak; the row's label always names the action it will do.
 - **No per-word highlight on another app's own text** (Android has no API
   for word positions in another app) and **no block highlight** (no value
   like a sentence/cluster — dropped by Manh). Word highlight only inside
@@ -82,6 +88,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 7. Read tab | `feat(read): add Read tab with full reader (shared content + controls)` | Read tab + `ReadScreen` (Full reader) |
 | 8. Tests | `test(reader): add unit tests for engine, token map and player` | Unit tests for `:reader` |
 | 9. Bubble wiring | `feat(bubble): wire Fast Read tap + menu mode toggle to Lite overlay` | Tap branches on `bubbleMode`; Fast Read tap captures via the focused activity (`EXTRA_OPEN_LITE_READER`) and opens Lite — no Speak, no main app; menu toggle row first, label flips in place, menu closes after ~2s; same `bubbleMode` setting as Settings |
+| 10. Tap-to-read + inverted Capture | `feat(reader): tap-to-read auto-play + inverted Capture menu row` | Fast Read tap auto-plays with speech on (`show(..., autoPlay)`); menu Capture row does the opposite of the tap mode, label names the action |
 
 ## 5. Non-goals
 
@@ -102,6 +109,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   Facebook (Lite opens, Facebook keeps its place, no Speak), menu toggle
   row label flips in place and the menu closes after ~2s, toggle and
   Settings stay in sync.
+- Tap-to-read (step 10) device checks: Fast Read tap reads aloud at once
+  (no extra tap); Read tab "Open Lite overlay" still opens paused; menu
+  Capture row in Speak mode opens Lite and reads aloud, in Fast Read mode
+  it Speaks instead — label always matches the action.
 - Speak while reading (reverse one-voice path): Speak flushes the reader's
   audio at the engine and the reader falls back to its timer; the reader
   does not pause itself. A proper takeover path is follow-up work, not this

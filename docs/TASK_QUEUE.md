@@ -25,6 +25,7 @@ removal) + CI green before merge.
 | RSVP-READ-TAB | Read tab (bottom bar, left of Speak) + `ReadScreen` Full reader | Step 7 — done on branch. Explicit tab mapping (see `SeeLessAppRoot` `else` trap). |
 | RSVP-TESTS | Unit tests for `:reader` (tokenizer, TokenIndexMap, RsvpEngine, WordPlayer) | Step 8 — done on branch. `WordPlayer` impl renamed to `DefaultWordPlayer` (it redeclared the interface; Tests #17 / Build #18 red). CI is the only build check (no Android SDK on this machine). |
 | RSVP-BUBBLE | Bubble wiring: tap-mode branch + expand-menu toggle row (first row, 2s dismiss) + Lite launch | Step 9 — done on branch (needs rebase onto new main + CI green). |
+| RSVP-TAP-READ | Tap-to-read auto-play + inverted Capture menu row (Manh 2026-12-01) | Tap in Fast Read mode opens Lite and reads aloud at once; menu Capture row does the opposite of the tap mode (label names the action). `show(..., autoPlay)` only on the bubble path; Read tab stays paused. |
 | RSVP-COMBINE | `ReaderViewModel` combine: nested (4 player flows into `PlayerState` + 3-flow outer) — coroutines 1.9.0 has no 6-flow overload (max 5) | Fix pushed on branch; `Build` #22 GREEN, `Build` #23 GREEN (artifact `SeeLess-Android-23-branch`). `Tests` #22 red on 11 `WordPlayerTest` failures — the `backgroundScope` fix was wrong (player jobs never ran there); reverted to the test scope + player `close()`, awaiting CI. |
 
 ---

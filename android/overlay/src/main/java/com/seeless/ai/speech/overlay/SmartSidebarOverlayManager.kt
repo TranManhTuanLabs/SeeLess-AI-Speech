@@ -185,6 +185,8 @@ class SmartSidebarOverlayManager(
         bubbleModeLabel: String? = null,
         /** Flip bubbleMode; returns the new label to show in place. */
         onToggleBubbleMode: (() -> String)? = null,
+        /** Capture row title: must name the action the row will do. */
+        captureRowTitle: String = "🔊 Capture Clipboard Now",
     ) {
         val anchor = container ?: return
         dismissMenu()
@@ -236,7 +238,8 @@ class SmartSidebarOverlayManager(
         }
         // Expand Features Menu — structure LOCKED (do not reorder/rename/remove slots).
         // Incomplete AI actions may be hidden via SHOW_INCOMPLETE_AI_MENU; architecture slots remain.
-        item("🔊 Capture Clipboard Now") {
+        // Capture row title is caller-owned: it names the action the row does (Speak / Fast Read).
+        item(captureRowTitle) {
             Log.i(TAG, "CAPTURE_MENU_TAP")
             onCaptureClipboard()
         }
