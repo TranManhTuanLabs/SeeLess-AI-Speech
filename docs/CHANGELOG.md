@@ -61,6 +61,14 @@
   `lifecycle-viewmodel` reference (direct + transitive) to the real
   `-android` artifacts; the DIAG-CP hook is removed in the same
   commit. Awaiting CI.
+- **Correction 5:** Tests #32 + Build #33 still red with the same 6
+  errors on the substitution — the facade theory is dead; 4 dependency
+  approaches failed byte-identically, so the cause is not the
+  declarations. Next hypothesis: the toolchain. Fix: Gradle wrapper
+  8.9 -> 8.10.2 — the newest Gradle that still fits AGP 8.7.2 +
+  Kotlin 2.0.21 (KGP 2.0.21 supports Gradle only up to 8.10; Gradle
+  9.x needs AGP 9.x + Kotlin 2.2+, a much bigger upgrade). AGP,
+  Kotlin and all dependency versions untouched. Awaiting CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
