@@ -80,6 +80,17 @@
   `ViewTree*` classes inside the lifecycle/savedstate files). The
   hook is temporary and must be removed in the fix commit. Awaiting
   CI.
+- **Correction 7:** Tests #34 (run 46616174124) red at SCRIPT
+  compilation, not Kotlin compilation — the first DIAG-FILES hook
+  broke the build script itself: `incoming.artifactView` used the
+  wrong receiver and `java.util.zip.ZipFile` was used without an
+  import (Kotlin DSL scripts do not auto-import `java.util.*`), 5
+  errors at lines 102–116, no DIAG-FILES line printed. Fix: hook
+  replaced with the simplest possible version — `configurations
+  .getByName("debugCompileClasspath").files` (no `artifactView`, no
+  attributes) plus the same zip check, now with a proper `import
+  java.util.zip.ZipFile` at the top of the script; fully
+  try/catch-guarded as before. Awaiting CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
