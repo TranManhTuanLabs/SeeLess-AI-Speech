@@ -20,7 +20,10 @@
   `testImplementation("junit:junit:4.13.2")` like `:reader`.
 - **Correction:** the first push declared `viewModelStore` twice (private
   backing property + override) — a compile error, Tests #25 + Build #26
-  red; folded into a single `override val viewModelStore`.
+  red; folded into a single `override val viewModelStore`. Tests #26 +
+  Build #27 still red (exit 1) on the corrected push — the failing step
+  log is needed to identify the remaining error (job logs unreadable
+  from the agent VM).
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
