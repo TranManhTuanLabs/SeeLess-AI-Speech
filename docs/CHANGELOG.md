@@ -91,6 +91,15 @@
   attributes) plus the same zip check, now with a proper `import
   java.util.zip.ZipFile` at the top of the script; fully
   try/catch-guarded as before. Awaiting CI.
+- **Correction 8:** Tests #35 (run 46620794505) — the simple `.files`
+  resolution failed with `Could not resolve all files for
+  configuration ':app:debugCompileClasspath'` — per the official
+  Gradle docs this is the textbook signature of variant ambiguity
+  (the empty KMP facade AAR vs the real `-android` AAR). Fix: hook
+  v3 resolves the same configuration through the documented lenient
+  artifact view — `incoming.artifactView { isLenient = true }.files`
+  (Kotlin DSL property; the Groovy form `lenient(true)` would break
+  the script). Same zip check, same try/catch guard. Awaiting CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;

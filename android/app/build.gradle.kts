@@ -96,7 +96,11 @@ afterEvaluate {
     tasks.named("compileDebugKotlin") {
         doFirst {
             try {
-                val files = project.configurations.getByName("debugCompileClasspath").files
+                // v3: lenient artifactView (tài liệu Gradle: artifact_views) — .files trực tiếp
+                // ném "Could not resolve all files" khi chọn variant mơ hồ (vỏ KMP rỗng).
+                val files = project.configurations.getByName("debugCompileClasspath").incoming.artifactView {
+                    isLenient = true
+                }.files
                 var total = 0
                 files.sortedBy { it.absolutePath }.forEach { file ->
                     try {
