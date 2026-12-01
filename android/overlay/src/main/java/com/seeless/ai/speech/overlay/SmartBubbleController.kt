@@ -184,9 +184,9 @@ class SmartBubbleController(
                 // Opposite of the tap: Fast Read mode → Speak, Speak mode → Fast Read.
                 captureTitleForMode = { fastRead ->
                     if (fastRead) {
-                        "🔊 Capture Clipboard to Speak"
+                        "🔊 Speak From Clipboard"
                     } else {
-                        "📖 Capture Clipboard to Read"
+                        "📖 Read From Clipboard"
                     }
                 },
             )

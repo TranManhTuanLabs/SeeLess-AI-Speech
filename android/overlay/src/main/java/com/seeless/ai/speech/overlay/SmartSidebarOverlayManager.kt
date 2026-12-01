@@ -222,7 +222,7 @@ class SmartSidebarOverlayManager(
         isFastReadMode: () -> Boolean = { false },
         /** Capture row title for the live mode (opposite of the tap mode). */
         captureTitleForMode: (Boolean) -> String = { fastRead ->
-            if (fastRead) "🔊 Capture Clipboard to Speak" else "📖 Capture Clipboard to Read"
+            if (fastRead) "🔊 Speak From Clipboard" else "📖 Read From Clipboard"
         },
     ) {
         val anchor = container ?: return
@@ -313,6 +313,10 @@ class SmartSidebarOverlayManager(
             elevation = 10f
             isOutsideTouchable = true
             setOnDismissListener {
+                // System-driven dismiss (outside tap / bubble tap) must clear
+                // the reference too: only dismissMenu() did, so the stale
+                // reference blocked the auto-tuck guard forever.
+                menuPopup = null
                 // Restore edge dock after menu closes (do not leave mid-screen).
                 val lp = layoutParams
                 val view = container
@@ -333,9 +337,9 @@ class SmartSidebarOverlayManager(
         }
     }
 
-    /** Expand-menu mode toggle row title ("Smart Bubble For: Speak / Fast Read"). */
+    /** Expand-menu mode toggle row title ("Use Bubble For: Speak / Fast Read"). */
     private fun modeToggleTitle(label: String): CharSequence {
-        val full = "🫧 Smart Bubble For: $label"
+        val full = "🫧 Use Bubble For: $label"
         // Mode name stands out: orange + underlined (the rest stays plain).
         return SpannableString(full).apply {
             val start = full.lastIndexOf(label)
