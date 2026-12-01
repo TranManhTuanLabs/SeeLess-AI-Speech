@@ -48,7 +48,7 @@ removal) + CI green before merge.
 
 | ID | Task | Notes |
 |----|------|--------|
-| CI-WORKFLOWS | Push source baseline + `.github/workflows/` (test / build / release) + `docs/GIT-CI-BUILD-SETUP.md` to empty repo; first Tests + Build runs green, debug APK artifact downloadable | Drafted locally 2026-12-01 from Drive ZIP 0.9.12; Manh said push now (2026-12-01) + granted browser GitHub for this repo until ~06/12. Text files via connector snapshot push; binaries + workflows via browser (connector cannot push either). See `docs/GIT-CI-BUILD-SETUP.md` §5–§6. |
+| CI-WORKFLOWS | Push source baseline + `.github/workflows/` (test / build / release) + `docs/GIT-CI-BUILD-SETUP.md` to empty repo; first Tests + Build runs green, debug APK artifact downloadable | Pushed 2026-12-01 (commits `69daaa98` + binaries + `8c7fa89`). CI fix rounds since: setup-android `tools` package (`02854b5`), gradlew exec bit (`f69f633`), TextNormalizerTest compile error (`3dd2969`), IdleReadyTimeout M1-lock test (`cad4df6`), playback Completed fix (`89d1297`). Tests #6 + Build #6 green (`SeeLess-Android-6`) — main green. Next: remove IdleReadyTimeout timer + fix drag-release tuck (run #7). See `docs/GIT-CI-BUILD-SETUP.md` §5–§6. |
 | MAC-912 | `cd android && ./gradlew :app:assembleDebug` on **current** tree | APK_BUILD evidence only on Mac |
 | DEVICE-912 | Xiaomi regression full 0.9.12 (capture, Sidebar, themes, icon, TTS) | DEVICE_TEST only with device logs |
 | PLAY-PRIVACY | Public Privacy Policy HTTPS URL | Blocker for store |

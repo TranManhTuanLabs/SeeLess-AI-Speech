@@ -266,7 +266,6 @@ Domain, minimal Android:
 - `ActiveText`, `ActiveTextHolder` / `InMemoryActiveTextHolder`  
 - `LatestClipboardSnapshot`  
 - `SpeechSessionState`, `PlaybackCommand`, `PlaybackEvent`  
-- `IdleReadyTimeoutPolicy` (**`ENABLED = false`** at 0.9.12)  
 - Capture source enums / domain results  
 
 ### 5.3 `:capture`
@@ -477,9 +476,7 @@ Hiding the overlay must **not** stop audio by itself.
 
 ### Idle timeout
 
-- Policy constant: 8 minutes  
-- **`IdleReadyTimeoutPolicy.ENABLED = false`** at 0.9.12 so the surface remains a capture entry  
-- Architecture retains the timer for a future configurable policy  
+- Removed 2026-12-01 (Manh decision): no auto-hide — the bubble stays available as a capture entry until the user hides it.
 
 ---
 

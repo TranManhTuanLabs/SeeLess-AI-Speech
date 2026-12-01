@@ -1,4 +1,4 @@
-## Unreleased — branch `feature/rsvp-lite-overlay` (Fast Read, in progress)
+## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
 ### Lite overlay crash fix (2026-12-01)
 - **Fix:** Lite overlay crashed on open (`IllegalStateException:
@@ -197,8 +197,12 @@
   ("📖 Capture Clipboard to Read"), Fast Read mode → Speak
   ("🔊 Capture Clipboard Now") — label and action fixed at menu-open time
   so they always agree
-- **Not merged, not device-tested.** Branch needs rebase onto new main
-  (timer removal) + CI green + live test.
+- **Merged to main 2026-12-01** — branch rebased onto new main `948f5b7` in the merge; Tests #38 + Build #39 green; live-tested by Manh 2026-12-01 (RSVP + bubble for RSVP stable).
+
+### Bubble: remove auto-hide timer, tuck to edge after drag
+- **Removed `IdleReadyTimeout`** (policy + tracker + wiring + test): Manh decided the 8-minute auto-hide fights app behavior — the bubble disappearing removes the user's interaction button. Bubble now stays until the user hides it.
+- **Fixed drag release**: after dragging the bubble off the edge and releasing, it snapped to the edge at full size (`snapToEdge(halfRetract = false)`, "no half-peek"). It now tucks to the EdgeIdle half-peek when idle, same rule as the menu-dismiss and `show()` paths; full tab while Playing/Paused.
+- Docs updated in the same round (`AI_CONTEXT.md`, `ARCHITECTURE.md`, `FEATURES/SETTINGS.md`, `STATE_MACHINE/SMART_BUBBLE_STATE.md`, `PROJECT_STATE.md`, `GIT-CI-BUILD-SETUP.md`, `TASK_QUEUE.md`).
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-11-30)
 

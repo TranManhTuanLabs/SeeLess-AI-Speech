@@ -496,8 +496,9 @@ class SmartSidebarOverlayManager(
                 )
                 if (moved) {
                     Log.i(TAG, "ACTION_UP_DECISION rejected_moved → SNAP_EDGE")
-                    // Full-edge dock after drag (no half-peek). Flags unchanged (flash fix kept).
-                    snapToEdge(lp, halfRetract = false)
+                    // After drag, tuck to the edge like every other idle path:
+                    // half-peek when idle, full tab while playing/paused.
+                    snapToEdge(lp, halfRetract = lastState == BubbleUiState.EdgeIdle)
                     applyShape(dockLeft)
                     try {
                         windowManager.updateViewLayout(view, lp)

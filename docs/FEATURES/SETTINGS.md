@@ -25,7 +25,6 @@
 |------|---------|---------|
 | SHOW_INCOMPLETE_AI_MENU | true | Translate/Summarize menu visibility |
 | DEV_VISUAL_TRIAL_ENABLED | false | DEV color A/B |
-| IdleReadyTimeoutPolicy.ENABLED | false | 8-min auto-hide |
 
 ## Themes (official lock — HomeUX-PureDark)
 
