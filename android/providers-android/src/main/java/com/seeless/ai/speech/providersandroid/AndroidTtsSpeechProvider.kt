@@ -202,7 +202,7 @@ class AndroidTtsSpeechProvider(
 
             // A stopped utterance gets neither onDone nor onError: forward
             // it, or the caller's wait hangs forever (reader: timer fallback).
-            override fun onStop(utteranceId: String?) {
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
                 Log.w("SeeLessTtsSpeak", "package=$enginePackage speak=STOPPED")
                 listener?.onStop()
             }
