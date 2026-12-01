@@ -32,6 +32,7 @@ Define Settings information architecture. Reflect current scope and clearly mark
 Settings
 ├── Smart Bubble
 │   ├── Enable Smart Bubble (feature)
+│   ├── Use Bubble For: Speak / Fast Read (shared `bubble_mode` setting — same setting as the bubble menu's first row)
 │   └── (behavior preferences consistent with locked rules)
 ├── Speech
 │   ├── Speech rate (if exposed)
@@ -55,6 +56,13 @@ Settings
 
 Exact rows may be refined; structure must remain restrained.
 
+**Reader settings are NOT in the Settings tab.** Speed, font size, words
+per slide, style, sound and around-text live in the shared reader
+settings panel (`ui.read.ReaderSettingsPanel`), opened from the gear in
+the Read Lite topbar or the Read Full top row — one shared set for both
+surfaces, in-memory only (not persisted). Full spec:
+`docs/FEATURES/READER_SPEC.md` §2.3.
+
 ---
 
 ## 4. Smart Bubble Settings Notes
@@ -62,6 +70,7 @@ Exact rows may be refined; structure must remain restrained.
 - Enabling the feature ≠ Bubble always on screen
 - Preferences must respect contextual visibility, edge-dock, and timeout rules
 - Do not offer “permanent chat head” mode
+- "Use Bubble For" (Speak / Fast Read) is one shared setting with the bubble menu's first row — change it in either place, both remember; it decides what a bubble tap does (Speak vs open Read Lite)
 
 ---
 

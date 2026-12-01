@@ -85,12 +85,12 @@ class SmartSidebarOverlayManager(
         applyShape(dockLeft)
         try {
             windowManager.updateViewLayout(view, lp)
-            Log.i(TAG, "AUTO_TUCK idle 4s → half-peek x=${lp.x} w=${lp.width}")
+            Log.i(TAG, "AUTO_TUCK idle 3s → half-peek x=${lp.x} w=${lp.width}")
         } catch (_: Throwable) {
         }
     }
 
-    /** Restart the 4s idle-tuck countdown (call when a touch ends). */
+    /** Restart the 3s idle-tuck countdown (call when a touch ends). */
     private fun scheduleAutoTuck() {
         mainHandler.removeCallbacks(autoTuckRunnable)
         mainHandler.postDelayed(autoTuckRunnable, AUTO_TUCK_DELAY_MS)
@@ -713,7 +713,7 @@ class SmartSidebarOverlayManager(
         /** Delay before the expand menu closes after a mode-toggle tap. */
         private const val MODE_TOGGLE_DISMISS_DELAY_MS = 2000L
         /** No-touch idle time before the sidebar tucks to a half-peek. */
-        private const val AUTO_TUCK_DELAY_MS = 4000L
+        private const val AUTO_TUCK_DELAY_MS = 3000L
         private const val TAB_WIDTH_DP = 36
         /**
          * Invisible inner touch padding when edge-docked.

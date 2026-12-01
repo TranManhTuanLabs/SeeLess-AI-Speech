@@ -77,14 +77,14 @@ Hide by flag; do not delete slots or reorder.
 
 ## Timeout
 
-- **Auto-tuck 4s** after the last touch: the sidebar tucks back to a half-peek at the edge (still visible + tappable). Tuck, NOT hide.
-- Closing the expand menu also schedules the 4s tuck (a system-driven dismiss used to leave the bubble popped out forever — stale `menuPopup` reference; fixed 2026-12-02).
+- **Auto-tuck 3s** after the last touch: the sidebar tucks back to a half-peek at the edge (still visible + tappable). Tuck, NOT hide.
+- Closing the expand menu also schedules the 3s tuck (a system-driven dismiss used to leave the bubble popped out forever — stale `menuPopup` reference; fixed 2026-12-02).
 - Menu stays **~2s** after a mode-toggle tap, then closes.
 - The 8-minute auto-hide is **deleted** (`IdleReadyTimeout` removed, not just disabled).
 
 ## Two positions (concept — future, not implemented)
 
-1. **Edge sidebar (current):** the bubble lives docked at the screen edge (half-peek, `EdgeIdle`), auto-tuck 4s after no touch.
+1. **Edge sidebar (current):** the bubble lives docked at the screen edge (half-peek, `EdgeIdle`), auto-tuck 3s after no touch.
 2. **Free bubble (future):** if the user drags the bubble off the sidebar it becomes a free bubble (no longer tucks to the edge); dragging it back to the edge tucks it into the sidebar again. Concept only — no code.
 
 Detail: `docs/FEATURES/SMART_SIDEBAR.md` §8 · `docs/ARCHITECTURE.md` §12.5 (same content in `docs/ARCHITECTURE-old-chatGPT-initial.md` §12).

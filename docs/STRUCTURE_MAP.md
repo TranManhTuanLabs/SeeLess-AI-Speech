@@ -42,6 +42,7 @@ SMART_BUBBLE_REGRESSION_INVESTIGATION/   # ISOLATED — not product source
 | `:providers-android` | `…providersandroid` | Android TTS engines, TtsTextChunker |
 | `:providers-local` | `…providerslocal` | Local offline stub provider |
 | `:providers-cloud` | `…providerscloud` | Cloud TTS stub / future |
+| `:reader` | `…reader` | Pure RSVP engine: `RsvpEngine`, `TokenIndexMap`, `WordPlayer`, `ReaderViewModel`, `ReaderSettingsStore` (no Android UI) |
 | `:ai` | `…ai` | Optional AI text actions (not required for speech) |
 
 **Gradle:** `android/settings.gradle.kts` includes all modules above. Wrapper: `android/gradlew`.
@@ -60,6 +61,7 @@ SMART_BUBBLE_REGRESSION_INVESTIGATION/   # ISOLATED — not product source
 | Bubble UI host | `SmartSidebarOverlayManager` (implements `BubbleOverlayHost`) |
 | Bubble logic | `SmartBubbleController`, `BubbleAffordanceMapper`, `BubbleUiState` |
 | Playback | `PlaybackController`, `PlaybackForegroundService`, `PlaybackMediaSession` |
+| Reader (RSVP) | `RsvpEngine`, `TokenIndexMap`, `WordPlayer`, `ReaderViewModel`, `ReaderSettingsStore`; UI: `ReadScreen`, `ReaderContent`, `ReaderSettingsPanel`, `LiteReaderPanel`, `LiteReaderOverlayManager` |
 | TTS | `AndroidTtsSpeechProvider`, `AndroidTtsEngineDiscovery`, `TtsTextChunker`, `ProviderResolver` |
 | Prefs | `AppFeaturePreferences` |
 | Entitlement (DEV) | `EntitlementResolver`, `DevTestEntitlementSource`, `EntitlementPlan` |
@@ -93,7 +95,8 @@ docs/
 │   ├── SPEECH_ENGINE.md
 │   ├── SPEECH_PLAYER.md
 │   ├── SETTINGS.md
-│   └── FAST_READ.md
+│   ├── FAST_READ.md
+│   └── READER_SPEC.md      # Reader button/flows/speaker/style spec (Lite + Full)
 ├── CONTRACTS/
 ├── STATE_MACHINE/
 │   ├── SMART_BUBBLE_STATE.md

@@ -138,9 +138,9 @@ class LiteReaderOverlayManager(
         }
     }
 
-    // Speech on + play: the one-voice hook (speechStarting) stops other playback.
+    // Auto-play on bubble tap, honoring the stored speaker value (OFF =
+    // silent WPM pacing, ON = voice). Never force the speaker on here.
     private fun startReadingAloud() {
-        viewModel.setSpeechEnabled(true)
         viewModel.play()
     }
 

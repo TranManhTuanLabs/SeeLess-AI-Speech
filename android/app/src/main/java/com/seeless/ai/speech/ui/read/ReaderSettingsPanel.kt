@@ -61,11 +61,18 @@ fun ReaderSettingsPanel(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back to reading")
+                // Explicit tint: the Read tab has no Surface ancestor, so
+                // the default icon color would stay black in dark mode.
+                Icon(
+                    Icons.Filled.ArrowBack,
+                    contentDescription = "Back to reading",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
             }
             Text(
                 text = "Reading settings",
                 style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
         }
@@ -77,6 +84,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "Speed",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(end = 8.dp),
             )
             Slider(
@@ -89,6 +97,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "${sliderWpm.toInt()}",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -100,18 +109,20 @@ fun ReaderSettingsPanel(
             Text(
                 text = "Font size",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(end = 8.dp),
             )
             Slider(
                 value = sliderFont,
                 onValueChange = { sliderFont = it },
-                valueRange = 14f..48f,
+                valueRange = 14f..72f,
                 onValueChangeFinished = { viewModel.setFontSizeSp(sliderFont) },
                 modifier = Modifier.weight(1f),
             )
             Text(
                 text = "${sliderFont.toInt()}",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -123,6 +134,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "Words per slide",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(end = 8.dp),
             )
             Slider(
@@ -136,6 +148,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "${sliderChunk.toInt()}",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
@@ -147,6 +160,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "Reading style",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             FilterChip(
@@ -170,6 +184,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "Sound",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             Switch(
@@ -185,6 +200,7 @@ fun ReaderSettingsPanel(
             Text(
                 text = "Show surrounding text",
                 style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
             )
             Switch(

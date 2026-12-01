@@ -100,6 +100,33 @@
   and `docs/ARCHITECTURE.md` §5.12.
 - **Not done:** Home exits Lite (above); translate panel (no backend).
 
+### Lite improvements round #3 (2026-12-02)
+- **Change:** Smart Sidebar auto-tuck 4s → 3s (`AUTO_TUCK_DELAY_MS`,
+  log + KDoc + docs; the ~2s menu-stays-open delay is untouched).
+- **Fix:** Read tab (Full only) in dark mode — RSVP Focus text used the
+  default color (black) because the tab has no `Surface` ancestor, so it
+  was unreadable on the dark background. Focus texts + control icons +
+  settings-panel labels now use explicit `onSurface` colors (same pattern
+  Basic Reading already used). Lite untouched — its background is always
+  that color.
+- **Fix:** bubble tap in Fast Read mode forced the speaker on
+  (`startReadingAloud` called `setSpeechEnabled(true)`), overwriting the
+  saved OFF in the shared store. That line is deleted: Lite still
+  auto-plays on tap, but silently on the WPM timer when the speaker is
+  OFF, with voice when ON. Speak path untouched (tap = speak at once).
+- **Change:** Read tab Active text moved into the top row, 1 line with
+  ellipsis (saves a whole row); the "ActiveText: " prefix and the manual
+  80-char cut are gone.
+- **Fix:** switching the reading style no longer mutes the speaker
+  (`setStyle` dropped `setSpeechEnabled(false)`); style switch only
+  changes the style.
+- **Change:** font size max 48sp → 72sp (clamp in `setFontSizeSp` +
+  settings slider; min 14sp, default 28sp; pinch/swipe clamp through the
+  same setter).
+- **Docs only:** Lite light theme is a future maybe (Manh 2026-12-02) —
+  Lite may later follow light mode / light theme; its current colors are
+  the dark theme's. Not implemented, may never be done.
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
 ### Lite overlay crash fix (2026-12-01)

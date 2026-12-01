@@ -30,6 +30,12 @@ on the branch (see `docs/GIT-CI-BUILD-SETUP.md` §2).
 | LITE-SETTINGS | Settings-only panel (gear) + around-text toggle; English strings; panel shared with Read Full (public `ReaderSettingsPanel`) | Done on branch (round #2). No translate panel (no backend). |
 | LITE-MENU | Capture row label + action follow mode toggle at once; shorter labels "Use Bubble For:" / "Speak From Clipboard" / "Read From Clipboard" | Done on branch (round #2). |
 | LITE-TUCK | Sidebar auto-tuck after 4s without touch (tuck, not hide); menu close (incl. outside tap / bubble tap) schedules the 4s tuck | Done on branch (round #2). |
+| LITE-TUCK-3S | Sidebar auto-tuck 4s → 3s (tuck, not hide); log + KDoc + docs updated | Done on branch (round #3). |
+| LITE-DARK-FULL | Read tab (Full only) explicit theme colors: RSVP Focus texts + icons readable in dark mode (no Surface ancestor → default black); Lite untouched | Done on branch (round #3). |
+| LITE-SPEAKER-STORED | Bubble tap no longer forces speaker on (`startReadingAloud` dropped `setSpeechEnabled(true)`); Lite auto-plays honoring the stored speaker value (OFF = silent WPM pacing) | Done on branch (round #3). Speak path untouched. |
+| LITE-ACTIVE-TOP | Read tab Active text moved into the top row, 1 line + ellipsis; no "ActiveText: " prefix, no manual 80-char cut | Done on branch (round #3). |
+| LITE-STYLE-SPEAKER | Style switch no longer mutes the speaker (`setStyle` dropped `setSpeechEnabled(false)`) | Done on branch (round #3). |
+| LITE-FONT-72 | Font size max 48sp → 72sp (clamp + settings slider; min 14sp, default 28sp; pinch/swipe clamp through the same `setFontSizeSp`) | Done on branch (round #3). |
 | LITE-AROUND-PLAY | Around-text shows while playing in Focus (≤20 words above/below the chunk) | Done on branch (round #2). |
 | LITE-CHAIN | Lite chains past the first phrase (`speechStarting` once per play session; `onStop` forwarded) | Done on branch (round #2). In-app was already correct. |
 | LITE-SPEED-SHARED | One shared speed (default 236 WPM) + chip→slider in control row (live number, commit on release); Play/Style swapped | Done on branch (round #2). |
