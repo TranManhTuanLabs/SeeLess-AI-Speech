@@ -35,7 +35,9 @@ fun ReadScreen(showTopTitle: Boolean = true) {
     val context = LocalContext.current
     val app = context.applicationContext as SeeLessApp
     val scope = rememberCoroutineScope()
-    val speaker = remember { SpeechProviderSpeaker(app.speechProvider) }
+    // Supplier, not the instance: the live provider is bound after TTS
+    // discovery, so the reader must resolve it at speak time.
+    val speaker = remember { SpeechProviderSpeaker { app.speechProvider } }
     val viewModel = remember { ReaderViewModel(scope, speaker) }
     val uiState by viewModel.uiState.collectAsState()
     val activeText by app.activeTextHolder.changes.collectAsState()
