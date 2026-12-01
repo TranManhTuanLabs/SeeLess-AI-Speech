@@ -69,6 +69,17 @@
   Kotlin 2.0.21 (KGP 2.0.21 supports Gradle only up to 8.10; Gradle
   9.x needs AGP 9.x + Kotlin 2.2+, a much bigger upgrade). AGP,
   Kotlin and all dependency versions untouched. Awaiting CI.
+- **Correction 6:** Tests #33 + Build #34 still red with the same 6
+  errors on Gradle 8.10.2 (log-verified) — the toolchain theory is
+  dead; 5 dependency/toolchain approaches failed byte-identically.
+  The one thing never measured is which artifact FILES the Kotlin
+  compiler actually receives, so a temporary DIAG-FILES hook now
+  prints every resolved file on `:app`'s `debugCompileClasspath`
+  (two artifact views with explicit `artifactType`:
+  `android-classes-jar` + `jar`, plus a zip check for the three
+  `ViewTree*` classes inside the lifecycle/savedstate files). The
+  hook is temporary and must be removed in the fix commit. Awaiting
+  CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;

@@ -86,3 +86,55 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     testImplementation("junit:junit:4.13.2")
 }
+
+// DIAGNOSTIC tạm thời (xóa sau khi biết kết quả): in FILE thật trên compile classpath của :app.
+// Chạy trong afterEvaluate vì task compileDebugKotlin chỉ tồn tại sau khi variant được tạo.
+// Toàn bộ hook nằm trong try/catch nên không bao giờ làm hỏng build.
+afterEvaluate {
+    tasks.named("compileDebugKotlin") {
+        doFirst {
+            try {
+                val config = project.configurations.getByName("debugCompileClasspath")
+                var total = 0
+                // View 1: classes.jar của các AAR; View 2: các JAR thường.
+                listOf("android-classes-jar" to "aar-classes", "jar" to "jar").forEach { (type, label) ->
+                    try {
+                        val view = config.incoming.artifactView { viewConfig ->
+                            viewConfig.attributes { attrs ->
+                                attrs.attribute(org.gradle.api.attributes.Attribute.of("artifactType", String::class.java), type)
+                            }
+                        }
+                        val artifacts = view.artifacts.sortedBy { it.id.componentIdentifier.displayName }
+                        artifacts.forEach { art ->
+                            total++
+                            val id = art.id.componentIdentifier
+                            println("DIAG-FILES: [$label] $id file=${art.file.absolutePath}")
+                            // Kiểm tra class ViewTree* có thật trong file này không (chỉ lifecycle/savedstate).
+                            val name = id.displayName
+                            if (name.contains("lifecycle") || name.contains("savedstate")) {
+                                try {
+                                    val zip = java.util.zip.ZipFile(art.file)
+                                    listOf(
+                                        "androidx/lifecycle/ViewTreeLifecycleOwner.class" to "ViewTreeLifecycleOwner",
+                                        "androidx/lifecycle/ViewTreeViewModelStoreOwner.class" to "ViewTreeViewModelStoreOwner",
+                                        "androidx/savedstate/ViewTreeSavedStateRegistryOwner.class" to "ViewTreeSavedStateRegistryOwner"
+                                    ).forEach { (entry, short) ->
+                                        println("DIAG-FILES: [$label] $id has $short=${zip.getEntry(entry) != null}")
+                                    }
+                                    zip.close()
+                                } catch (e: Exception) {
+                                    println("DIAG-FILES: [$label] $id zip-check failed: ${e.message}")
+                                }
+                            }
+                        }
+                    } catch (e: Exception) {
+                        println("DIAG-FILES-ERROR: view $type failed: ${e.message}")
+                    }
+                }
+                println("DIAG-FILES-TOTAL: $total artifacts on debugCompileClasspath")
+            } catch (e: Exception) {
+                println("DIAG-FILES-ERROR: ${e.message}")
+            }
+        }
+    }
+}
