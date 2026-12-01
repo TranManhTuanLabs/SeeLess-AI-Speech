@@ -1,5 +1,3 @@
-import java.util.zip.ZipFile
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -87,49 +85,4 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation("junit:junit:4.13.2")
-}
-
-// DIAGNOSTIC tạm thời (xóa sau khi biết kết quả): in FILE thật trên compile classpath của :app.
-// Chạy trong afterEvaluate vì task compileDebugKotlin chỉ tồn tại sau khi variant được tạo.
-// Toàn bộ hook nằm trong try/catch nên không bao giờ làm hỏng build.
-afterEvaluate {
-    tasks.named("compileDebugKotlin") {
-        doFirst {
-            try {
-                // v3: lenient artifactView (tài liệu Gradle: artifact_views) — .files trực tiếp
-                // ném "Could not resolve all files" khi chọn variant mơ hồ (vỏ KMP rỗng).
-                val files = project.configurations.getByName("debugCompileClasspath").incoming.artifactView {
-                    isLenient = true
-                }.files
-                var total = 0
-                files.sortedBy { it.absolutePath }.forEach { file ->
-                    try {
-                        total++
-                        println("DIAG-FILES: ${file.absolutePath}")
-                        // Kiểm tra class ViewTree* có thật trong file này không (chỉ lifecycle/savedstate).
-                        val name = file.name
-                        if (name.contains("lifecycle") || name.contains("savedstate")) {
-                            val zip = ZipFile(file)
-                            try {
-                                listOf(
-                                    "androidx/lifecycle/ViewTreeLifecycleOwner.class" to "ViewTreeLifecycleOwner",
-                                    "androidx/lifecycle/ViewTreeViewModelStoreOwner.class" to "ViewTreeViewModelStoreOwner",
-                                    "androidx/savedstate/ViewTreeSavedStateRegistryOwner.class" to "ViewTreeSavedStateRegistryOwner"
-                                ).forEach { (entry, short) ->
-                                    println("DIAG-FILES: ${file.absolutePath} has $short=${zip.getEntry(entry) != null}")
-                                }
-                            } finally {
-                                zip.close()
-                            }
-                        }
-                    } catch (e: Exception) {
-                        println("DIAG-FILES-ERROR: file ${file.absolutePath}: ${e.message}")
-                    }
-                }
-                println("DIAG-FILES-TOTAL: $total files on debugCompileClasspath")
-            } catch (e: Exception) {
-                println("DIAG-FILES-ERROR: ${e.message}")
-            }
-        }
-    }
 }

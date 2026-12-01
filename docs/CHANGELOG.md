@@ -100,6 +100,22 @@
   artifact view — `incoming.artifactView { isLenient = true }.files`
   (Kotlin DSL property; the Groovy form `lenient(true)` would break
   the script). Same zip check, same try/catch guard. Awaiting CI.
+- **Correction 9:** Tests #36 — DIAG-FILES v3 verdict: the `-android`
+  artifacts ARE on `:app`'s `debugCompileClasspath` (47 files incl.
+  `lifecycle-runtime-release.aar`, `lifecycle-viewmodel-release.aar`,
+  `savedstate-1.2.1.aar`) and the zip check confirmed all three
+  `ViewTree*` classes ARE inside those files — yet
+  `:app:compileDebugKotlin` still fails with the same 6 `Unresolved
+  reference` errors. No dependency declaration will fix this; the
+  fault is in how the Kotlin compiler consumes these KMP artifacts.
+  Fix (workaround, flagged plainly): `LiteReaderOverlayManager`
+  no longer references the `ViewTree*` classes directly — a small
+  `setViewTreeOwners` helper calls their `set` methods via
+  reflection (`Class.forName` + the 2-parameter `set`, whole body
+  try/catch-guarded and logged, never fatal). Runtime is fine: the
+  main app uses `ViewTreeLifecycleOwner` normally, so the classes
+  are in the APK and reflection finds them. The DIAG-FILES hook is
+  removed in the same commit. Awaiting CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;

@@ -8,9 +8,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
-import androidx.lifecycle.ViewTreeLifecycleOwner
-import androidx.lifecycle.ViewTreeViewModelStoreOwner
-import androidx.savedstate.ViewTreeSavedStateRegistryOwner
 import com.seeless.ai.speech.overlay.OverlayPermission
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.WordPlayerSpeaker
@@ -78,9 +75,7 @@ class LiteReaderOverlayManager(
         val view = ComposeView(context).apply {
             // Compose in an overlay window has no Activity owner: attach a
             // manager-owned lifecycle before the view attaches, or it crashes.
-            ViewTreeLifecycleOwner.set(this, owner)
-            ViewTreeViewModelStoreOwner.set(this, owner)
-            ViewTreeSavedStateRegistryOwner.set(this, owner)
+            setViewTreeOwners(this, owner)
             setContent {
                 SeeLessTheme {
                     LiteReaderPanel(
@@ -106,6 +101,24 @@ class LiteReaderOverlayManager(
         owner.onResume()
         // Bubble tap in Fast Read mode: read aloud at once, like Speak.
         if (autoPlay) startReadingAloud()
+    }
+
+    // ViewTree* classes exist at runtime but the Kotlin compiler cannot see
+    // them on the compile classpath, so set them via reflection (workaround).
+    private fun setViewTreeOwners(view: View, owner: OverlayLifecycleOwner) {
+        try {
+            listOf(
+                "androidx.lifecycle.ViewTreeLifecycleOwner",
+                "androidx.lifecycle.ViewTreeViewModelStoreOwner",
+                "androidx.savedstate.ViewTreeSavedStateRegistryOwner",
+            ).forEach { className ->
+                Class.forName(className).methods
+                    .firstOrNull { it.name == "set" && it.parameterCount == 2 }
+                    ?.invoke(null, view, owner)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "setViewTreeOwners failed: ${e.message}")
+        }
     }
 
     // Speech on + play: the one-voice hook (speechStarting) stops other playback.
