@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
 }
 
+// Gói lifecycle thường là vỏ KMP rỗng: thay bằng gói -android thật cho mọi đường dẫn.
+configurations.all {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("androidx.lifecycle:lifecycle-runtime")).using(module("androidx.lifecycle:lifecycle-runtime-android:2.8.7"))
+        substitute(module("androidx.lifecycle:lifecycle-viewmodel")).using(module("androidx.lifecycle:lifecycle-viewmodel-android:2.8.7"))
+    }
+}
+
 android {
     namespace = "com.seeless.ai.speech"
     compileSdk = 35
@@ -77,23 +85,4 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation("junit:junit:4.13.2")
-}
-
-// DIAGNOSTIC tạm thời (xóa sau khi biết kết quả): in đồ thị dependency của :app.
-// Chạy trong afterEvaluate vì task compileDebugKotlin chỉ tồn tại sau khi variant được tạo.
-afterEvaluate {
-    tasks.named("compileDebugKotlin") {
-        doFirst {
-            // Chỉ in tên module + version, không resolve file (tránh lỗi ambiguity).
-            val result = project.configurations.getByName("debugCompileClasspath")
-                .incoming.resolutionResult
-            result.allComponents.forEach { comp ->
-                val id = comp.moduleVersion
-                if (id != null && (id.group.contains("lifecycle") || id.name.contains("savedstate"))) {
-                    println("DIAG-CP: ${id.group}:${id.name}:${id.version}")
-                }
-            }
-            println("DIAG-CP-TOTAL: ${result.allComponents.size} components on debugCompileClasspath")
-        }
-    }
 }

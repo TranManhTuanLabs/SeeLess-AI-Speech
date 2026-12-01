@@ -48,6 +48,19 @@
   either). Fix: `:app` now depends on the `-android` artifacts
   directly; `savedstate` stays as-is (its AAR does contain the class,
   so its unresolved error is still unexplained — awaiting CI).
+- **Correction 4:** Tests #28 + Build #29 still red with the same 6
+  errors on the direct `-android` deps, so a temporary DIAG-CP hook
+  printed the real resolved `:app` `debugCompileClasspath` (Tests #31,
+  run 46606792381): all of `lifecycle-runtime` / `-android`,
+  `lifecycle-viewmodel` / `-android`, `savedstate` 1.2.1 and
+  `lifecycle-common` 2.8.7 are present (87 components) — the
+  "missing dependency" theory is dead; the fault is in artifact /
+  variant selection between the resolved graph and the Kotlin
+  compiler's classpath. Fix: `dependencySubstitution` in
+  `android/app/build.gradle.kts` maps every `lifecycle-runtime` /
+  `lifecycle-viewmodel` reference (direct + transitive) to the real
+  `-android` artifacts; the DIAG-CP hook is removed in the same
+  commit. Awaiting CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
