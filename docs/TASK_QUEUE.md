@@ -25,7 +25,7 @@ removal) + CI green before merge.
 | RSVP-READ-TAB | Read tab (bottom bar, left of Speak) + `ReadScreen` Full reader | Step 7 — done on branch. Explicit tab mapping (see `SeeLessAppRoot` `else` trap). |
 | RSVP-TESTS | Unit tests for `:reader` (tokenizer, TokenIndexMap, RsvpEngine, WordPlayer) | Step 8 — done on branch. `WordPlayer` impl renamed to `DefaultWordPlayer` (it redeclared the interface; Tests #17 / Build #18 red). CI is the only build check (no Android SDK on this machine). |
 | RSVP-BUBBLE | Bubble wiring: tap-mode branch + expand-menu toggle row (first row, 2s dismiss) + Lite launch | Step 9 — done on branch (needs rebase onto new main + CI green). |
-| RSVP-COMBINE | `ReaderViewModel` combine: explicit type args (compiler could not infer the 6-flow overload; Tests #19 / Build #20 red) | Fix pushed on branch, awaiting CI. If still red, fallback is nested 2-flow combines. |
+| RSVP-COMBINE | `ReaderViewModel` combine: nested (4 player flows into `PlayerState` + 3-flow outer) — coroutines 1.9.0 has no 6-flow overload (max 5) | Fix pushed on branch, awaiting CI. Explicit type args (`ac6f0cf`) could not fix a missing overload. |
 
 ---
 

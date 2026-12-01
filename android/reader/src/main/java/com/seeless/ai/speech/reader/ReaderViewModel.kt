@@ -69,27 +69,36 @@ class ReaderViewModel(
     /** Fires when the last unit has been read (Lite auto-hides on this). */
     val finished: SharedFlow<Unit> = player.finished
 
-    // Explicit type arguments: the compiler cannot infer the 6-flow combine
-    // overload on its own (it falls back to the vararg form and fails).
-    val uiState: StateFlow<ReaderUiState> = combine<RsvpEngine.RsvpDocument?, Int, Boolean, Boolean, Boolean, ReaderSettings, ReaderUiState>(
+    // Player pointer grouped for combine: coroutines 1.9.0 has no 6-flow
+    // combine overload (max 5), so the 4 player flows combine first.
+    private data class PlayerState(
+        val word: Int,
+        val playing: Boolean,
+        val finished: Boolean,
+        val speech: Boolean,
+    )
+
+    val uiState: StateFlow<ReaderUiState> = combine(
         _document,
-        player.currentWordIndex,
-        player.isPlaying,
-        player.isFinished,
-        player.speechEnabled,
+        combine(
+            player.currentWordIndex,
+            player.isPlaying,
+            player.isFinished,
+            player.speechEnabled,
+        ) { word, playing, finished, speech -> PlayerState(word, playing, finished, speech) },
         _settings,
-    ) { doc, word, playing, finished, speech, settings ->
+    ) { doc, playerState, settings ->
         if (doc == null || doc.totalWords == 0) {
             ReaderUiState.EMPTY.copy(style = settings.style, wpm = settings.wpm)
         } else {
-            val slideIndex = doc.map.slideIndexForWord(word)
+            val slideIndex = doc.map.slideIndexForWord(playerState.word)
             val slideRange = doc.map.slideRange(slideIndex)
             val slideWords = doc.words.subList(
                 slideRange.startWordIndex,
                 slideRange.endWordIndexExclusive,
             )
             val pivotWord = RsvpEngine.pivotWordIndex(slideRange.wordCount)
-            val lineIndex = doc.map.lineIndexForWord(word)
+            val lineIndex = doc.map.lineIndexForWord(playerState.word)
             val lineRange = doc.map.lineRange(lineIndex)
             val remaining = when (settings.style) {
                 ReaderStyle.Focus -> doc.remainingDurationMs(slideIndex)
@@ -99,7 +108,7 @@ class ReaderViewModel(
             }
             ReaderUiState(
                 words = doc.words,
-                currentWordIndex = word,
+                currentWordIndex = playerState.word,
                 totalWords = doc.totalWords,
                 slideText = slideWords.joinToString(" "),
                 pivotWordIndex = pivotWord,
@@ -108,16 +117,16 @@ class ReaderViewModel(
                 currentLineIndex = lineIndex,
                 lineText = doc.lineText(lineIndex),
                 lines = doc.map.lines.indices.map { doc.lineText(it) },
-                positionText = "${word + 1} / ${doc.totalWords}",
+                positionText = "${playerState.word + 1} / ${doc.totalWords}",
                 remainingMs = remaining,
-                isPlaying = playing,
-                isFinished = finished,
-                speechEnabled = speech,
+                isPlaying = playerState.playing,
+                isFinished = playerState.finished,
+                speechEnabled = playerState.speech,
                 style = settings.style,
                 wpm = settings.wpm,
                 chunkSize = settings.chunkSize,
                 fontSizeSp = settings.fontSizeSp,
-                pauseContext = if (!playing) doc.context(slideIndex) else null,
+                pauseContext = if (!playerState.playing) doc.context(slideIndex) else null,
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, ReaderUiState.EMPTY)

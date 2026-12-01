@@ -40,10 +40,11 @@
   expand-menu toggle row first ("Smart Bubble For: Speak / Fast Read",
   label flips in place, menu closes after ~2s) — same `bubbleMode`
   setting as Settings
-- **Fix:** `ReaderViewModel` `combine` gets explicit type arguments — the
-  compiler could not infer the 6-flow overload (fell back to the vararg
-  form; `Tests` #19 / `Build` #20 red, all 59 errors in that one file,
-  pre-existing since #17/#18 alongside the `WordPlayer` error)
+- **Fix:** `ReaderViewModel` `combine` restructured (nested: 4 player flows
+  + 3-flow outer) — coroutines 1.9.0 has NO 6-flow `combine` overload
+  (max 5; verified in the 1.9.0 sources, `Zip.kt`); the explicit type
+  arguments in `ac6f0cf` could not fix a missing overload (`Tests` #20 /
+  `Build` #21 red, same single root cause)
 - **Not merged, not device-tested.** Branch needs rebase onto new main
   (timer removal) + CI green + live test.
 
