@@ -78,3 +78,15 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     testImplementation("junit:junit:4.13.2")
 }
+
+// DIAGNOSTIC tạm thời (xóa sau khi biết kết quả): in classpath biên dịch thật của :app.
+tasks.named("compileDebugKotlin") {
+    doFirst {
+        val artifacts = project.configurations.getByName("debugCompileClasspath")
+            .resolvedConfiguration.resolvedArtifacts
+        artifacts.filter { it.moduleVersion.id.group.contains("lifecycle") || it.name.contains("savedstate") }
+            .sortedBy { it.name }
+            .forEach { println("DIAG-CP: ${it.moduleVersion.id.group}:${it.name}:${it.moduleVersion.id.version} file=${it.file.name}") }
+        println("DIAG-CP-TOTAL: ${artifacts.size} artifacts on debugCompileClasspath")
+    }
+}
