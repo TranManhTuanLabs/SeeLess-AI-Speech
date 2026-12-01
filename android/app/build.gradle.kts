@@ -79,17 +79,21 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
-// DIAGNOSTIC tạm thời (xóa sau khi biết kết quả): in classpath biên dịch thật của :app.
+// DIAGNOSTIC tạm thời (xóa sau khi biết kết quả): in đồ thị dependency của :app.
 // Chạy trong afterEvaluate vì task compileDebugKotlin chỉ tồn tại sau khi variant được tạo.
 afterEvaluate {
     tasks.named("compileDebugKotlin") {
         doFirst {
-            val artifacts = project.configurations.getByName("debugCompileClasspath")
-                .resolvedConfiguration.resolvedArtifacts
-            artifacts.filter { it.moduleVersion.id.group.contains("lifecycle") || it.name.contains("savedstate") }
-                .sortedBy { it.name }
-                .forEach { println("DIAG-CP: ${it.moduleVersion.id.group}:${it.name}:${it.moduleVersion.id.version} file=${it.file.name}") }
-            println("DIAG-CP-TOTAL: ${artifacts.size} artifacts on debugCompileClasspath")
+            // Chỉ in tên module + version, không resolve file (tránh lỗi ambiguity).
+            val result = project.configurations.getByName("debugCompileClasspath")
+                .incoming.resolutionResult
+            result.allComponents.forEach { comp ->
+                val id = comp.moduleVersion
+                if (id != null && (id.group.contains("lifecycle") || id.name.contains("savedstate"))) {
+                    println("DIAG-CP: ${id.group}:${id.name}:${id.version}")
+                }
+            }
+            println("DIAG-CP-TOTAL: ${result.allComponents.size} components on debugCompileClasspath")
         }
     }
 }
