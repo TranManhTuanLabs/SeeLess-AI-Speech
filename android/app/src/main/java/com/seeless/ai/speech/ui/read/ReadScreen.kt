@@ -3,7 +3,6 @@ package com.seeless.ai.speech.ui.read
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.seeless.ai.speech.SeeLessApp
 import com.seeless.ai.speech.reader.ReaderViewModel
@@ -86,7 +86,15 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     modifier = Modifier.weight(1f),
                 )
             } else {
-                Spacer(modifier = Modifier.weight(1f))
+                // Active text lives in the top row (1 line): saves a row.
+                Text(
+                    text = activeText?.value ?: "(none)",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
             }
             IconButton(
                 onClick = {
@@ -97,7 +105,13 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     }
                 },
                 enabled = !activeText?.value.isNullOrBlank(),
-            ) { Icon(Icons.Filled.Refresh, contentDescription = "Reload active text") }
+            ) {
+                Icon(
+                    Icons.Filled.Refresh,
+                    contentDescription = "Reload active text",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             IconButton(
                 onClick = {
                     val text = activeText?.value
@@ -106,20 +120,21 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     }
                 },
                 enabled = !activeText?.value.isNullOrBlank(),
-            ) { Icon(Icons.Filled.OpenInNew, contentDescription = "Open Lite overlay") }
+            ) {
+                Icon(
+                    Icons.Filled.OpenInNew,
+                    contentDescription = "Open Lite overlay",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
+            }
             IconButton(onClick = { showSettings = !showSettings }) {
-                Icon(Icons.Filled.Settings, contentDescription = "Reading settings")
+                Icon(
+                    Icons.Filled.Settings,
+                    contentDescription = "Reading settings",
+                    tint = MaterialTheme.colorScheme.onSurface,
+                )
             }
         }
-        Text(
-            "ActiveText: " + (
-                activeText?.value?.let { v ->
-                    if (v.length > 80) v.take(80) + "…" else v
-                } ?: "(none)"
-                ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
         if (showSettings) {
             ReaderSettingsPanel(
                 viewModel = viewModel,

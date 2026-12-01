@@ -222,8 +222,6 @@ class ReaderViewModel(
     fun setStyle(style: ReaderStyle) {
         if (settingsStore.settings.value.style == style) return
         settingsStore.update { it.copy(style = style) }
-        // Style switch stops the sound; re-enable it to resume with voice.
-        setSpeechEnabled(false)
         rebuild()
     }
 
@@ -242,7 +240,7 @@ class ReaderViewModel(
     }
 
     fun setFontSizeSp(sizeSp: Float) {
-        val clamped = sizeSp.coerceIn(14f, 48f)
+        val clamped = sizeSp.coerceIn(14f, 72f)
         if (settingsStore.settings.value.fontSizeSp == clamped) return
         settingsStore.update { it.copy(fontSizeSp = clamped) }
     }

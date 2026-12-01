@@ -442,7 +442,7 @@ Responsibilities:
 • Handle tap / long-press interaction
 • Display the Features Menu
 • Transition between Bubble UI states
-• Auto-tuck after 4s idle (tuck to half-peek, not hide); no auto-hide
+• Auto-tuck after 3s idle (tuck to half-peek, not hide); no auto-hide
 • Request Replay / Pause / Resume actions from the appropriate controller
 
 The overlay layer must not:
@@ -591,8 +591,11 @@ around-text, Reader speaker). Content (`ReaderContent`), controls
 composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
 restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
-28sp (range 14–48sp), chunk size in words per slide (slider 1–6), style
-Focus, around-text off, Reader speaker off. Details + settled names →
+28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
+Focus, around-text off, Reader speaker off. Lite panel theme: its current
+colors are the dark theme's; a light theme that follows light mode is a
+future maybe (Manh 2026-12-02) — not implemented, may never be done.
+Details + settled names →
 `docs/FEATURES/FAST_READ.md`.
 
 ⸻
@@ -894,7 +897,7 @@ Smart Bubble is responsible for:
 • Features Menu presentation
 • Bubble-specific UI state
 • Replay interaction while the current ActiveText remains available
-• Auto-tuck after 4s idle (tuck to half-peek, not hide); no auto-hide
+• Auto-tuck after 3s idle (tuck to half-peek, not hide); no auto-hide
 
 Smart Bubble does not own:
 
@@ -1003,14 +1006,14 @@ The exact gesture thresholds and animation behavior are UX implementation detail
 ### Two positions (concept — future, not implemented)
 
 1. **Edge sidebar (current):** the bubble lives docked at the screen edge
-   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   (half-peek, `EdgeIdle`); 3s after the last touch it auto-tucks back to
    the half-peek (tuck, not hide). Closing the expand menu also schedules
-   the 4s tuck.
+   the 3s tuck.
 2. **Free bubble (future):** if the user drags the bubble off the sidebar
    it becomes a free bubble (no longer tucks to the edge); dragging it back
    to the edge tucks it into the sidebar again. Concept only — no code.
 
-Times: auto-tuck 4s after no touch; menu stays ~2s after a mode-toggle
+Times: auto-tuck 3s after no touch; menu stays ~2s after a mode-toggle
 tap (then closes); the 8-minute auto-hide is deleted (`IdleReadyTimeout`
 removed, not just disabled). Expand-menu labels (round #2): "Use Bubble
 For: Speak / Fast Read" (mode toggle, first row — shares the setting with
@@ -2277,7 +2280,7 @@ This appendix overrides any older contradictory prose above.
 - Primary tap = capture in the current bubble mode — Speak mode: **Capture + Speak**; Fast Read mode: focused capture → open Read Lite (not Pause/Resume)
 - Expand menu structure **LOCKED** ("Use Bubble For: Speak / Fast Read" toggle first, then "Speak From Clipboard" / "Read From Clipboard", STOP, Replay, Translate, Summarize, Hide, Open app)
 - Translate/Summarize may be feature-flag incomplete — do not delete slots
-- Auto-tuck 4s after no touch (tuck, not hide); menu close also schedules the 4s tuck; 8-minute auto-hide deleted
+- Auto-tuck 3s after no touch (tuck, not hide); menu close also schedules the 3s tuck; 8-minute auto-hide deleted
 - Two positions (concept, future): edge sidebar now; free bubble later (drag off the edge → free; drag to the edge → sidebar)
 
 ### Reader (RSVP) — Fast Read
@@ -2292,7 +2295,7 @@ around-text, Reader speaker). Content (`ReaderContent`), controls
 composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
 restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
-28sp (range 14–48sp), chunk size in words per slide (slider 1–6), style
+28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
 Focus, around-text off, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
 
 ### Playback

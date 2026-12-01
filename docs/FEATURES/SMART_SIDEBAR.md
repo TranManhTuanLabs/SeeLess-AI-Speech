@@ -104,9 +104,9 @@ SeeLessSidebar: STATE_CHANGE EdgeIdle->Expanded
 ## 8. Two positions (concept — future, not implemented)
 
 1. **Edge sidebar (current):** the bubble lives docked at the screen edge
-   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   (half-peek, `EdgeIdle`); 3s after the last touch it auto-tucks back to
    the half-peek (tuck, not hide). Closing the expand menu also schedules
-   the 4s tuck.
+   the 3s tuck.
 2. **Free bubble (future):** if the user drags the bubble off the sidebar
    it becomes a free bubble (no longer tucks to the edge); dragging it back
    to the edge tucks it into the sidebar again. Concept only — no code.

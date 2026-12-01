@@ -318,8 +318,11 @@ around-text, Reader speaker). Content (`ReaderContent`), controls
 composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
 restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
-28sp (range 14–48sp), chunk size in words per slide (slider 1–6), style
-Focus, around-text off, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
+28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
+Focus, around-text off, Reader speaker off. Lite panel theme: its current
+colors are the dark theme's; a light theme that follows light mode is a
+future maybe (Manh 2026-12-02) — not implemented, may never be done.
+Details + settled names → `docs/FEATURES/FAST_READ.md`.
 
 ---
 
@@ -481,14 +484,14 @@ Shared Bubble/Sidebar presets (Blue / Purple / Pearl / Dark), opacity, optional 
 ### 12.5 Two positions (concept — future, not implemented)
 
 1. **Edge sidebar (current):** the bubble lives docked at the screen edge
-   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   (half-peek, `EdgeIdle`); 3s after the last touch it auto-tucks back to
    the half-peek (tuck, not hide). Closing the expand menu also schedules
-   the 4s tuck.
+   the 3s tuck.
 2. **Free bubble (future):** if the user drags the bubble off the sidebar
    it becomes a free bubble (no longer tucks to the edge); dragging it back
    to the edge tucks it into the sidebar again. Concept only — no code.
 
-Times: auto-tuck 4s after no touch; menu stays ~2s after a mode-toggle
+Times: auto-tuck 3s after no touch; menu stays ~2s after a mode-toggle
 tap (then closes); the 8-minute auto-hide is deleted (`IdleReadyTimeout`
 removed, not just disabled). Expand-menu labels (round #2): "Use Bubble
 For: Speak / Fast Read" (mode toggle, first row — shares the setting with

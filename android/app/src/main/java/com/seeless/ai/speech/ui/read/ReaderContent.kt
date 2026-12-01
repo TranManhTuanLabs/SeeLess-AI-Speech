@@ -239,6 +239,7 @@ fun ReaderControls(
                 Text(
                     text = "${sliderWpm.toInt()}",
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .clickable { onShowSpeedSliderChange(false) }
                         .padding(end = 8.dp),
@@ -275,6 +276,7 @@ fun ReaderControls(
                     Icon(
                         if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
                 IconButton(onClick = { viewModel.setSpeechEnabled(!uiState.speechEnabled) }) {
@@ -282,6 +284,7 @@ fun ReaderControls(
                         if (uiState.speechEnabled) Icons.Filled.VolumeUp
                         else Icons.Filled.VolumeOff,
                         contentDescription = "Sound",
+                        tint = MaterialTheme.colorScheme.onSurface,
                     )
                 }
             }
@@ -353,6 +356,9 @@ private fun OrpChunkText(
             text = slideText,
             style = MaterialTheme.typography.bodyLarge,
             fontSize = fontSizeSp.sp,
+            // Explicit theme color: the Read tab has no Surface ancestor,
+            // so the default text color would stay black in dark mode.
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .fillMaxWidth()
@@ -379,6 +385,7 @@ private fun OrpChunkText(
         Text(
             text = before,
             fontSize = fontSizeSp.sp,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.End,
             maxLines = 1,
             softWrap = false,
@@ -395,6 +402,7 @@ private fun OrpChunkText(
         Text(
             text = after,
             fontSize = fontSizeSp.sp,
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Start,
             maxLines = 1,
             softWrap = false,
@@ -430,6 +438,8 @@ private fun ContextTextView(context: RsvpEngine.RsvpContext, fontSizeSp: Float) 
         text = annotated,
         fontSize = (fontSizeSp - 6f).coerceAtLeast(14f).sp,
         lineHeight = fontSizeSp.sp,
+        // Explicit theme color (see OrpChunkText): no Surface ancestor.
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -461,6 +471,8 @@ private fun FullTextView(words: List<String>, currentWordIndex: Int, fontSizeSp:
         text = annotated,
         fontSize = (fontSizeSp - 6f).coerceAtLeast(14f).sp,
         lineHeight = fontSizeSp.sp,
+        // Explicit theme color (see OrpChunkText): no Surface ancestor.
+        color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
