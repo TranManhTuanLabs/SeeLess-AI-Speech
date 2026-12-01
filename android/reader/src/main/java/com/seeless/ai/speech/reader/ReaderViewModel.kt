@@ -54,9 +54,9 @@ data class ReaderSettings(
     val speechEnabled: Boolean = false,
 )
 
-// One ViewModel for both reader surfaces (Lite overlay panel + Read tab).
-// Owns the document, the WordPlayer pointer, and the settings; screens
-// only render uiState. Style switch keeps the word and stops the sound.
+// One ViewModel per reader surface (Lite panel + Read tab); each surface
+// builds its own. Owns its document and WordPlayer pointer; screens only
+// render uiState. Style switch keeps the word and stops the sound.
 // Settings live in one shared store: both surfaces see the same values.
 class ReaderViewModel(
     private val scope: CoroutineScope,

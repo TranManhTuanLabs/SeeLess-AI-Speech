@@ -32,7 +32,9 @@ class DefaultWordPlayer(
     private val _speechEnabled = MutableStateFlow(false)
     override val speechEnabled: StateFlow<Boolean> = _speechEnabled.asStateFlow()
 
-    private val _speechStarting = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // Keep the last start event for a late subscriber (replay=0 drops it
+    // when nobody is collecting yet, e.g. the first play).
+    private val _speechStarting = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
     override val speechStarting: SharedFlow<Unit> = _speechStarting.asSharedFlow()
 
     private val _finished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
