@@ -114,7 +114,8 @@ Canonical tree (must match the repository; update this map in the same change wh
     │   ├── SPEECH_PLAYER.md
     │   ├── SMART_BUBBLE.md
     │   ├── SMART_SIDEBAR.md
-    │   └── SETTINGS.md
+    │   ├── SETTINGS.md
+    │   └── FAST_READ.md
     │
     ├── STATE_MACHINE/
     │   ├── SMART_BUBBLE_STATE.md

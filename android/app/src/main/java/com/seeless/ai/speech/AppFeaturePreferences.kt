@@ -23,6 +23,11 @@ class AppFeaturePreferences(context: Context) {
         get() = prefs.getBoolean(KEY_AUTO_SPEAK, true) // default ON (best-effort)
         set(value) = prefs.edit().putBoolean(KEY_AUTO_SPEAK, value).apply()
 
+    /** Smart Bubble tap mode: speak | fast_read (shared with the bubble menu toggle). */
+    var bubbleMode: String
+        get() = prefs.getString(KEY_BUBBLE_MODE, MODE_SPEAK) ?: MODE_SPEAK
+        set(value) = prefs.edit().putString(KEY_BUBBLE_MODE, value).apply()
+
     /** null package = AUTO mode */
     var ttsManualPackage: String?
         get() {
@@ -199,6 +204,7 @@ class AppFeaturePreferences(context: Context) {
         private const val KEY_ACTIVE = "active"
         private const val KEY_BUBBLE = "smart_bubble"
         private const val KEY_AUTO_SPEAK = "auto_speak"
+        private const val KEY_BUBBLE_MODE = "bubble_mode"
         private const val KEY_TTS_MODE = "tts_mode"
         private const val KEY_TTS_PACKAGE = "tts_package"
         private const val KEY_VOICE_NAME = "tts_voice_name"
@@ -223,6 +229,8 @@ class AppFeaturePreferences(context: Context) {
         private const val KEY_DEV_PLAN = "dev_test_plan"
         const val MODE_AUTO = "auto"
         const val MODE_MANUAL = "manual"
+        const val MODE_SPEAK = "speak"
+        const val MODE_FAST_READ = "fast_read"
         const val PLAN_FREE = "free"
         const val PLAN_PLUS = "plus"
         const val PLAN_PRO = "pro"

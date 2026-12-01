@@ -1,10 +1,11 @@
 # SeeLess AI Speech — unit tests (JUnit4 in the library modules).
-# Runs on every code push / PR. Docs-only changes do not trigger CI.
+# Runs on every code push / PR to main and feature branches.
+# Docs-only changes do not trigger CI.
 name: Tests
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/**']
     paths-ignore:
       - 'docs/**'
       - '**/*.md'

@@ -77,6 +77,7 @@ fun SettingsScreen(showTopTitle: Boolean = true) {
     var canOverlay by remember { mutableStateOf(OverlayPermission.canDrawOverlays(context)) }
     var bubbleOn by remember { mutableStateOf(app.featurePreferences.smartBubbleEnabled) }
     var autoSpeak by remember { mutableStateOf(app.featurePreferences.autoSpeakEnabled) }
+    var bubbleMode by remember { mutableStateOf(app.featurePreferences.bubbleMode) }
     var themeMode by remember { mutableStateOf(app.featurePreferences.themeMode) }
     var bsPreset by remember { mutableStateOf(app.featurePreferences.bubbleSidebarPreset) }
     var bsOpacity by remember { mutableFloatStateOf(app.featurePreferences.bubbleSidebarOpacity) }
@@ -151,6 +152,25 @@ fun SettingsScreen(showTopTitle: Boolean = true) {
                     autoSpeak = it
                     app.setAutoSpeakEnabled(it)
                 })
+            }
+            // Smart Bubble tap mode: Speak (listen) or Fast Read (read aloud + show).
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Smart Bubble For", color = MaterialTheme.colorScheme.onSurface)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        AppFeaturePreferences.MODE_SPEAK to "Speak",
+                        AppFeaturePreferences.MODE_FAST_READ to "Fast Read",
+                    ).forEach { (mode, label) ->
+                        FilterChip(
+                            selected = bubbleMode == mode,
+                            onClick = {
+                                bubbleMode = mode
+                                app.featurePreferences.bubbleMode = mode
+                            },
+                            label = { Text(label) },
+                        )
+                    }
+                }
             }
             if (!canOverlay) {
                 Button(

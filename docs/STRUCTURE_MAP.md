@@ -92,7 +92,8 @@ docs/
 │   ├── TEXT_CAPTURE.md
 │   ├── SPEECH_ENGINE.md
 │   ├── SPEECH_PLAYER.md
-│   └── SETTINGS.md
+│   ├── SETTINGS.md
+│   └── FAST_READ.md
 ├── CONTRACTS/
 ├── STATE_MACHINE/
 │   ├── SMART_BUBBLE_STATE.md

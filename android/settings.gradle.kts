@@ -26,5 +26,6 @@ include(
     ":providers-android",
     ":providers-local",
     ":providers-cloud",
-    ":ai"
+    ":ai",
+    ":reader"
 )

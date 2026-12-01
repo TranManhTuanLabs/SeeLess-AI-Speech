@@ -1,0 +1,130 @@
+# Fast Read (RSVP) — feature doc
+
+**Status:** in progress on branch `feature/rsvp-lite-overlay` (base: `main` @ `89d1297`).
+**Owner decisions:** Manh (frame approved 2026-12-01; "cho thêm 2 style hiện có vào luôn", test build next morning).
+**Related:** `docs/TASK_QUEUE.md` (Fast Read section) · `docs/PROJECT_STATE.md` (branch work) · `CHANGELOG.md` · `docs/STATE_MACHINE/SPEECH_SESSION_STATE.md` · `docs/CONTRACTS/PLAYBACK_CONTROLLER.md` · `docs/GIT-CI-BUILD-SETUP.md` (branch CI).
+
+---
+
+## 1. What it is
+
+Fast Read reads the captured text aloud **and** shows it word-by-word (RSVP)
+so the user can listen or read. One shared RSVP engine drives two surfaces:
+
+- **Lite overlay** — floating panel over other apps (e.g. Facebook), opened
+  from the Smart Bubble when the mode is Fast Read. Never opens the main app.
+- **Read tab** — full reader in the main app (bottom bar, left of Speak).
+
+## 2. Decisions (Manh)
+
+- **One shared mode setting** (`speak` / `fast_read`): a control in Settings
+  (Core toggles card) and the first row of the Smart Bubble expand menu is a
+  shortcut into the same setting — change it in either place, both remember.
+- **Lite panel:** centred floating panel (not full-screen), topbar + bottom
+  bar for controls, X at top-right stops reading + exits. Reading finished →
+  auto-hide Lite only, keep the Smart Bubble.
+- **Gestures (middle of the screen):** while reading, swipe up/down changes
+  font size, left/right goes to the previous/next sentence; when paused, the
+  full text shows and swipe up/down scrolls it; tap pauses/resumes. The panel
+  is dragged **only by its topbar**, so drag never fights reading gestures.
+- **Two styles** (both in): Style 1 **RSVP Focus** (default — one chunk
+  centred, ORP pivot) and Style 2 **Basic Reading** (full-page scroll, whole
+  text). Switchable inside the reader.
+- **Tap in Fast Read mode reads aloud at once** (Manh 2026-12-01): Lite
+  opens with speech on and starts reading, parity with Speak (tap speaks
+  at once). The Read tab "Open Lite overlay" button still opens paused.
+- **Expand-menu Capture row does the opposite of the tap mode** (Manh
+  2026-12-01): Speak mode → the row does Fast Read, Fast Read mode → the
+  row does Speak; the row's label always names the action it will do.
+- **No per-word highlight on another app's own text** (Android has no API
+  for word positions in another app) and **no block highlight** (no value
+  like a sentence/cluster — dropped by Manh). Word highlight only inside
+  SeeLess's own panel (its own copy of the text).
+- **Pre-release file name:** `SeeLess-AI-Speech-preview-<run>.apk`
+  (tag `v<version>-preview-<run>`); release keeps
+  `SeeLess-AI-Speech-<version>.apk`.
+
+## 3. Architecture
+
+- **New module `:reader`** (`android/reader/`, package
+  `com.seeless.ai.speech.reader`): pure RSVP logic, no UI.
+  - `RsvpEngine` — tokenizer (words = runs of non-whitespace, punctuation
+    attached), slides (1–6 words, break early at sentence/paragraph end),
+    phrases (≤20 words, end at sentence/clause/paragraph end), lines (≤12
+    words), sentences; delay `Σ 60000/WPM × (1+extras) − 30ms`, floor 50ms;
+    ORP pivot `floor(n/2)` / char `length/2`, orange `#F6861F`.
+  - `TokenIndexMap` — slides/phrases/lines/sentences partition the words
+    exactly once, in order; lookups by binary search; word char spans map
+    `onRangeStart` offsets back to word indices.
+  - `WordPlayer` — one shared `currentWordIndex`, two drivers: WPM timer
+    (visual/silent) and audio (phrase-by-phrase speech via `SpeechProvider`,
+    word sync via `TextToSpeech.onRangeStart` when the engine fires it,
+    phrase advance otherwise). Pause keeps the pointer; resume re-speaks the
+    phrase containing the current word. Two deltas from the design note:
+    `speechEnded`/`rangeStarts` carry the caller-owned utteranceId so stale
+    callbacks are dropped, and `speak()` takes the WPM-mapped rate plus that
+    id (no generation counter — job cancellation + id check instead).
+- **Reuse (do not rebuild):** `SpeechProvider`, `AndroidTtsSpeechProvider`,
+  `TtsTextChunker`, `PlaybackController`. Reader pause bypasses
+  `PlaybackController` (its pause is stop + replay-from-start); the reader
+  only notifies it for the one-voice rule.
+- **Constants (mac RSVP baseline):** WPM default 500, min 50, max 2000;
+  chunk 1–6 (default 1); context ±150 words on pause.
+- **Port source:** TransPeek-Windows `feature/wordplayer-tokenize`
+  (`TokenIndexMap` / `WordPlayer` / `RsvpEngine`, steps 1–5) + SwiftRead
+  report patterns only (MAX_WPM 450, chunk 1–6, 1 interface + 2 drivers,
+  shared `currentTokenIdx`). No APK code copied.
+- **Lite overlay lifecycle (crash fix 2026-12-01):** the `ComposeView`
+  lives in a `WindowManager` overlay window with no Activity, so Compose
+  finds no `LifecycleOwner` and crashes at attach
+  (`ViewTreeLifecycleOwner not found`). `LiteReaderOverlayManager`
+  attaches a manager-owned `OverlayLifecycleOwner` (Lifecycle +
+  ViewModelStore + SavedStateRegistry owners) before `addView` and
+  tears it down in `hide()`. Bubble overlays are plain Views and need
+  no owner.
+
+## 4. Progress (per step, one commit each)
+
+| Step | Commit | What landed |
+|------|--------|-------------|
+| 1. CI trigger | `ci: run Tests + Build on feature/** branches, branch artifact gets -branch suffix` | `test.yml`/`build.yml` run on `main` + `feature/**`; branch artifact `SeeLess-Android-<run>-branch` |
+| 2. Reader core | `feat(reader): add RSVP engine core (tokenizer, TokenIndexMap, pacing, ORP)` | `:reader` module + `RsvpEngine` + `TokenIndexMap` + this doc |
+| 3. WordPlayer | `feat(reader): add WordPlayer with timer and speech drivers` | `WordPlayer` + clock/speaker contracts + timer + `SpeechProvider` speaker adapter |
+| 4. Provider range | `feat(tts): forward TextToSpeech.onRangeStart to SpeakListener` | Forward `TextToSpeech.onRangeStart` in `AndroidTtsSpeechProvider` |
+| 5. Settings mode | `feat(settings): add Smart Bubble For mode setting (Speak / Fast Read)` | `bubbleMode` pref + Settings control |
+| 6. Lite overlay | `feat(reader): add ReaderViewModel + Lite overlay panel (2 styles, gestures)` | `ReaderViewModel` + Lite panel (topbar/bottom bar, 2 styles, gestures) |
+| 7. Read tab | `feat(read): add Read tab with full reader (shared content + controls)` | Read tab + `ReadScreen` (Full reader) |
+| 8. Tests | `test(reader): add unit tests for engine, token map and player` | Unit tests for `:reader` |
+| 9. Bubble wiring | `feat(bubble): wire Fast Read tap + menu mode toggle to Lite overlay` | Tap branches on `bubbleMode`; Fast Read tap captures via the focused activity (`EXTRA_OPEN_LITE_READER`) and opens Lite — no Speak, no main app; menu toggle row first, label flips in place, menu closes after ~2s; same `bubbleMode` setting as Settings |
+| 10. Tap-to-read + inverted Capture | `feat(reader): tap-to-read auto-play + inverted Capture menu row` | Fast Read tap auto-plays with speech on (`show(..., autoPlay)`); menu Capture row does the opposite of the tap mode, label names the action |
+| 11. Lite crash fix | `fix(reader): attach a manager-owned lifecycle to the Lite overlay ComposeView` | `OverlayLifecycleOwner` (Lifecycle + ViewModelStore + SavedStateRegistry owners) attached before `addView`, torn down in `hide()` — fixes the `ViewTreeLifecycleOwner not found` crash on open (logcat, 5 identical crashes 2026-12-01). Follow-up: the `ViewTree*` classes live in the `-android` artifacts (`lifecycle-runtime-android` / `lifecycle-viewmodel-android`) — the plain 2.8.7 artifacts are empty KMP shells, so `:app` depends on the `-android` ones directly. Follow-up: DIAG-CP (Tests #31) proved the resolved graph already contains all of them (87 components) — the fault is artifact/variant selection, not a missing dependency; `:app` now substitutes the facade modules with the `-android` artifacts for every path (direct + transitive) and the DIAG-CP hook is removed. Follow-up: Tests #32 + Build #33 still red with the same 6 errors on the substitution — 4 dependency approaches failed identically, so the cause is not the declarations; Gradle wrapper upgraded 8.9 -> 8.10.2 (newest fitting AGP 8.7.2 + Kotlin 2.0.21; Gradle 9.x needs AGP 9.x + Kotlin 2.2+). Follow-up: Tests #33 + Build #34 still red with the same 6 errors on Gradle 8.10.2 (log-verified) — toolchain theory dead; a temporary DIAG-FILES hook now prints the real artifact FILES on `:app`'s compile classpath (plus a zip check for the three `ViewTree*` classes), to be removed in the fix commit. Follow-up: Tests #34 (run 46616174124) red at script compilation — the first DIAG-FILES hook broke the build script itself (`artifactView` wrong receiver + `ZipFile` without an import); replaced with the simplest version (`configurations.getByName("debugCompileClasspath").files` + zip check with a proper `import` at the top), fully try/catch-guarded. Follow-up: Tests #35 (run 46620794505) — the simple `.files` resolution failed with `Could not resolve all files for configuration ':app:debugCompileClasspath'` (variant ambiguity, per official Gradle docs); hook v3 now uses the documented lenient artifactView (`isLenient = true` in Kotlin DSL). Follow-up: Tests #36 DIAG-FILES v3 verdict — the `-android` artifacts ARE on the compile classpath (47 files) and the zip check confirmed the three `ViewTree*` classes ARE in them, yet the compiler still cannot see them, so no dependency declaration will fix this. Workaround (flagged plainly): `LiteReaderOverlayManager` now calls the three `ViewTree*.set` methods via reflection (`Class.forName` + 2-parameter `set`, try/catch-guarded and logged); runtime is fine since the classes are in the APK. DIAG-FILES hook removed. Follow-up: Build #38 green (reflection compiled, 6 errors gone) but Tests #37 (run 46625036649) failed on exactly 2 `OverlayLifecycleOwnerTest` tests — the constructor throws because `LifecycleRegistry` needs a main thread and `Looper` is a stub on JVM unit tests. Fix (test-only): `InstantTaskExecutorRule` from `androidx.arch.core:core-testing:2.2.0` (`testImplementation` only). |
+
+## 5. Non-goals
+
+- Per-word or block highlight on another app's text.
+- Cloud TTS (Azure timepoints) — later driver swap behind the same
+  `WordPlayerSpeaker` interface, not this branch.
+- Changing `PlaybackController`'s session state machine.
+- Re-enabling or reusing the deleted `IdleReadyTimeout` auto-hide timer.
+
+## 6. Verification
+
+- No Android SDK on the build machine — **CI is the only build check**
+  (`Tests` + `Build` on every push to the branch).
+- Device checks still owed after CI green: `onRangeStart` per engine
+  (Google TTS vs others), gesture feel, Lite panel over Facebook on a
+  weak-RAM device, WPM→speech-rate calibration by listening.
+- Bubble wiring (step 9) device checks: tap in Fast Read mode over
+  Facebook (Lite opens, Facebook keeps its place, no Speak), menu toggle
+  row label flips in place and the menu closes after ~2s, toggle and
+  Settings stay in sync.
+- Tap-to-read (step 10) device checks: Fast Read tap reads aloud at once
+  (no extra tap); Read tab "Open Lite overlay" still opens paused; menu
+  Capture row in Speak mode opens Lite and reads aloud, in Fast Read mode
+  it Speaks instead — label always matches the action.
+- Speak while reading (reverse one-voice path): Speak flushes the reader's
+  audio at the engine and the reader falls back to its timer; the reader
+  does not pause itself. A proper takeover path is follow-up work, not this
+  branch.
+- ORP pivot is highlighted (orange char, centred) but the pivot column is
+  not yet a fixed ruler across slides — refinement, not a blocker.

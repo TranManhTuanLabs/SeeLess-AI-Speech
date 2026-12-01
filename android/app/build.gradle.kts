@@ -4,6 +4,14 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
 }
 
+// Gói lifecycle thường là vỏ KMP rỗng: thay bằng gói -android thật cho mọi đường dẫn.
+configurations.all {
+    resolutionStrategy.dependencySubstitution {
+        substitute(module("androidx.lifecycle:lifecycle-runtime")).using(module("androidx.lifecycle:lifecycle-runtime-android:2.8.7"))
+        substitute(module("androidx.lifecycle:lifecycle-viewmodel")).using(module("androidx.lifecycle:lifecycle-viewmodel-android:2.8.7"))
+    }
+}
+
 android {
     namespace = "com.seeless.ai.speech"
     compileSdk = 35
@@ -58,10 +66,16 @@ dependencies {
     implementation(project(":providers-local"))
     implementation(project(":providers-cloud"))
     implementation(project(":ai"))
+    implementation(project(":reader"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // Lite overlay needs the ViewTree* classes: they live in the
+    // -android artifacts — the plain ones are empty KMP shells.
+    implementation(libs.androidx.lifecycle.runtime.android)
+    implementation(libs.androidx.lifecycle.viewmodel.android)
+    implementation(libs.androidx.savedstate)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
@@ -70,4 +84,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
+    testImplementation("junit:junit:4.13.2")
+    // InstantTaskExecutorRule: LifecycleRegistry needs a main thread,
+    // which plain JVM unit tests don't have (Looper is a stub).
+    testImplementation("androidx.arch.core:core-testing:2.2.0")
 }

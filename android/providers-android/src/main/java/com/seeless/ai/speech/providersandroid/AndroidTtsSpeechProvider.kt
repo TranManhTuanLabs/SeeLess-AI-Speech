@@ -187,6 +187,12 @@ class AndroidTtsSpeechProvider(
                 listener?.onError(DomainError.ProviderFailed("TTS error", providerId = id))
             }
 
+            // Word timing (API 26+). Offsets are relative to the queued chunk;
+            // reader phrases are a single chunk, so they map to the phrase.
+            override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                listener?.onRangeStart(start, end)
+            }
+
             override fun onError(utteranceId: String?, errorCode: Int) {
                 Log.w("SeeLessTtsSpeak", "package=$enginePackage speak=ERROR code=$errorCode")
                 listener?.onError(

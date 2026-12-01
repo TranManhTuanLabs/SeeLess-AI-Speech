@@ -1,5 +1,204 @@
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
+### Lite overlay crash fix (2026-12-01)
+- **Fix:** Lite overlay crashed on open (`IllegalStateException:
+  ViewTreeLifecycleOwner not found from ComposeView`) — 5 identical
+  crashes on the device (logcat 2026-12-01 12:36–13:36), both launch paths
+  (Read tab button + bubble tap). Cause: the `ComposeView` was added to
+  `WindowManager` (`TYPE_APPLICATION_OVERLAY`) with no `LifecycleOwner`
+  in the view tree, so Compose could not create its recomposer at attach.
+- **Fix:** new `OverlayLifecycleOwner` (`LifecycleOwner` +
+  `ViewModelStoreOwner` + `SavedStateRegistryOwner`, backed by
+  `LifecycleRegistry` / `ViewModelStore` / `SavedStateRegistryController`);
+  `LiteReaderOverlayManager` attaches it to the `ComposeView` before
+  `addView` (create → start → resume) and tears it down in `hide()`
+  (pause → stop → destroy). The three owners come from
+  `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
+  (declared as direct `:app` dependencies — see Correction 3 below).
+  Bubble overlays are plain Views, unaffected.
+- **Tests:** `OverlayLifecycleOwnerTest` (JVM: INITIALIZED → RESUMED,
+  destroy → DESTROYED, registry restored); `:app` gains
+  `testImplementation("junit:junit:4.13.2")` like `:reader`.
+- **Correction:** the first push declared `viewModelStore` twice (private
+  backing property + override) — a compile error, Tests #25 + Build #26
+  red; folded into a single `override val viewModelStore`. Tests #26 +
+  Build #27 still red (exit 1) on the corrected push — the failing step
+  log is needed to identify the remaining error (job logs unreadable
+  from the agent VM).
+- **Correction 2:** Tests #26 + Build #27 failed at
+  `:app:compileDebugKotlin` — `Unresolved reference` for the three
+  `ViewTree*` owner classes in `LiteReaderOverlayManager`. The classes
+  live in `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
+  (checked against the official AndroidX API surface files), but the
+  transitive copies are not on `:app`'s compile classpath, so `:app`
+  now declares all three directly (`lifecycle` 2.8.7,
+  `savedstate` 1.2.1 — the version `activity` 1.9.3 itself uses).
+  Superseded by Correction 3 — the direct declarations did not fix it.
+- **Correction 3:** Tests #27 + Build #28 still failed with the same 6
+  `Unresolved reference` errors despite the direct declarations.
+  Verified against the real AARs on Google Maven: `lifecycle-runtime`
+  / `lifecycle-viewmodel` 2.8.7 are KMP shells — their `.aar` contains
+  only `AndroidManifest.xml`, no `classes.jar`; the real classes live
+  in `lifecycle-runtime-android` / `lifecycle-viewmodel-android`
+  (verified to contain `ViewTreeLifecycleOwner.class` /
+  `ViewTreeViewModelStoreOwner.class`), reached via `available-at` in
+  the `.module` metadata. That indirection does not deliver the classes
+  onto `:app`'s compile classpath in this project (evidence:
+  `lifecycle-runtime-ktx`, present from the start, never provided them
+  either). Fix: `:app` now depends on the `-android` artifacts
+  directly; `savedstate` stays as-is (its AAR does contain the class,
+  so its unresolved error is still unexplained — awaiting CI).
+- **Correction 4:** Tests #28 + Build #29 still red with the same 6
+  errors on the direct `-android` deps, so a temporary DIAG-CP hook
+  printed the real resolved `:app` `debugCompileClasspath` (Tests #31,
+  run 46606792381): all of `lifecycle-runtime` / `-android`,
+  `lifecycle-viewmodel` / `-android`, `savedstate` 1.2.1 and
+  `lifecycle-common` 2.8.7 are present (87 components) — the
+  "missing dependency" theory is dead; the fault is in artifact /
+  variant selection between the resolved graph and the Kotlin
+  compiler's classpath. Fix: `dependencySubstitution` in
+  `android/app/build.gradle.kts` maps every `lifecycle-runtime` /
+  `lifecycle-viewmodel` reference (direct + transitive) to the real
+  `-android` artifacts; the DIAG-CP hook is removed in the same
+  commit. Awaiting CI.
+- **Correction 5:** Tests #32 + Build #33 still red with the same 6
+  errors on the substitution — the facade theory is dead; 4 dependency
+  approaches failed byte-identically, so the cause is not the
+  declarations. Next hypothesis: the toolchain. Fix: Gradle wrapper
+  8.9 -> 8.10.2 — the newest Gradle that still fits AGP 8.7.2 +
+  Kotlin 2.0.21 (KGP 2.0.21 supports Gradle only up to 8.10; Gradle
+  9.x needs AGP 9.x + Kotlin 2.2+, a much bigger upgrade). AGP,
+  Kotlin and all dependency versions untouched. Awaiting CI.
+- **Correction 6:** Tests #33 + Build #34 still red with the same 6
+  errors on Gradle 8.10.2 (log-verified) — the toolchain theory is
+  dead; 5 dependency/toolchain approaches failed byte-identically.
+  The one thing never measured is which artifact FILES the Kotlin
+  compiler actually receives, so a temporary DIAG-FILES hook now
+  prints every resolved file on `:app`'s `debugCompileClasspath`
+  (two artifact views with explicit `artifactType`:
+  `android-classes-jar` + `jar`, plus a zip check for the three
+  `ViewTree*` classes inside the lifecycle/savedstate files). The
+  hook is temporary and must be removed in the fix commit. Awaiting
+  CI.
+- **Correction 7:** Tests #34 (run 46616174124) red at SCRIPT
+  compilation, not Kotlin compilation — the first DIAG-FILES hook
+  broke the build script itself: `incoming.artifactView` used the
+  wrong receiver and `java.util.zip.ZipFile` was used without an
+  import (Kotlin DSL scripts do not auto-import `java.util.*`), 5
+  errors at lines 102–116, no DIAG-FILES line printed. Fix: hook
+  replaced with the simplest possible version — `configurations
+  .getByName("debugCompileClasspath").files` (no `artifactView`, no
+  attributes) plus the same zip check, now with a proper `import
+  java.util.zip.ZipFile` at the top of the script; fully
+  try/catch-guarded as before. Awaiting CI.
+- **Correction 8:** Tests #35 (run 46620794505) — the simple `.files`
+  resolution failed with `Could not resolve all files for
+  configuration ':app:debugCompileClasspath'` — per the official
+  Gradle docs this is the textbook signature of variant ambiguity
+  (the empty KMP facade AAR vs the real `-android` AAR). Fix: hook
+  v3 resolves the same configuration through the documented lenient
+  artifact view — `incoming.artifactView { isLenient = true }.files`
+  (Kotlin DSL property; the Groovy form `lenient(true)` would break
+  the script). Same zip check, same try/catch guard. Awaiting CI.
+- **Correction 9:** Tests #36 — DIAG-FILES v3 verdict: the `-android`
+  artifacts ARE on `:app`'s `debugCompileClasspath` (47 files incl.
+  `lifecycle-runtime-release.aar`, `lifecycle-viewmodel-release.aar`,
+  `savedstate-1.2.1.aar`) and the zip check confirmed all three
+  `ViewTree*` classes ARE inside those files — yet
+  `:app:compileDebugKotlin` still fails with the same 6 `Unresolved
+  reference` errors. No dependency declaration will fix this; the
+  fault is in how the Kotlin compiler consumes these KMP artifacts.
+  Fix (workaround, flagged plainly): `LiteReaderOverlayManager`
+  no longer references the `ViewTree*` classes directly — a small
+  `setViewTreeOwners` helper calls their `set` methods via
+  reflection (`Class.forName` + the 2-parameter `set`, whole body
+  try/catch-guarded and logged, never fatal). Runtime is fine: the
+  main app uses `ViewTreeLifecycleOwner` normally, so the classes
+  are in the APK and reflection finds them. The DIAG-FILES hook is
+  removed in the same commit. Awaiting CI.
+- **Correction 10:** Build #38 green (reflection workaround compiled —
+  the 6 `Unresolved reference` errors are gone) but Tests #37 (run
+  46625036649) failed on exactly 2 tests, both in
+  `OverlayLifecycleOwnerTest` (`startsInitialized_thenMovesToResumed`,
+  `destroyMovesToDestroyed`): both fail at the constructor —
+  `LifecycleRegistry.addObserver` enforces the main thread via
+  `ArchTaskExecutor`, which calls `Looper.getMainLooper()`, a stub that
+  throws on plain JVM unit tests. Fix (test-only, main code untouched):
+  `OverlayLifecycleOwnerTest` now uses `InstantTaskExecutorRule` from
+  `androidx.arch.core:core-testing:2.2.0` (`testImplementation` only).
+  Awaiting CI.
+
+### CI trigger + reader core (2026-12-01)
+- **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
+  branch Build artifact is `SeeLess-Android-<run>-branch`
+  (main keeps `SeeLess-Android-<run>`)
+- **New module `:reader`:** `RsvpEngine` (tokenizer, slides/phrases/lines/
+  sentences, delay formula, ORP pivot) + `TokenIndexMap` (unit partitions,
+  binary-search lookups, word char spans for `onRangeStart` mapping) +
+  `WordPlayer` (shared `currentWordIndex`, WPM timer driver, `SpeechProvider`
+  speaker adapter with per-utterance word timing + phrase fallback)
+- **Provider:** `AndroidTtsSpeechProvider` forwards
+  `TextToSpeech.onRangeStart` (API 26+) to `SpeakListener.onRangeStart`;
+  offsets are chunk-relative (reader phrases are one chunk)
+- **Settings:** `bubbleMode` pref (`speak`/`fast_read`, default `speak`) +
+  "Smart Bubble For" chips in the Core toggles card (same setting the bubble
+  menu toggle will write)
+- **Lite overlay:** `ReaderViewModel` (one ViewModel for Lite + Read tab,
+  WPM/chunk/style/font settings, sentence seek) + `LiteReaderPanel`
+  (topbar with drag handle + X, ORP Focus / Basic lines, tap pause/resume,
+  swipe font size + sentence seek, WPM slider) + `LiteReaderOverlayManager`
+  (centred `TYPE_APPLICATION_OVERLAY` window, auto-hide on finish); wired in
+  `SeeLessApp` (bubble launch comes in step 9)
+- **Read tab:** `ReadScreen` (own `ReaderViewModel`, ActiveText auto-load
+  once + Reload, "Open Lite overlay" test path) + `ReaderContent` /
+  `ReaderControls` shared with the Lite panel; pager swipe off on the Read
+  tab so its own left/right swipes move between sentences
+- **Tests:** `RsvpEngineTest` (tokenizer, phrases/lines/sentences, delays,
+  ORP, document), `TokenIndexMapTest` (partitions, lookups, clamping, char
+  offsets), `WordPlayerTest` (timer/speech advance, pause/resume, seek,
+  stale callbacks, fallback, sentence seek, rate mapping) with fake clock
+  and speaker
+- **Fix:** `WordPlayer` implementation renamed to `DefaultWordPlayer` — it
+  redeclared the interface name (self-implementation cycle), breaking the
+  build (`Tests` #17 / `Build` #18 red on the same cause)
+- **Docs:** new `docs/FEATURES/FAST_READ.md`; Fast Read section in
+  `docs/TASK_QUEUE.md`; branch-work note in `docs/PROJECT_STATE.md`
+- **Bubble wiring (step 9):** bubble tap branches on `bubbleMode`
+  (Fast Read → focused capture opens Lite, no Speak, no main app) +
+  expand-menu toggle row first ("Smart Bubble For: Speak / Fast Read",
+  label flips in place, menu closes after ~2s) — same `bubbleMode`
+  setting as Settings
+- **Fix:** `ReaderViewModel` `combine` restructured (nested: 4 player flows
+  + 3-flow outer) — coroutines 1.9.0 has NO 6-flow `combine` overload
+  (max 5; verified in the 1.9.0 sources, `Zip.kt`); the explicit type
+  arguments in `ac6f0cf` could not fix a missing overload (`Tests` #20 /
+  `Build` #21 red, same single root cause). `Build` #22 green after the
+  fix (artifact `SeeLess-Android-22-branch`); `Tests` #21 failed on
+  13 test-logic failures, fixed in the same round: `RsvpEngineTest`
+  expected slide 0 to be a full sentence at `chunkSize = 1` (1-word
+  slides, so slide 0 is "One"); `WordPlayerTest` `FakeSpeaker.stop()`
+  cleared the pending list so `completeSpeak(1)` indexed out of range
+  (defers now kept, only cancelled); players are created in
+  `backgroundScope` so the 3 never-ending collectors don't fail `runTest`
+  (`UncompletedCoroutinesError`). The `backgroundScope` part was wrong:
+  the player's collectors/speak jobs never ran in `backgroundScope`, so
+  all 11 `WordPlayerTest` bodies failed (`Tests` #22, `AssertionError` +
+  `IndexOutOfBoundsException` — word index never advanced, speak never
+  called). Reverted to the test scope; the player now owns its collector
+  jobs and exposes `close()`, which the tests call at the end of each
+  body (`DefaultWordPlayer` only — production cleanup still rides on the
+  ViewModel scope)
+- **Tap-to-read auto-play + inverted Capture row (Manh 2026-12-01):**
+  tap in Fast Read mode opens Lite and reads aloud at once (speech on,
+  like Speak); `LiteReaderOverlayManager.show(..., autoPlay)` + the
+  capture activity passes `autoPlay = true` for the bubble path only
+  (Read tab "Open Lite overlay" stays paused). The expand-menu Capture
+  row now does the opposite of the tap mode — Speak mode → Fast Read
+  ("📖 Capture Clipboard to Read"), Fast Read mode → Speak
+  ("🔊 Capture Clipboard Now") — label and action fixed at menu-open time
+  so they always agree
+- **Merged to main 2026-12-01** — branch rebased onto new main `948f5b7` in the merge; Tests #38 + Build #39 green; live-tested by Manh 2026-12-01 (RSVP + bubble for RSVP stable).
+
 ### Bubble: remove auto-hide timer, tuck to edge after drag
 - **Removed `IdleReadyTimeout`** (policy + tracker + wiring + test): Manh decided the 8-minute auto-hide fights app behavior — the bubble disappearing removes the user's interaction button. Bubble now stays until the user hides it.
 - **Fixed drag release**: after dragging the bubble off the edge and releasing, it snapped to the edge at full size (`snapToEdge(halfRetract = false)`, "no half-peek"). It now tucks to the EdgeIdle half-peek when idle, same rule as the menu-dismiss and `show()` paths; full tab while Playing/Paused.

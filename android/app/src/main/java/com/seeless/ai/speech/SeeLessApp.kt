@@ -28,6 +28,8 @@ import com.seeless.ai.speech.overlay.SmartBubbleController
 import com.seeless.ai.speech.playback.DefaultPlaybackController
 import com.seeless.ai.speech.playback.PlaybackController
 import com.seeless.ai.speech.playback.PlaybackForegroundService
+import com.seeless.ai.speech.reader.SpeechProviderSpeaker
+import com.seeless.ai.speech.ui.lite.LiteReaderOverlayManager
 import com.seeless.ai.speech.providersandroid.AndroidTtsEngineDiscovery
 import com.seeless.ai.speech.providersandroid.AndroidTtsSpeechProvider
 import com.seeless.ai.speech.providersapi.DefaultProviderResolver
@@ -64,6 +66,7 @@ class SeeLessApp : Application() {
     lateinit var playbackController: PlaybackController
         private set
     lateinit var smartBubbleController: SmartBubbleController
+    lateinit var liteReaderOverlay: LiteReaderOverlayManager
     lateinit var entitlementResolver: EntitlementResolver
     private lateinit var sidebarOverlay: SmartSidebarOverlayManager
         private set
@@ -190,9 +193,39 @@ class SeeLessApp : Application() {
                     android.util.Log.w("SeeLessSidebar", "OPEN_APP failed: ${it.message}")
                 }
             },
+            // Fast Read (step 9): tap mode reads the shared bubbleMode pref;
+            // a Fast Read tap captures via the focused activity and opens Lite.
+            isFastReadMode = {
+                featurePreferences.bubbleMode == AppFeaturePreferences.MODE_FAST_READ
+            },
+            onCaptureForFastRead = { requestFocusedClipboardCapture(fastRead = true) },
+            bubbleModeLabel = {
+                if (featurePreferences.bubbleMode == AppFeaturePreferences.MODE_FAST_READ) {
+                    "Fast Read"
+                } else {
+                    "Speak"
+                }
+            },
+            onToggleBubbleMode = {
+                val next = if (featurePreferences.bubbleMode == AppFeaturePreferences.MODE_FAST_READ) {
+                    AppFeaturePreferences.MODE_SPEAK
+                } else {
+                    AppFeaturePreferences.MODE_FAST_READ
+                }
+                featurePreferences.bubbleMode = next
+                if (next == AppFeaturePreferences.MODE_FAST_READ) "Fast Read" else "Speak"
+            },
         )
         sidebarOverlay = overlay
         smartBubbleController = bubbleController
+        // Lite reader overlay (Fast Read): same provider as Speak, one voice
+        // via onSpeechStarting; bubble launch wiring comes in a later step.
+        liteReaderOverlay = LiteReaderOverlayManager(
+            context = this,
+            speaker = SpeechProviderSpeaker(speechProvider),
+            scope = appScope,
+            onSpeechStarting = { playbackController.stop() },
+        )
         entitlementResolver = EntitlementResolver(
             DevTestEntitlementSource(
                 enabled = { featurePreferences.devPaidFeaturesEnabled },
@@ -652,7 +685,7 @@ class SeeLessApp : Application() {
         requestFocusedClipboardCapture()
     }
 
-    fun requestFocusedClipboardCapture(): Boolean {
+    fun requestFocusedClipboardCapture(fastRead: Boolean = false): Boolean {
         if (!isPipelineActive()) {
             android.util.Log.i("SeeLessCapture", "CAPTURE_ACTIVITY_LAUNCH blocked active=OFF")
             return false
@@ -665,6 +698,7 @@ class SeeLessApp : Application() {
                         Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS or
                         Intent.FLAG_ACTIVITY_CLEAR_TOP,
                 )
+                if (fastRead) putExtra(EXTRA_OPEN_LITE_READER, true)
             }
             startActivity(intent)
             android.util.Log.i("SeeLessCapture", "CAPTURE_ACTIVITY_LAUNCH")
@@ -685,9 +719,26 @@ class SeeLessApp : Application() {
      * Returns false if clipboard could not be read or text unusable.
      */
     suspend fun captureClipboardNowAndSpeak(): Boolean {
+        val text = captureClipboardNow() ?: return false
+        if (!isTtsReady()) {
+            android.util.Log.w("SeeLessCapture", "tts_not_ready after capture")
+            return true
+        }
+        android.util.Log.i("SeeLessCapture", "PLAY_REQUEST len=${text.length}")
+        val result = playbackController.play(text, defaultSpeakOptions())
+        android.util.Log.i("SeeLessCapture", "PLAY_RESULT ok=${result is com.seeless.ai.speech.core.DomainResult.Ok}")
+        return result is com.seeless.ai.speech.core.DomainResult.Ok
+    }
+
+    /** Capture Clipboard Now → ActiveText, no Speak (Fast Read opens Lite instead). */
+    suspend fun captureClipboardNowForRead(): String? = captureClipboardNow()
+
+    // Shared capture half of captureClipboardNowAndSpeak: focused clipboard
+    // read → ActiveText; returns the text, or null when nothing usable.
+    private suspend fun captureClipboardNow(): String? {
         if (!isPipelineActive()) {
-            android.util.Log.i("SeeLessCapture", "captureClipboardNowAndSpeak blocked active=OFF")
-            return false
+            android.util.Log.i("SeeLessCapture", "captureClipboardNow blocked active=OFF")
+            return null
         }
         android.util.Log.i("SeeLessCapture", "CAPTURE_NOW_ENTER")
         val snapLen = if (::latestClipboardSnapshot.isInitialized)
@@ -703,7 +754,7 @@ class SeeLessApp : Application() {
             }.getOrNull()
             val engOk = eng is com.seeless.ai.speech.core.DomainResult.Ok
             android.util.Log.i("SeeLessCapture", "CAPTURE_NOW_FAILED monitor=false engine=$engOk")
-            if (!engOk) return false
+            if (!engOk) return null
         } else {
             android.util.Log.i("SeeLessCapture", "CAPTURE_NOW_SUCCESS")
         }
@@ -711,16 +762,9 @@ class SeeLessApp : Application() {
         val text = activeTextHolder.current?.value
         if (text.isNullOrBlank()) {
             android.util.Log.w("SeeLessCapture", "CAPTURE_NOW_FAILED no_ActiveText")
-            return false
+            return null
         }
-        if (!isTtsReady()) {
-            android.util.Log.w("SeeLessCapture", "tts_not_ready after capture")
-            return true
-        }
-        android.util.Log.i("SeeLessCapture", "PLAY_REQUEST len=${text.length}")
-        val result = playbackController.play(text, defaultSpeakOptions())
-        android.util.Log.i("SeeLessCapture", "PLAY_RESULT ok=${result is com.seeless.ai.speech.core.DomainResult.Ok}")
-        return result is com.seeless.ai.speech.core.DomainResult.Ok
+        return text
     }
 
     /** Speak current ActiveText from beginning (Replay / Share-ProcessText). */
@@ -741,5 +785,7 @@ class SeeLessApp : Application() {
 
     companion object {
         private const val TAG = "SeeLessApp"
+        /** Capture-activity extra: open Lite with the text instead of Speaking. */
+        const val EXTRA_OPEN_LITE_READER = "extra_open_lite_reader"
     }
 }
