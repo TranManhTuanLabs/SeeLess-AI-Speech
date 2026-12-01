@@ -168,7 +168,7 @@ class RsvpEngineTest {
         assertEquals(14, doc.totalWords)
         assertEquals(14, doc.slideDelaysMs.size)
         assertEquals(doc.slideDelaysMs.sum(), doc.totalDurationMs)
-        assertEquals("One two three.", doc.slideText(0))
+        assertEquals("One", doc.slideText(0))
         assertEquals(0, doc.remainingDurationMs(14))
     }
 

@@ -44,7 +44,15 @@
   + 3-flow outer) — coroutines 1.9.0 has NO 6-flow `combine` overload
   (max 5; verified in the 1.9.0 sources, `Zip.kt`); the explicit type
   arguments in `ac6f0cf` could not fix a missing overload (`Tests` #20 /
-  `Build` #21 red, same single root cause)
+  `Build` #21 red, same single root cause). `Build` #22 green after the
+  fix (artifact `SeeLess-Android-22-branch`); `Tests` #21 failed on
+  13 test-logic failures, fixed in the same round: `RsvpEngineTest`
+  expected slide 0 to be a full sentence at `chunkSize = 1` (1-word
+  slides, so slide 0 is "One"); `WordPlayerTest` `FakeSpeaker.stop()`
+  cleared the pending list so `completeSpeak(1)` indexed out of range
+  (defers now kept, only cancelled); players are created in
+  `backgroundScope` so the 3 never-ending collectors don't fail `runTest`
+  (`UncompletedCoroutinesError`)
 - **Not merged, not device-tested.** Branch needs rebase onto new main
   (timer removal) + CI green + live test.
 
