@@ -1,9 +1,9 @@
 # SeeLess AI Speech — preview release. Dispatch only, never on a tag push.
 # Builds the DEBUG apk (debug-signed, installs directly) and publishes it as a
 # pre-release asset so the owner can download the .apk straight, no unzip.
-# Naming: file SeeLess-AI-Speech-preview-<run>.apk, tag v<version>-preview-<run>.
+# Naming: file SeeLess-AI-Speech-<run>.apk, tag v<version>-<run>. Saved: tag v<version>-<run>-saved (kept, never deleted).
 # Old preview releases are deleted first, so only the newest preview stays
-# (same rule as the mac/Windows repos).
+# (same rule as the mac/Windows repos). Tags ending in -saved are kept.
 # Update the "What's new" line below when the milestone changes.
 name: Preview Release
 
@@ -69,14 +69,14 @@ jobs:
       # Debug APK is debug-signed, so it installs directly (unlike the
       # unsigned release APK from release.yml).
       - name: Rename APK for the pre-release
-        run: cp app/build/outputs/apk/debug/app-debug.apk "SeeLess-AI-Speech-preview-${{ github.run_number }}.apk"
+        run: cp app/build/outputs/apk/debug/app-debug.apk "SeeLess-AI-Speech-${{ github.run_number }}.apk"
 
       # Delete older preview releases first, so only the newest preview stays.
       - name: Delete older preview releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^v[0-9.]+-preview-[0-9]+$' || true); do
+          for tag in $(gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E '^v[0-9.]+-[0-9]+$' || true); do
             echo "Deleting old preview release $tag"
             gh release delete "$tag" -y --cleanup-tag || true
             gh api -X DELETE "repos/${{ github.repository }}/git/refs/tags/$tag" || true
@@ -87,8 +87,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v${{ inputs.version_name }}-preview-${{ github.run_number }}"
-          APK="SeeLess-AI-Speech-preview-${{ github.run_number }}.apk"
+          TAG="v${{ inputs.version_name }}-${{ github.run_number }}"
+          APK="SeeLess-AI-Speech-${{ github.run_number }}.apk"
           NOTES="Preview build from CI run ${{ github.run_number }} (commit ${{ github.sha }}). Debug-signed APK — installs directly, no unzip needed. Not a stable release.
 
           ## What's new
