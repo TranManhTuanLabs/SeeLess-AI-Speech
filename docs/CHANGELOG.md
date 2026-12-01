@@ -1,3 +1,39 @@
+## Unreleased — branch `feature/lite-overlay-improvements`
+
+### Lite overlay improvements (2026-12-01)
+- **Fix:** Lite overlay was silent — it kept the empty startup speech
+  provider (`SpeechProviderSpeaker` captured the instance at app start;
+  `bindLiveProvider` never updated it), so Lite spoke through an empty
+  resolver and fell back to the silent WPM timer. The speaker now resolves
+  the live provider lazily at speak time (supplier); same fix in the Read
+  tab.
+- **Change:** tap no longer play/pauses — tap selects a line (highlight +
+  orange bar at its left start); play starts from the line's first word.
+  Tap in the centre selects the current line.
+- **Change:** centre gestures unified in one pointer scope (a second finger
+  fought separate tap/drag detectors) — pinch (two fingers, playing or
+  paused) changes font size by finger-span ratio; swipe font step 2sp →
+  8sp (full 14–48sp range in ~4–5 swipes).
+- **Add:** settings gear in the Lite topbar opens a settings-only panel
+  (speed, font size, chunk size, style, sound, around-text); the reader
+  hides entirely and is not interactable while settings show. No translate
+  panel yet (placeholder, no backend) — two shells (translate left, read
+  right) come later.
+- **Add:** around-text toggle ("Hiện text xung quanh", settings) — while
+  paused in Focus, shows the words around the current slide (±150 words)
+  with the slide highlighted. Not a new style.
+- **Fix:** expand-menu Capture row now follows the mode toggle at once —
+  label AND action update immediately in the open menu (the row used to
+  freeze both at menu-open time, so Capture did the old mode's action).
+  Toggle-row mode name is orange + underlined. Speak-mode label renamed
+  "Capture Clipboard Now" → "Capture Clipboard to Speak" (symmetric with
+  "Capture Clipboard to Read"); Home Discover text updated to match.
+- **Add:** Smart Sidebar auto-tuck — 4s after the last touch it tucks back
+  to a half-peek at the edge (still visible + tappable). This is a tuck,
+  NOT a hide — the 8-minute auto-hide stays removed.
+- **Not done:** speed/process slider (deferred by Manh); translate panel
+  (no backend).
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
 ### Lite overlay crash fix (2026-12-01)

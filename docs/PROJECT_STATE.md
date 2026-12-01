@@ -9,16 +9,14 @@
 
 ## In-progress branch work (not on main)
 
-**Fast Read (RSVP)** — branch `feature/rsvp-lite-overlay` (base `main` @
-`89d1297`). Spec + step progress → `docs/FEATURES/FAST_READ.md`; queue →
-`docs/TASK_QUEUE.md` (Fast Read section). Step 1 (CI trigger for
-`feature/**` + `-branch` artifact) and step 2 (`:reader` module +
-`RsvpEngine` + `TokenIndexMap`) are done on the branch; bubble wiring is
-blocked until the parent finishes the main-side IdleReadyTimeout removal +
-bubble-retract fix. Lite overlay crash on open is fixed on the branch
-(`OverlayLifecycleOwner`, logcat 2026-12-01: 5 identical
-`ViewTreeLifecycleOwner not found` crashes); awaiting CI + device re-test.
-Nothing in this section is merged or device-tested yet.
+**Fast Read (RSVP)** — merged to main (PR #1, `7b3c9dd`, 2026-12-01;
+Tests #41 + Build #42 green on main; pre-release `v0.9.12-preview-1`
+published). **Lite improvements** — in progress on branch
+`feature/lite-overlay-improvements` (settings panel, tap-to-line, pinch
+zoom, speaker fix, menu fix, auto-tuck); spec + step progress →
+`docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
+section). CI runs on the branch; nothing in this section is merged or
+device-tested yet.
 
 ---
 
