@@ -32,7 +32,9 @@ class DefaultWordPlayer(
     private val _speechEnabled = MutableStateFlow(false)
     override val speechEnabled: StateFlow<Boolean> = _speechEnabled.asStateFlow()
 
-    private val _speechStarting = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    // Keep the last start event for a late subscriber (replay=0 drops it
+    // when nobody is collecting yet, e.g. the first play).
+    private val _speechStarting = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1)
     override val speechStarting: SharedFlow<Unit> = _speechStarting.asSharedFlow()
 
     private val _finished = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -41,6 +43,8 @@ class DefaultWordPlayer(
     private var input: WordPlayerInput? = null
     private var speakJob: Job? = null
     private var currentUtteranceId: String? = null
+    // Latched for one play session (not per phrase): the one-voice hook
+    // must fire once when speech starts, or its stop() races every phrase.
     private var speechActive = false
     private var firstPhraseSpoken = false
     private var rangeSeenInPhrase = false
@@ -69,6 +73,7 @@ class DefaultWordPlayer(
         rangeSeenInPhrase = false
         phraseModeLatched = false
         currentUtteranceId = null
+        speechActive = false
     }
 
     override fun play() {
@@ -87,6 +92,7 @@ class DefaultWordPlayer(
     override fun pause() {
         _isPlaying.value = false
         stopPacing()
+        speechActive = false
     }
 
     override fun seekToWord(wordIndex: Int) {
@@ -120,6 +126,9 @@ class DefaultWordPlayer(
     override fun setSpeechEnabled(enabled: Boolean) {
         if (_speechEnabled.value == enabled) return
         _speechEnabled.value = enabled
+        // Speech off ends the session: turning it back on must re-emit
+        // speechStarting so other playback is stopped again.
+        if (!enabled) speechActive = false
         if (_isPlaying.value) restartPacing()
     }
 
@@ -198,7 +207,6 @@ class DefaultWordPlayer(
         speakJob?.cancel()
         speakJob = null
         speaker.stop()
-        speechActive = false
     }
 
     private fun speakCurrentPhrase() {
@@ -237,6 +245,7 @@ class DefaultWordPlayer(
         stopPacing()
         _isPlaying.value = false
         _isFinished.value = true
+        speechActive = false
         _finished.tryEmit(Unit)
     }
 

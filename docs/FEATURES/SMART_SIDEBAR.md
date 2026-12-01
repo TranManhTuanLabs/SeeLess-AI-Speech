@@ -99,3 +99,19 @@ SeeLessSidebar: SHOW_EDGE_IDLE …
 SeeLessSidebar: STATE_CHANGE EdgeIdle->Expanded
 ```
 
+---
+
+## 8. Two positions (concept — future, not implemented)
+
+1. **Edge sidebar (current):** the bubble lives docked at the screen edge
+   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   the half-peek (tuck, not hide). Closing the expand menu also schedules
+   the 4s tuck.
+2. **Free bubble (future):** if the user drags the bubble off the sidebar
+   it becomes a free bubble (no longer tucks to the edge); dragging it back
+   to the edge tucks it into the sidebar again. Concept only — no code.
+
+Detail: `docs/FEATURES/SMART_BUBBLE.md` (Timeout + Two positions) ·
+`docs/ARCHITECTURE.md` §12.5 (same content in
+`docs/ARCHITECTURE-old-chatGPT-initial.md` §12).
+

@@ -14,8 +14,9 @@ import kotlinx.coroutines.launch
 /**
  * Smart Bubble controller — core product interaction (M1 semantics).
  *
- * Primary tap is ALWAYS:
- *   Capture Clipboard Now → ActiveText → Speak from beginning
+ * Primary tap depends on the bubble mode (shared Settings pref):
+ *   Speak mode: Capture Clipboard Now → ActiveText → Speak from beginning
+ *   Fast Read mode: focused capture → open Read Lite (never Speaks)
  *
  * Primary tap is NEVER Pause/Resume.
  * Pause/Resume/Stop/Replay belong to playback controls (Speak tab, menu Replay,
@@ -184,9 +185,9 @@ class SmartBubbleController(
                 // Opposite of the tap: Fast Read mode → Speak, Speak mode → Fast Read.
                 captureTitleForMode = { fastRead ->
                     if (fastRead) {
-                        "🔊 Capture Clipboard to Speak"
+                        "🔊 Speak From Clipboard"
                     } else {
-                        "📖 Capture Clipboard to Read"
+                        "📖 Read From Clipboard"
                     }
                 },
             )

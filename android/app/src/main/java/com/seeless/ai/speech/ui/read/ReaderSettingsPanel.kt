@@ -1,0 +1,196 @@
+package com.seeless.ai.speech.ui.read
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.seeless.ai.speech.reader.ReaderStyle
+import com.seeless.ai.speech.reader.ReaderUiState
+import com.seeless.ai.speech.reader.ReaderViewModel
+
+// Reader settings (shared by Lite panel + Read tab): speed, font size,
+// chunk size, style, sound, around-text. Shown instead of the reader —
+// never alongside it. One component, one settings set; the two surfaces
+// only lay it out differently if needed.
+@Composable
+fun ReaderSettingsPanel(
+    viewModel: ReaderViewModel,
+    uiState: ReaderUiState,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
+    var sliderFont by remember { mutableStateOf(uiState.fontSizeSp) }
+    var sliderChunk by remember { mutableStateOf(uiState.chunkSize.toFloat()) }
+    LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
+    LaunchedEffect(uiState.fontSizeSp) { sliderFont = uiState.fontSizeSp }
+    LaunchedEffect(uiState.chunkSize) { sliderChunk = uiState.chunkSize.toFloat() }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // Header: back to reading.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.ArrowBack, contentDescription = "Back to reading")
+            }
+            Text(
+                text = "Reading settings",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        // Speed slider.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Speed",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Slider(
+                value = sliderWpm,
+                onValueChange = { sliderWpm = it },
+                valueRange = 50f..2000f,
+                onValueChangeFinished = { viewModel.setWpm(sliderWpm.toInt()) },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${sliderWpm.toInt()}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        // Font size slider.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Font size",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Slider(
+                value = sliderFont,
+                onValueChange = { sliderFont = it },
+                valueRange = 14f..48f,
+                onValueChangeFinished = { viewModel.setFontSizeSp(sliderFont) },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${sliderFont.toInt()}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        // Chunk size slider (words per RSVP slide).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Words per slide",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Slider(
+                value = sliderChunk,
+                onValueChange = { sliderChunk = it },
+                valueRange = 1f..6f,
+                steps = 4,
+                onValueChangeFinished = { viewModel.setChunkSize(sliderChunk.toInt()) },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${sliderChunk.toInt()}",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        // Style chip (RSVP Focus / Basic).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Reading style",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            FilterChip(
+                selected = uiState.style == ReaderStyle.Focus,
+                onClick = {
+                    viewModel.setStyle(
+                        if (uiState.style == ReaderStyle.Focus) ReaderStyle.Basic
+                        else ReaderStyle.Focus,
+                    )
+                },
+                label = {
+                    Text(if (uiState.style == ReaderStyle.Focus) "RSVP" else "Basic")
+                },
+            )
+        }
+        // Sound switch.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Sound",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = uiState.speechEnabled,
+                onCheckedChange = { viewModel.setSpeechEnabled(it) },
+            )
+        }
+        // Around-text switch: pause view shows the words around the slide.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Show surrounding text",
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            Switch(
+                checked = uiState.showContext,
+                onCheckedChange = { viewModel.setShowContext(it) },
+            )
+        }
+    }
+}

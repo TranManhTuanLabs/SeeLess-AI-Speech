@@ -199,6 +199,13 @@ class AndroidTtsSpeechProvider(
                     DomainError.ProviderFailed("TTS error code=$errorCode", providerId = id)
                 )
             }
+
+            // A stopped utterance gets neither onDone nor onError: forward
+            // it, or the caller's wait hangs forever (reader: timer fallback).
+            override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                Log.w("SeeLessTtsSpeak", "package=$enginePackage speak=STOPPED")
+                listener?.onStop()
+            }
         })
 
         for ((index, chunk) in chunks.withIndex()) {

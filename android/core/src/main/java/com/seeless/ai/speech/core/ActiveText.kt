@@ -6,7 +6,7 @@ package com.seeless.ai.speech.core
  * Ownership rules (locked docs):
  * - Created from capture or manual Speak submission
  * - New capture may create a new context or explicitly replace the current one
- * - May be released when product rules / timeout apply
+ * - May be released when product rules apply (no timed release)
  * - Never persisted as a text library
  *
  * See FEATURES/TEXT_CAPTURE.md, AI_CONTEXT.md, CONTRACTS/TEXT_CAPTURE.md

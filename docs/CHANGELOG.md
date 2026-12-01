@@ -31,8 +31,74 @@
 - **Add:** Smart Sidebar auto-tuck — 4s after the last touch it tucks back
   to a half-peek at the edge (still visible + tappable). This is a tuck,
   NOT a hide — the 8-minute auto-hide stays removed.
-- **Not done:** speed/process slider (deferred by Manh); translate panel
-  (no backend).
+- **Not done:** speed/process slider (deferred by Manh — done in round #2
+  below as chip→slider); translate panel (no backend).
+
+### Lite improvements round #2 (2026-12-02)
+- **Fix:** Basic Reading pinch zoom was dead — Basic rows' `clickable`
+  consumed the down event, so the parent gesture loop never started. The
+  loop now takes the down event unconsumed; pinch works playing and
+  paused, same as RSVP Focus.
+- **Change:** RSVP swipe up/down is continuous now — font size follows the
+  drag distance live on the same scaling path as pinch (25px ≈ 1sp); the
+  discrete ±8sp jump per swipe is gone. Swipe changes font only while
+  playing; while paused it still scrolls.
+- **Fix:** around-text in RSVP Focus while playing — the toggle only showed
+  context while paused. Playing Focus now shows the words around the slide
+  above and below the centred chunk (≤20 words each side) when the toggle
+  is on; toggle off keeps the bare chunk. Paused view unchanged.
+- **Fix:** Lite read only the first sentence, then stopped — every phrase
+  re-emitted `speechStarting`, the one-voice hook stopped the provider,
+  and the next phrase's `speak()` never completed (`onStop` was never
+  forwarded). `speechStarting` now fires once per play session and the
+  provider forwards `onStop`; Lite chains through the whole text like
+  in-app. (In-app was already correct — untouched.)
+- **Change:** one shared reader settings store (`ReaderSettingsStore`) for
+  Lite + Read tab — speed, font size, chunk size, style, around-text and
+  speaker are the same value on both surfaces. Default speed 500 → **236
+  WPM** (range 50–2000 unchanged). Settings stay in-memory (no
+  persistence).
+- **Change:** speed chip at the left end of the control row — tap swaps the
+  whole row for a slider; the number updates live while dragging; release
+  commits at the release position and the controls return at once (no
+  extra tap); tapping the number (or the reading area) dismisses without
+  changing the value. Play and the Style chip swap positions in the same
+  row. Settings-panel sliders show the live dragging value.
+- **Change:** settings panel strings are English now (Reading settings,
+  Font size, Words per slide, Reading style, Sound, Show surrounding
+  text). Vietnamese comes with the app language later.
+- **Change:** names — in-app is **Read Full**, overlay is **Read Lite**
+  (Lite panel); the bottom-bar tab stays **Read**.
+- **Change:** Read tab top buttons are icon-only (Reload, Open Lite).
+- **Fix:** bubble menu dismiss by outside tap / bubble tap left the bubble
+  popped out forever — only `dismissMenu()` cleared `menuPopup`, so the
+  stale reference blocked the auto-tuck guard. The dismiss listener now
+  clears it; the menu close restores the edge dock and schedules the 4s
+  tuck.
+- **Change:** the Reader speaker on/off is one shared value across Lite +
+  Full (via the shared settings store). Speak's speaker is separate and
+  untouched.
+- **Add:** system Back exits the Lite panel like X (window now takes
+  focus; Back works from the reader and from its settings). Home is NOT
+  done — no reliable system signal exists (the close-system-dialogs
+  broadcast is deprecated since Android 12; focus loss cannot tell Home
+  from tapping the app under the panel); only opt-in signals could do it
+  (AccessibilityService window-state events, UsageStats polling).
+- **Add:** Read Full topbar gear opens the same shared settings panel as
+  Lite (`ReaderSettingsPanel`, now a public shared composable in
+  `ui.read`) — one component, one settings set; layout may differ per
+  surface.
+- **Change:** shorter bubble menu labels — "Smart Bubble For:" →
+  "Use Bubble For:" (Settings + expand menu share the setting);
+  "Capture Clipboard to Speak/Read" → "Speak/Read From Clipboard"
+  (icons kept; the row still shows the opposite action and follows a mode
+  toggle in the open menu).
+- **Docs only:** Smart Bubble two-position concept (future, not built) +
+  current bubble/sidebar architecture recorded in
+  `docs/FEATURES/SMART_BUBBLE.md` / `SMART_SIDEBAR.md`; RSVP reader
+  concepts (one shared engine, two surfaces) in `docs/FEATURES/FAST_READ.md`
+  and `docs/ARCHITECTURE.md` §5.12.
+- **Not done:** Home exits Lite (above); translate panel (no backend).
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 

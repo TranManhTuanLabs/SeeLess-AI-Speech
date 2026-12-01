@@ -11,23 +11,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,19 +32,19 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
-import com.seeless.ai.speech.reader.ReaderStyle
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.ui.read.ReaderContent
 import com.seeless.ai.speech.ui.read.ReaderControls
+import com.seeless.ai.speech.ui.read.ReaderSettingsPanel
 
 // Lite reader panel: floating panel over other apps (topbar + content +
-// bottom bar). The panel chrome lives here; content + controls are shared
-// with the full Read tab (ui.read.ReaderContent / ReaderControls).
-// Dragging moves only via the topbar; X stops reading + exits.
-// Gear opens a settings-only panel: the reader hides entirely (not
-// interactable) while settings show. No translate panel yet — translate is
-// a placeholder with no backend; the two-shell panel (translate left,
+// bottom bar). The panel chrome lives here; content, controls and the
+// settings panel are shared with the full Read tab (ui.read). Dragging
+// moves only via the topbar; X stops reading + exits. Gear opens the
+// shared settings panel: the reader hides entirely (not interactable)
+// while settings show. No translate panel yet — translate is a
+// placeholder with no backend; the two-shell panel (translate left,
 // read right) comes later.
 @Composable
 fun LiteReaderPanel(
@@ -62,6 +55,8 @@ fun LiteReaderPanel(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showSettings by remember { mutableStateOf(false) }
+    // Speed slider replaces the control row while open (item 7b).
+    var showSpeedSlider by remember { mutableStateOf(false) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -100,7 +95,7 @@ fun LiteReaderPanel(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = "Fast Read",
+                    text = "Read Lite",
                     style = MaterialTheme.typography.titleMedium,
                     modifier = Modifier.weight(1f),
                 )
@@ -133,172 +128,15 @@ fun LiteReaderPanel(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
+                    onCentreTap = { showSpeedSlider = false },
                 )
-                ReaderControls(viewModel = viewModel, uiState = uiState)
+                ReaderControls(
+                    viewModel = viewModel,
+                    uiState = uiState,
+                    showSpeedSlider = showSpeedSlider,
+                    onShowSpeedSliderChange = { showSpeedSlider = it },
+                )
             }
-        }
-    }
-}
-
-// Reader settings (Lite only): speed, font size, chunk size, style, sound,
-// around-text. Shown instead of the reader — never alongside it.
-@Composable
-private fun ReaderSettingsPanel(
-    viewModel: ReaderViewModel,
-    uiState: ReaderUiState,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
-    var sliderFont by remember { mutableStateOf(uiState.fontSizeSp) }
-    var sliderChunk by remember { mutableStateOf(uiState.chunkSize.toFloat()) }
-    LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
-    LaunchedEffect(uiState.fontSizeSp) { sliderFont = uiState.fontSizeSp }
-    LaunchedEffect(uiState.chunkSize) { sliderChunk = uiState.chunkSize.toFloat() }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        // Header: back to reading.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Back to reading")
-            }
-            Text(
-                text = "Cài đặt đọc",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-        }
-        // Speed slider.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Speed",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            Slider(
-                value = sliderWpm,
-                onValueChange = { sliderWpm = it },
-                valueRange = 50f..2000f,
-                onValueChangeFinished = { viewModel.setWpm(sliderWpm.toInt()) },
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${uiState.wpm}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        // Font size slider.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Cỡ chữ",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            Slider(
-                value = sliderFont,
-                onValueChange = { sliderFont = it },
-                valueRange = 14f..48f,
-                onValueChangeFinished = { viewModel.setFontSizeSp(sliderFont) },
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${uiState.fontSizeSp.toInt()}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        // Chunk size slider (words per RSVP slide).
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Từ mỗi lần",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            Slider(
-                value = sliderChunk,
-                onValueChange = { sliderChunk = it },
-                valueRange = 1f..6f,
-                steps = 4,
-                onValueChangeFinished = { viewModel.setChunkSize(sliderChunk.toInt()) },
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${uiState.chunkSize}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
-        // Style chip (RSVP Focus / Basic).
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Kiểu đọc",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            FilterChip(
-                selected = uiState.style == ReaderStyle.Focus,
-                onClick = {
-                    viewModel.setStyle(
-                        if (uiState.style == ReaderStyle.Focus) ReaderStyle.Basic
-                        else ReaderStyle.Focus,
-                    )
-                },
-                label = {
-                    Text(if (uiState.style == ReaderStyle.Focus) "RSVP" else "Basic")
-                },
-            )
-        }
-        // Sound switch.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Âm thanh",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = uiState.speechEnabled,
-                onCheckedChange = { viewModel.setSpeechEnabled(it) },
-            )
-        }
-        // Around-text switch: pause view shows the words around the slide.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Hiện text xung quanh",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f),
-            )
-            Switch(
-                checked = uiState.showContext,
-                onCheckedChange = { viewModel.setShowContext(it) },
-            )
         }
     }
 }

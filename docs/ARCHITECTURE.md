@@ -11,6 +11,10 @@
 **Companion long-form narrative (same source truth, more prose):** `docs/ARCHITECTURE-old-chatGPT-initial.md`  
 (Updated 2026-11-30 for 0.9.12; if conflict → source + this file.)
 
+**Two-file rule (Manh 2026-12-02):** this file and
+`ARCHITECTURE-old-chatGPT-initial.md` are BOTH maintained — every
+architecture change goes in both files with the same content.
+
 ---
 
 ## PROJECT STATE CONNECTION
@@ -109,11 +113,10 @@ User copies text in another app
     ↓
 (optional) ClipboardChanged may refresh LatestClipboardSnapshot — best-effort
     ↓
-User taps Smart Sidebar (or Capture Clipboard Now)
+User taps Smart Sidebar (action follows the bubble mode)
     ↓
-ClipboardCaptureActivity gains focus briefly
-    ↓
-getPrimaryClip() → ActiveText → Speak
+Speak mode: ClipboardCaptureActivity gains focus briefly → getPrimaryClip() → ActiveText → Speak
+Fast Read mode: focused capture → open Read Lite (no Speak, no main app)
     ↓
 Activity finish() → return to prior app
     ↓
@@ -251,7 +254,7 @@ Architectural **boundaries** matter more than package spelling; do not collapse 
 ### 5.1 `:app`
 
 - `SeeLessApp` — wires holders, monitors, bubble, playback, theme, entitlement  
-- Compose: Home, Speak, Voices, Settings, Plan  
+- Compose: Home, Read, Speak, Voices, Settings, Plan  
 - `ClipboardCaptureActivity` — **transient focused** clipboard read  
 - `TextCaptureEntryActivity` — Share / ProcessText headless entry  
 - `AppFeaturePreferences` — SharedPreferences persistence  
@@ -303,6 +306,21 @@ Present for extension; **not required** for Free Plan core speech. Cloud/AI prod
 
 Small shared utilities only — not a business-logic dump.
 
+### 5.12 `:reader` — shared RSVP reading engine (Fast Read)
+
+Pure Kotlin, no Android APIs (`RsvpEngine` + `TokenIndexMap` +
+`WordPlayer`, ported from TransPeek-Windows `feature/wordplayer-tokenize`).
+One engine drives two surfaces — **Read Full** (in-app `ReadScreen`) and
+**Read Lite** (overlay panel) — each with its own `ReaderViewModel` over
+one shared `ReaderSettingsStore` (speed, font size, chunk size, style,
+around-text, Reader speaker). Content (`ReaderContent`), controls
+(`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
+composables; the surfaces differ only in layout (Lite compact, Full
+shows all). Reader settings are in-memory only (not persisted across
+restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
+28sp (range 14–48sp), chunk size in words per slide (slider 1–6), style
+Focus, around-text off, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
+
 ---
 
 ## 6. Main Application UX Architecture
@@ -310,11 +328,12 @@ Small shared utilities only — not a business-logic dump.
 Tabs (Compose + HorizontalPager where implemented):
 
 ```text
-Home · Speak · Voices · Settings
+Home · Read · Speak · Voices · Settings
 (+ Plan route from Home / navigation)
 ```
 
 - **Home:** product identity, Quick Start, permission / Google TTS requirement panels, Discover, support  
+- **Read:** full RSVP reader (**Read Full**) — same engine + settings as the Lite panel (`docs/FEATURES/FAST_READ.md`)  
 - **Speak:** manual/debug surface (not the primary capture path)  
 - **Voices:** engine selection, Experiment voices, rate/pitch/volume, provider download help  
 - **Settings:** theme, Bubble appearance, Privacy, About, DEV tools  
@@ -436,7 +455,7 @@ Not:
 
 | Input | Behavior |
 |-------|----------|
-| Primary **tap** | Capture Clipboard Now → ActiveText → Speak from start |
+| Primary **tap** | Capture in the current bubble mode: Speak mode → Capture Clipboard Now → ActiveText → Speak from start; Fast Read mode → focused capture → open Read Lite (no Speak, no main app) |
 | Long-press | Expand Features Menu |
 | Menu STOP | Stop playback (same controller as Speak tab) |
 | Menu Replay | Replay current ActiveText if valid |
@@ -458,6 +477,27 @@ Not:
 
 Shared Bubble/Sidebar presets (Blue / Purple / Pearl / Dark), opacity, optional user auto-rotate — via preferences + overlay resolver.  
 `DEV_VISUAL_TRIAL_ENABLED = false` (trial architecture retained, runtime off).
+
+### 12.5 Two positions (concept — future, not implemented)
+
+1. **Edge sidebar (current):** the bubble lives docked at the screen edge
+   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   the half-peek (tuck, not hide). Closing the expand menu also schedules
+   the 4s tuck.
+2. **Free bubble (future):** if the user drags the bubble off the sidebar
+   it becomes a free bubble (no longer tucks to the edge); dragging it back
+   to the edge tucks it into the sidebar again. Concept only — no code.
+
+Times: auto-tuck 4s after no touch; menu stays ~2s after a mode-toggle
+tap (then closes); the 8-minute auto-hide is deleted (`IdleReadyTimeout`
+removed, not just disabled). Expand-menu labels (round #2): "Use Bubble
+For: Speak / Fast Read" (mode toggle, first row — shares the setting with
+Settings); Capture row "Speak From Clipboard" / "Read From Clipboard"
+(opposite of the tap mode; icons kept). Implementation:
+`SmartSidebarOverlayManager` (WindowManager surface) +
+`SmartBubbleController` (state mapping + commands); states
+`Hidden / EdgeIdle / Active / Expanded` — see
+`docs/FEATURES/SMART_BUBBLE.md` and `docs/FEATURES/SMART_SIDEBAR.md`.
 
 ---
 
@@ -560,13 +600,14 @@ Exact ranking constants live in source tests (`EngineRankingTest` et al.).
 
 **Locked order:**
 
-1. Capture Clipboard Now  
-2. STOP  
-3. Replay  
-4. Translate + Speak *(flag-gated)*  
-5. Summarize + Speak *(flag-gated)*  
-6. Hide sidebar  
-7. Open AI Speech  
+1. "Use Bubble For: Speak / Fast Read" (mode toggle, first row — shares the setting with Settings)  
+2. "Speak From Clipboard" / "Read From Clipboard" (Capture row — opposite of the tap mode)  
+3. STOP  
+4. Replay  
+5. Translate + Speak *(flag-gated)*  
+6. Summarize + Speak *(flag-gated)*  
+7. Hide sidebar  
+8. Open AI Speech  
 
 Do not reorder casually. Do not delete slots for incomplete features.
 
@@ -602,7 +643,7 @@ It is **not** a clipboard unlock mechanism.
 
 ## 24. Accessibility Shortcut Architecture
 
-Narrow/accessibility experiments may exist historically in source; **Accessibility is not** the clipboard capture architecture for AutoSpeak. Do not expand into screen-reader capture without PO decision.
+The Accessibility Service exists as a narrow stub (`SeeLessAccessibilityService`): `eventTypes = 0` (no screen monitoring), empty event handler, no UI trigger wired to it — it is not a working entry point. **Accessibility is not** the clipboard capture architecture for AutoSpeak, and clipboard reading via Accessibility is forbidden. Do not expand into screen-reader capture without PO decision.
 
 ---
 
@@ -624,6 +665,7 @@ Preferences in `AppFeaturePreferences`:
 
 - Master Active ON/OFF  
 - Smart Bubble enabled  
+- Use Bubble For: Speak / Fast Read (shared with the expand-menu toggle row)  
 - AutoSpeak  
 - Theme: System / Light / Dark / Pure Dark  
 - DEV Custom Background HEX (Dark page background override only)  
@@ -734,11 +776,11 @@ Sandbox may report `PREBUILD=ENV_UNAVAILABLE`. That is not SOURCE failure.
 
 | Item | Status |
 |------|--------|
-| Bubble ↔ Sidebar gesture switch | Research only — not implemented |
+| Two-position Smart Bubble (edge sidebar ↔ free bubble) | Concept only (§12.5), not implemented |
 | Cloud TTS production | Documented foundation |
 | Play Billing | DEV entitlement only |
 | Full bilingual segmenter | Research |
-| Configurable 8-min hide policy | Policy present, ENABLED=false |
+| 8-minute auto-hide | Deleted 2026-12-01 (`IdleReadyTimeout` removed, not just disabled); re-enabling is a product decision |
 | Translate / Summarize | Menu slots, incomplete |
 
 ---
@@ -748,7 +790,7 @@ Sandbox may report `PREBUILD=ENV_UNAVAILABLE`. That is not SOURCE failure.
 1. Provider-first TTS  
 2. Focused clipboard for reliable read  
 3. AutoSpeak best-effort only  
-4. UI freeze after 0.9.12 except bugs/release/a11y  
+4. UI freeze declared for the 0.9.12 baseline; owner-approved feature rounds since (RSVP, Lite improvements) are exceptions decided by the owner, not silent scope creep  
 5. Adaptive icon: inset FG, masters under `assets/icon/` (ICON2 content)  
 6. One implementation agent at a time  
 

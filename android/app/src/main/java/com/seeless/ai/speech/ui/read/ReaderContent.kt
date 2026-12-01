@@ -45,6 +45,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -53,6 +54,10 @@ import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.RsvpEngine
 import kotlin.math.abs
+
+// Continuous font swipe: sp gained per px of vertical drag (25px ≈ 1sp —
+// a 200px swipe ≈ 8sp, the old discrete step, but live like pinch).
+private const val FONT_DRAG_SP_PER_PX = 0.04f
 
 // Shared reader content + controls, used by the Lite overlay panel and the
 // full Read tab. Centre gestures: tap = select a line (play starts from its
@@ -64,22 +69,30 @@ fun ReaderContent(
     viewModel: ReaderViewModel,
     uiState: ReaderUiState,
     modifier: Modifier = Modifier,
+    /** Centre tap in either style (e.g. dismiss the speed slider). */
+    onCentreTap: (() -> Unit)? = null,
 ) {
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
 
     // One gesture loop for the centre: a second finger would fight separate
     // tap/drag detectors, so tap, swipe and pinch share one pointer scope.
-    // Tap = select current line; swipe (playing) up/down = font ±8sp,
-    // left/right = prev/next sentence; pinch (playing or paused) = font
+    // Basic rows consume the down (clickable), so the loop must not require
+    // an unconsumed down — otherwise pinch/swipe never start in Basic.
+    // Tap = select current line (Focus only; Basic taps are the row clicks);
+    // swipe (Focus, playing) up/down = font size live, left/right =
+    // prev/next sentence; pinch (both styles, playing or paused) = font
     // size by finger-span ratio. Paused drags still scroll the text
     // (never consumed here).
-    val gestureModifier = Modifier.pointerInput(uiState.isPlaying) {
+    val gestureModifier = Modifier.pointerInput(uiState.isPlaying, uiState.style) {
         awaitPointerEventScope {
             while (true) {
-                awaitFirstDown()
+                awaitFirstDown(requireUnconsumed = false)
                 var dragTotal = Offset.Zero
                 var pinchLastSpan: Float? = null
                 var isTap = true
+                // Font size at gesture start; continuous swipe scales from it.
+                val fontStartSize = viewModel.settings.value.fontSizeSp
+                var swipeVertical: Boolean? = null
                 while (true) {
                     val event = awaitPointerEvent()
                     val pressed = event.changes.filter { it.pressed }
@@ -100,24 +113,39 @@ fun ReaderContent(
                         val change = pressed[0]
                         dragTotal += change.position - change.previousPosition
                         if (dragTotal.getDistance() > swipeThresholdPx) isTap = false
+                        // Continuous font swipe (Focus, while playing): lock
+                        // the axis once past threshold, then the font follows
+                        // the drag distance live, same path as pinch.
+                        if (swipeVertical == null &&
+                            dragTotal.getDistance() > swipeThresholdPx
+                        ) {
+                            swipeVertical = abs(dragTotal.y) > abs(dragTotal.x)
+                        }
+                        if (swipeVertical == true && uiState.isPlaying &&
+                            uiState.style == ReaderStyle.Focus
+                        ) {
+                            viewModel.setFontSizeSp(
+                                fontStartSize - dragTotal.y * FONT_DRAG_SP_PER_PX,
+                            )
+                        }
                     } else {
                         // Was pinching, one finger left: stay in the gesture.
                         isTap = false
                     }
                 }
                 if (isTap) {
-                    viewModel.selectCurrentLine()
-                } else if (pinchLastSpan == null && uiState.isPlaying) {
-                    // Single-finger swipe while playing.
-                    val dx = dragTotal.x
-                    val dy = dragTotal.y
-                    if (abs(dx) > abs(dy) && abs(dx) > swipeThresholdPx) {
-                        if (dx < 0) viewModel.seekToNextSentence()
+                    if (uiState.style == ReaderStyle.Focus) {
+                        viewModel.selectCurrentLine()
+                    }
+                    onCentreTap?.invoke()
+                } else if (pinchLastSpan == null && uiState.isPlaying &&
+                    uiState.style == ReaderStyle.Focus
+                ) {
+                    // Single-finger swipe while playing (Focus): horizontal
+                    // seeks a sentence; vertical font was applied live above.
+                    if (swipeVertical == false && abs(dragTotal.x) > swipeThresholdPx) {
+                        if (dragTotal.x < 0) viewModel.seekToNextSentence()
                         else viewModel.seekToPreviousSentence()
-                    } else if (abs(dy) > swipeThresholdPx) {
-                        val size = viewModel.settings.value.fontSizeSp
-                        if (dy < 0) viewModel.setFontSizeSp(size + 8f)
-                        else viewModel.setFontSizeSp(size - 8f)
                     }
                 }
             }
@@ -135,18 +163,30 @@ fun ReaderContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         } else if (uiState.style == ReaderStyle.Focus) {
-            // Copy to a local val: a public property from another module cannot be smart-cast.
-            val pauseContext = uiState.pauseContext
+            // Context around the current slide, shown paused and (toggle
+            // on) playing; a public property from another module cannot be
+            // smart-cast, so copy it to a local val first.
+            val slideContext = uiState.slideContext
             if (uiState.isPlaying) {
-                OrpChunkText(
-                    slideText = uiState.slideText,
-                    pivotWordIndex = uiState.pivotWordIndex,
-                    pivotCharIndex = uiState.pivotCharIndex,
-                    fontSizeSp = uiState.fontSizeSp,
-                )
-            } else if (uiState.showContext && pauseContext != null) {
+                if (uiState.showContext && slideContext != null) {
+                    FocusWithContext(
+                        context = slideContext,
+                        slideText = uiState.slideText,
+                        pivotWordIndex = uiState.pivotWordIndex,
+                        pivotCharIndex = uiState.pivotCharIndex,
+                        fontSizeSp = uiState.fontSizeSp,
+                    )
+                } else {
+                    OrpChunkText(
+                        slideText = uiState.slideText,
+                        pivotWordIndex = uiState.pivotWordIndex,
+                        pivotCharIndex = uiState.pivotCharIndex,
+                        fontSizeSp = uiState.fontSizeSp,
+                    )
+                }
+            } else if (uiState.showContext && slideContext != null) {
                 ContextTextView(
-                    context = pauseContext,
+                    context = slideContext,
                     fontSizeSp = uiState.fontSizeSp,
                 )
             } else {
@@ -160,18 +200,27 @@ fun ReaderContent(
             LinesView(
                 uiState = uiState,
                 selectedLineIndex = uiState.selectedLineIndex,
-                onLineClick = { viewModel.selectLine(it) },
+                onLineClick = {
+                    viewModel.selectLine(it)
+                    onCentreTap?.invoke()
+                },
             )
         }
     }
 }
 
-// Transport + style + sound + speed. Shared by Lite panel and Read tab.
+// Transport + style + sound + speed. Shared by Lite panel and Read tab:
+// one component, one state — layout is the same on both surfaces.
+// Tapping the speed chip swaps this row for a slider: the number follows
+// the drag live; releasing commits the value and the controls return.
+// Tapping the number again dismisses without changing the value.
 @Composable
 fun ReaderControls(
     viewModel: ReaderViewModel,
     uiState: ReaderUiState,
     modifier: Modifier = Modifier,
+    showSpeedSlider: Boolean = false,
+    onShowSpeedSliderChange: (Boolean) -> Unit = {},
 ) {
     var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
     LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
@@ -186,54 +235,108 @@ fun ReaderControls(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = { viewModel.togglePlayPause() }) {
-                Icon(
-                    if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (uiState.isPlaying) "Pause" else "Play",
+            if (showSpeedSlider) {
+                Text(
+                    text = "${sliderWpm.toInt()}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier
+                        .clickable { onShowSpeedSliderChange(false) }
+                        .padding(end = 8.dp),
                 )
-            }
-            FilterChip(
-                selected = uiState.style == ReaderStyle.Focus,
-                onClick = {
-                    viewModel.setStyle(
-                        if (uiState.style == ReaderStyle.Focus) ReaderStyle.Basic
-                        else ReaderStyle.Focus,
+                Slider(
+                    value = sliderWpm,
+                    onValueChange = { sliderWpm = it },
+                    valueRange = 50f..2000f,
+                    onValueChangeFinished = {
+                        viewModel.setWpm(sliderWpm.toInt())
+                        onShowSpeedSliderChange(false)
+                    },
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                FilterChip(
+                    selected = false,
+                    onClick = { onShowSpeedSliderChange(true) },
+                    label = { Text("${uiState.wpm} WPM") },
+                )
+                FilterChip(
+                    selected = uiState.style == ReaderStyle.Focus,
+                    onClick = {
+                        viewModel.setStyle(
+                            if (uiState.style == ReaderStyle.Focus) ReaderStyle.Basic
+                            else ReaderStyle.Focus,
+                        )
+                    },
+                    label = {
+                        Text(if (uiState.style == ReaderStyle.Focus) "RSVP" else "Basic")
+                    },
+                )
+                IconButton(onClick = { viewModel.togglePlayPause() }) {
+                    Icon(
+                        if (uiState.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (uiState.isPlaying) "Pause" else "Play",
                     )
-                },
-                label = {
-                    Text(if (uiState.style == ReaderStyle.Focus) "RSVP" else "Basic")
-                },
-            )
-            IconButton(onClick = { viewModel.setSpeechEnabled(!uiState.speechEnabled) }) {
-                Icon(
-                    if (uiState.speechEnabled) Icons.Filled.VolumeUp
-                    else Icons.Filled.VolumeOff,
-                    contentDescription = "Sound",
-                )
+                }
+                IconButton(onClick = { viewModel.setSpeechEnabled(!uiState.speechEnabled) }) {
+                    Icon(
+                        if (uiState.speechEnabled) Icons.Filled.VolumeUp
+                        else Icons.Filled.VolumeOff,
+                        contentDescription = "Sound",
+                    )
+                }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                text = "Speed",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(end = 8.dp),
-            )
-            Slider(
-                value = sliderWpm,
-                onValueChange = { sliderWpm = it },
-                valueRange = 50f..2000f,
-                onValueChangeFinished = { viewModel.setWpm(sliderWpm.toInt()) },
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = "${uiState.wpm}",
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
+    }
+}
+
+// Style 1 (RSVP Focus) playing with "Show surrounding text" on: the words
+// around the current slide above and below the centred chunk (mac Focus 1).
+@Composable
+private fun FocusWithContext(
+    context: RsvpEngine.RsvpContext,
+    slideText: String,
+    pivotWordIndex: Int,
+    pivotCharIndex: Int,
+    fontSizeSp: Float,
+) {
+    val before = context.words.take(context.currentStart).takeLast(20).joinToString(" ")
+    val after = context.words.drop(context.currentStart + context.currentCount)
+        .take(20).joinToString(" ")
+    val aroundSize = (fontSizeSp - 8f).coerceAtLeast(12f).sp
+    val aroundColor = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            text = before,
+            fontSize = aroundSize,
+            color = aroundColor,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
+        OrpChunkText(
+            slideText = slideText,
+            pivotWordIndex = pivotWordIndex,
+            pivotCharIndex = pivotCharIndex,
+            fontSizeSp = fontSizeSp,
+        )
+        Text(
+            text = after,
+            fontSize = aroundSize,
+            color = aroundColor,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp),
+        )
     }
 }
 

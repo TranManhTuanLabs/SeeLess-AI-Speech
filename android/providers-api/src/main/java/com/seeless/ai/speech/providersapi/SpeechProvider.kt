@@ -43,6 +43,8 @@ interface SpeakListener {
     fun onDone() {}
     fun onError(error: DomainError) {}
     fun onRangeStart(start: Int, end: Int) {}
+    /** Utterance stopped before it ended (tts.stop): not onDone/onError. */
+    fun onStop() {}
 }
 
 data class SpeakOptions(

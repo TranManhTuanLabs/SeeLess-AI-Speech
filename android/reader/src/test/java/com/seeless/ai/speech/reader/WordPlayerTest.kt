@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -321,6 +322,35 @@ class WordPlayerTest {
         player.seekToWord(4)
         player.seekToPreviousSentence()
         assertEquals(0, player.currentWordIndex.value)
+        player.close()
+    }
+
+    @Test
+    fun `speechStarting fires once per play session across phrases`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = DefaultWordPlayer(this, clock, speaker)
+        var starts = 0
+        val job = launch { player.speechStarting.collect { starts++ } }
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(1, starts)
+        assertEquals(1, speaker.texts.size)
+        // First phrase ends: the next phrase speaks without a new start —
+        // a stop per phrase would race the next utterance and stall Lite.
+        speaker.emitSpeechEnded(speaker.utteranceIds[0])
+        speaker.completeSpeak(0)
+        advanceUntilIdle()
+        assertEquals(2, speaker.texts.size)
+        assertEquals(1, starts)
+        // Pause + play again is a new session: it emits again.
+        player.pause()
+        player.play()
+        advanceUntilIdle()
+        assertEquals(2, starts)
+        job.cancel()
         player.close()
     }
 

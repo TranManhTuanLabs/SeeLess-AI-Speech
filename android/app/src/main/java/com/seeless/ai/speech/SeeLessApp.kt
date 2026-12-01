@@ -28,6 +28,7 @@ import com.seeless.ai.speech.overlay.SmartBubbleController
 import com.seeless.ai.speech.playback.DefaultPlaybackController
 import com.seeless.ai.speech.playback.PlaybackController
 import com.seeless.ai.speech.playback.PlaybackForegroundService
+import com.seeless.ai.speech.reader.ReaderSettingsStore
 import com.seeless.ai.speech.reader.SpeechProviderSpeaker
 import com.seeless.ai.speech.ui.lite.LiteReaderOverlayManager
 import com.seeless.ai.speech.providersandroid.AndroidTtsEngineDiscovery
@@ -67,6 +68,8 @@ class SeeLessApp : Application() {
         private set
     lateinit var smartBubbleController: SmartBubbleController
     lateinit var liteReaderOverlay: LiteReaderOverlayManager
+    /** One reader settings object shared by the Lite overlay + Read tab. */
+    val readerSettingsStore = ReaderSettingsStore()
     lateinit var entitlementResolver: EntitlementResolver
     private lateinit var sidebarOverlay: SmartSidebarOverlayManager
         private set
@@ -226,6 +229,7 @@ class SeeLessApp : Application() {
             context = this,
             speaker = SpeechProviderSpeaker { speechProvider },
             scope = appScope,
+            settingsStore = readerSettingsStore,
             onSpeechStarting = { playbackController.stop() },
         )
         entitlementResolver = EntitlementResolver(
@@ -716,7 +720,7 @@ class SeeLessApp : Application() {
 
     /**
      * M1 primary Smart Bubble command:
-     * Capture Clipboard to Speak → ActiveText → Speak from beginning.
+     * Speak From Clipboard → ActiveText → Speak from beginning.
      * Tap and menu Capture share this pipeline but do opposite modes:
      * tap does the current mode, menu Capture does the other one.
      * Returns false if clipboard could not be read or text unusable.

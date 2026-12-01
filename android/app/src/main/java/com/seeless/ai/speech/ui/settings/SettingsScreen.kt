@@ -155,7 +155,7 @@ fun SettingsScreen(showTopTitle: Boolean = true) {
             }
             // Smart Bubble tap mode: Speak (listen) or Fast Read (read aloud + show).
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Smart Bubble For", color = MaterialTheme.colorScheme.onSurface)
+                Text("Use Bubble For", color = MaterialTheme.colorScheme.onSurface)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(
                         AppFeaturePreferences.MODE_SPEAK to "Speak",

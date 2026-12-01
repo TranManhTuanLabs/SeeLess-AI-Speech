@@ -51,6 +51,12 @@ class SpeechProviderSpeaker(
                 done.complete(false)
             }
 
+            override fun onStop() {
+                // Stopped mid-utterance: fail so the player falls back to
+                // the timer instead of waiting forever for an onDone.
+                done.complete(false)
+            }
+
             override fun onRangeStart(start: Int, end: Int) {
                 _rangeStarts.tryEmit(RangeStart(utteranceId, start, end))
             }

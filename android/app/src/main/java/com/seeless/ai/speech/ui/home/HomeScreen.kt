@@ -410,7 +410,7 @@ private fun DiscoverSeeLessSection() {
                 text = "Nhấn và giữ Smart Sidebar để mở Menu Tính năng mở rộng:\n" +
                     "Press and hold Smart Sidebar to open\n" +
                     "Expand Features Menu\n" +
-                    "├── 🔊 Capture Clipboard to Speak\n" +
+                    "├── 🔊 Speak From Clipboard\n" +
                     "├── ⏹️ STOP\n" +
                     "├── 🔁 Replay\n" +
                     "├── 🌐 Translate + Speak\n" +
