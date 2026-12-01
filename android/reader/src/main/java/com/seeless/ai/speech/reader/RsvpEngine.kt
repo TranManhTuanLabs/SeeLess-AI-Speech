@@ -3,9 +3,9 @@ package com.seeless.ai.speech.reader
 // RSVP reading engine — pure Kotlin, no Android APIs.
 // Ported from TransPeek-Windows WordPlayer/RsvpEngine (branch
 // feature/wordplayer-tokenize); constants from the mac RSVP baseline
-// (WPM default 500, ORP pivot, orange #F6861F).
+// (WPM default 236, ORP pivot, orange #F6861F).
 object RsvpEngine {
-    const val DEFAULT_WPM = 500
+    const val DEFAULT_WPM = 236
     const val MIN_WPM = 50
     const val MAX_WPM = 2000
     const val DEFAULT_CHUNK_SIZE = 1

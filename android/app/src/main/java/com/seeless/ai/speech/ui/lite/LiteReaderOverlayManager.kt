@@ -5,10 +5,12 @@ import android.graphics.PixelFormat
 import android.os.Build
 import android.util.Log
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
 import com.seeless.ai.speech.overlay.OverlayPermission
+import com.seeless.ai.speech.reader.ReaderSettingsStore
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.WordPlayerSpeaker
 import com.seeless.ai.speech.ui.theme.SeeLessTheme
@@ -28,11 +30,12 @@ class LiteReaderOverlayManager(
     private val context: Context,
     speaker: WordPlayerSpeaker,
     private val scope: CoroutineScope,
+    settingsStore: ReaderSettingsStore = ReaderSettingsStore(),
     private val onSpeechStarting: () -> Unit = {},
 ) {
     private val windowManager =
         context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private val viewModel = ReaderViewModel(scope, speaker)
+    private val viewModel = ReaderViewModel(scope, speaker, settingsStore)
 
     private var panelView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
@@ -66,8 +69,10 @@ class LiteReaderOverlayManager(
             (screenWidth * 0.92).toInt(),
             (screenHeight * 0.72).toInt(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+            // No FLAG_NOT_FOCUSABLE: the window takes focus so system Back
+            // reaches it (item 13). The app under it keeps running — only
+            // window focus moves, its Activity is not paused.
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.CENTER }
@@ -76,6 +81,16 @@ class LiteReaderOverlayManager(
             // Compose in an overlay window has no Activity owner: attach a
             // manager-owned lifecycle before the view attaches, or it crashes.
             setViewTreeOwners(this, owner)
+            // System Back exits Lite like X (from the reader or its settings).
+            isFocusableInTouchMode = true
+            setOnKeyListener { _, keyCode, event ->
+                if (keyCode == KeyEvent.KEYCODE_BACK && event.action == KeyEvent.ACTION_UP) {
+                    hide()
+                    true
+                } else {
+                    false
+                }
+            }
             setContent {
                 SeeLessTheme {
                     LiteReaderPanel(
@@ -99,6 +114,8 @@ class LiteReaderOverlayManager(
         panelLifecycleOwner = owner
         owner.onStart()
         owner.onResume()
+        // Take focus so the Back key listener above receives key events.
+        view.requestFocus()
         // Bubble tap in Fast Read mode: read aloud at once, like Speak.
         if (autoPlay) startReadingAloud()
     }
