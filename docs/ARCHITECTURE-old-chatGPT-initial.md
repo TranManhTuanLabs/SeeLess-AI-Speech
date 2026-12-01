@@ -1,5 +1,9 @@
 # 🏗️ SeeLess AI Speech — Architecture Document (Detailed Narrative)
 
+**Two-file rule (Manh 2026-12-02):** this file and
+`ARCHITECTURE.md` are BOTH maintained — every architecture change goes in
+both files with the same content.
+
 **Version:** 0.9.12-FreePlan-Stable-Release-OK  
 **versionCode:** 40  
 **Status:** Detailed narrative architecture — **source-aligned (2026-11-30)**  
@@ -910,9 +914,10 @@ Feature ON ≠ Bubble Always Visible.
 Smart Bubble / Sidebar appears when there is a relevant text/speech context (or as required by product visibility rules).  
 After speech ends, Idle/Ready may keep the docked control available.
 
-**Idle / Ready 8-minute auto-hide:** implemented as a **policy** (`IdleReadyTimeoutPolicy`).  
-**Current product decision:** `ENABLED = false` — do not treat auto-hide as active runtime behavior.  
-Re-enabling is a product decision; do not assume it is on when reading older paragraphs.
+**Idle / Ready 8-minute auto-hide:** deleted (`IdleReadyTimeout` removed,
+not just disabled) — do not treat auto-hide as active runtime behavior.
+Re-enabling is a product decision; do not assume it is on when reading
+older paragraphs.
 ⸻
 
 12.1 Bubble Interaction
@@ -944,7 +949,8 @@ Stable menu slots (order and names fixed; do not reorder/rename/remove from arch
 
 Expand Features Menu
     │
-    ├── 🔊 Capture Clipboard Now
+    ├── 🫧 Use Bubble For: Speak / Fast Read (mode toggle, first row)
+    ├── 🔊 Speak From Clipboard / 📖 Read From Clipboard (Capture row)
     ├── ⏹️ STOP
     ├── 🔁 Replay
     ├── 🌐 Translate + Speak
@@ -988,6 +994,26 @@ Hit targets while docked use **HIT_PADDING_DP = 28** (virtual touch padding beyo
 
 The exact gesture thresholds and animation behavior are UX implementation details and should remain separate from speech/playback logic.
 
+### Two positions (concept — future, not implemented)
+
+1. **Edge sidebar (current):** the bubble lives docked at the screen edge
+   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   the half-peek (tuck, not hide). Closing the expand menu also schedules
+   the 4s tuck.
+2. **Free bubble (future):** if the user drags the bubble off the sidebar
+   it becomes a free bubble (no longer tucks to the edge); dragging it back
+   to the edge tucks it into the sidebar again. Concept only — no code.
+
+Times: auto-tuck 4s after no touch; menu stays ~2s after a mode-toggle
+tap (then closes); the 8-minute auto-hide is deleted (`IdleReadyTimeout`
+removed, not just disabled). Expand-menu labels (round #2): "Use Bubble
+For: Speak / Fast Read" (mode toggle, first row — shares the setting with
+Settings); Capture row "Speak From Clipboard" / "Read From Clipboard"
+(opposite of the tap mode; icons kept). Implementation:
+`SmartSidebarOverlayManager` (WindowManager surface) +
+`SmartBubbleController` (state mapping + commands); states
+`Hidden / EdgeIdle / Active / Expanded` — see
+`docs/FEATURES/SMART_BUBBLE.md` and `docs/FEATURES/SMART_SIDEBAR.md`.
 
 ⸻
 
@@ -2165,6 +2191,7 @@ Agents must not reopen clipboard-daemon, polling, Accessibility-as-AutoSpeak, or
 
 UI uses HorizontalPager + floating header/nav. Does not change domain capture or speech boundaries.
 TTS provider selection lives in Voices tab; Settings holds app preferences and informational sections.
+Tabs: Home · Read · Speak · Voices · Settings (Read tab added with Fast Read, 2026-12-01).
 
 ## CloudTtsProvider (future — 0.9.9-dev preparation)
 
@@ -2242,8 +2269,22 @@ This appendix overrides any older contradictory prose above.
 - Edge dock + DockRestore; **no** `FLAG_LAYOUT_NO_LIMITS` for half-retract (width shrink)
 - **HIT_PADDING_DP = 28** while docked
 - Primary tap = **Capture + Speak** (not Pause/Resume)
-- Expand menu structure **LOCKED** (Capture, STOP, Replay, Translate, Summarize, Hide, Open app)
+- Expand menu structure **LOCKED** ("Use Bubble For: Speak / Fast Read" toggle first, then "Speak From Clipboard" / "Read From Clipboard", STOP, Replay, Translate, Summarize, Hide, Open app)
 - Translate/Summarize may be feature-flag incomplete — do not delete slots
+- Auto-tuck 4s after no touch (tuck, not hide); menu close also schedules the 4s tuck; 8-minute auto-hide deleted
+- Two positions (concept, future): edge sidebar now; free bubble later (drag off the edge → free; drag to the edge → sidebar)
+
+### Reader (RSVP) — Fast Read
+
+Pure Kotlin, no Android APIs (`RsvpEngine` + `TokenIndexMap` +
+`WordPlayer`, ported from TransPeek-Windows `feature/wordplayer-tokenize`).
+One engine drives two surfaces — **Read Full** (in-app `ReadScreen`) and
+**Read Lite** (overlay panel) — each with its own `ReaderViewModel` over
+one shared `ReaderSettingsStore` (speed, font size, chunk size, style,
+around-text, Reader speaker). Content (`ReaderContent`), controls
+(`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
+composables; the surfaces differ only in layout (Lite compact, Full
+shows all). Details + settled names → `docs/FEATURES/FAST_READ.md`.
 
 ### Playback
 - PlaybackController owns session; SpeechProvider synthesizes only

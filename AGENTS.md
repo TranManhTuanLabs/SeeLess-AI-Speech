@@ -353,6 +353,13 @@ ARCHITECTURE.md
 
 Change only when the documented architecture actually changes.
 
+**Two-file rule (Manh 2026-12-02):** `docs/ARCHITECTURE.md` (current) and
+`docs/ARCHITECTURE-old-chatGPT-initial.md` (long-form narrative) are BOTH
+maintained — every architecture change goes in both files with the same
+content. Do not rewrite the whole old file to catch up (it diverges from
+the new file — see final report 2026-12-02); add the new content to the
+matching section in both files and let Manh decide about a full sync.
+
 ADR/
 
 Create/update an ADR for significant architectural decisions.

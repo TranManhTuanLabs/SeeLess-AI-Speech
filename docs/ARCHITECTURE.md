@@ -11,6 +11,10 @@
 **Companion long-form narrative (same source truth, more prose):** `docs/ARCHITECTURE-old-chatGPT-initial.md`  
 (Updated 2026-11-30 for 0.9.12; if conflict → source + this file.)
 
+**Two-file rule (Manh 2026-12-02):** this file and
+`ARCHITECTURE-old-chatGPT-initial.md` are BOTH maintained — every
+architecture change goes in both files with the same content.
+
 ---
 
 ## PROJECT STATE CONNECTION
@@ -303,6 +307,18 @@ Present for extension; **not required** for Free Plan core speech. Cloud/AI prod
 
 Small shared utilities only — not a business-logic dump.
 
+### 5.12 `:reader` — shared RSVP reading engine (Fast Read)
+
+Pure Kotlin, no Android APIs (`RsvpEngine` + `TokenIndexMap` +
+`WordPlayer`, ported from TransPeek-Windows `feature/wordplayer-tokenize`).
+One engine drives two surfaces — **Read Full** (in-app `ReadScreen`) and
+**Read Lite** (overlay panel) — each with its own `ReaderViewModel` over
+one shared `ReaderSettingsStore` (speed, font size, chunk size, style,
+around-text, Reader speaker). Content (`ReaderContent`), controls
+(`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
+composables; the surfaces differ only in layout (Lite compact, Full
+shows all). Details + settled names → `docs/FEATURES/FAST_READ.md`.
+
 ---
 
 ## 6. Main Application UX Architecture
@@ -310,11 +326,12 @@ Small shared utilities only — not a business-logic dump.
 Tabs (Compose + HorizontalPager where implemented):
 
 ```text
-Home · Speak · Voices · Settings
+Home · Read · Speak · Voices · Settings
 (+ Plan route from Home / navigation)
 ```
 
 - **Home:** product identity, Quick Start, permission / Google TTS requirement panels, Discover, support  
+- **Read:** full RSVP reader (**Read Full**) — same engine + settings as the Lite panel (`docs/FEATURES/FAST_READ.md`)  
 - **Speak:** manual/debug surface (not the primary capture path)  
 - **Voices:** engine selection, Experiment voices, rate/pitch/volume, provider download help  
 - **Settings:** theme, Bubble appearance, Privacy, About, DEV tools  
@@ -459,6 +476,27 @@ Not:
 Shared Bubble/Sidebar presets (Blue / Purple / Pearl / Dark), opacity, optional user auto-rotate — via preferences + overlay resolver.  
 `DEV_VISUAL_TRIAL_ENABLED = false` (trial architecture retained, runtime off).
 
+### 12.5 Two positions (concept — future, not implemented)
+
+1. **Edge sidebar (current):** the bubble lives docked at the screen edge
+   (half-peek, `EdgeIdle`); 4s after the last touch it auto-tucks back to
+   the half-peek (tuck, not hide). Closing the expand menu also schedules
+   the 4s tuck.
+2. **Free bubble (future):** if the user drags the bubble off the sidebar
+   it becomes a free bubble (no longer tucks to the edge); dragging it back
+   to the edge tucks it into the sidebar again. Concept only — no code.
+
+Times: auto-tuck 4s after no touch; menu stays ~2s after a mode-toggle
+tap (then closes); the 8-minute auto-hide is deleted (`IdleReadyTimeout`
+removed, not just disabled). Expand-menu labels (round #2): "Use Bubble
+For: Speak / Fast Read" (mode toggle, first row — shares the setting with
+Settings); Capture row "Speak From Clipboard" / "Read From Clipboard"
+(opposite of the tap mode; icons kept). Implementation:
+`SmartSidebarOverlayManager` (WindowManager surface) +
+`SmartBubbleController` (state mapping + commands); states
+`Hidden / EdgeIdle / Active / Expanded` — see
+`docs/FEATURES/SMART_BUBBLE.md` and `docs/FEATURES/SMART_SIDEBAR.md`.
+
 ---
 
 ## 13. Smart Bubble Lifecycle
@@ -560,13 +598,14 @@ Exact ranking constants live in source tests (`EngineRankingTest` et al.).
 
 **Locked order:**
 
-1. Capture Clipboard Now  
-2. STOP  
-3. Replay  
-4. Translate + Speak *(flag-gated)*  
-5. Summarize + Speak *(flag-gated)*  
-6. Hide sidebar  
-7. Open AI Speech  
+1. "Use Bubble For: Speak / Fast Read" (mode toggle, first row — shares the setting with Settings)  
+2. "Speak From Clipboard" / "Read From Clipboard" (Capture row — opposite of the tap mode)  
+3. STOP  
+4. Replay  
+5. Translate + Speak *(flag-gated)*  
+6. Summarize + Speak *(flag-gated)*  
+7. Hide sidebar  
+8. Open AI Speech  
 
 Do not reorder casually. Do not delete slots for incomplete features.
 

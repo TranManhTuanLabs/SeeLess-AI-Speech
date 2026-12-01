@@ -13,7 +13,13 @@
 Tests #41 + Build #42 green on main; pre-release `v0.9.12-preview-1`
 published). **Lite improvements** — in progress on branch
 `feature/lite-overlay-improvements` (settings panel, tap-to-line, pinch
-zoom, speaker fix, menu fix, auto-tuck); spec + step progress →
+zoom, speaker fix, menu fix, auto-tuck); **round #2** — in progress on
+the same branch (10 commits: continuous swipe font, pinch in Basic,
+around-text while playing, Lite speech chaining, shared settings store +
+default WPM 236 + shared Reader speaker, speed chip→slider, English
+strings, Read Full / Read Lite names, icon top buttons, menu-close tuck,
+system Back exits Lite, Read Full gear, shorter bubble labels);
+spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or
 device-tested yet.
