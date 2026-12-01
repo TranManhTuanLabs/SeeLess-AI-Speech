@@ -11,6 +11,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.UnderlineSpan
 import android.util.Log
 import android.util.TypedValue
 import android.view.GestureDetector
@@ -68,6 +72,34 @@ class SmartSidebarOverlayManager(
     private var paramY = 0
     private var moved = false
     private var longPressFired = false
+
+    // Idle tuck: 4s after the last touch, tuck back to a half-peek at the
+    // edge (still visible + tappable). This is a TUCK, not a hide — the
+    // 8-minute auto-hide was removed by owner decision and must not return.
+    private val autoTuckRunnable = Runnable {
+        val lp = layoutParams ?: return@Runnable
+        val view = container ?: return@Runnable
+        if (view.parent == null) return@Runnable
+        if (menuPopup != null) return@Runnable
+        snapToEdge(lp, halfRetract = true)
+        applyShape(dockLeft)
+        try {
+            windowManager.updateViewLayout(view, lp)
+            Log.i(TAG, "AUTO_TUCK idle 4s → half-peek x=${lp.x} w=${lp.width}")
+        } catch (_: Throwable) {
+        }
+    }
+
+    /** Restart the 4s idle-tuck countdown (call when a touch ends). */
+    private fun scheduleAutoTuck() {
+        mainHandler.removeCallbacks(autoTuckRunnable)
+        mainHandler.postDelayed(autoTuckRunnable, AUTO_TUCK_DELAY_MS)
+    }
+
+    /** Cancel a pending idle tuck (call while the user is touching). */
+    private fun cancelAutoTuck() {
+        mainHandler.removeCallbacks(autoTuckRunnable)
+    }
 
     private val configCallbacks = object : ComponentCallbacks {
         override fun onConfigurationChanged(newConfig: Configuration) {
@@ -163,6 +195,7 @@ class SmartSidebarOverlayManager(
 
     override fun hide() {
         dismissMenu()
+        cancelAutoTuck()
         val view = container ?: return
         try {
             if (view.parent != null) windowManager.removeView(view)
@@ -185,11 +218,16 @@ class SmartSidebarOverlayManager(
         bubbleModeLabel: String? = null,
         /** Flip bubbleMode; returns the new label to show in place. */
         onToggleBubbleMode: (() -> String)? = null,
-        /** Capture row title: must name the action the row will do. */
-        captureRowTitle: String = "🔊 Capture Clipboard Now",
+        /** Live mode reader: the Capture row follows a toggle in the open menu. */
+        isFastReadMode: () -> Boolean = { false },
+        /** Capture row title for the live mode (opposite of the tap mode). */
+        captureTitleForMode: (Boolean) -> String = { fastRead ->
+            if (fastRead) "🔊 Capture Clipboard to Speak" else "📖 Capture Clipboard to Read"
+        },
     ) {
         val anchor = container ?: return
         dismissMenu()
+        cancelAutoTuck()
         logStateChange(BubbleUiState.Expanded)
         Log.i(TAG, "SHOW_EXPANDED")
 
@@ -201,23 +239,27 @@ class SmartSidebarOverlayManager(
                 cornerRadius = dp(12).toFloat()
             }
         }
-        fun item(title: String, action: () -> Unit) {
-            panel.addView(
-                TextView(appContext).apply {
-                    text = title
-                    setTextColor(Color.WHITE)
-                    textSize = 15f
-                    setPadding(dp(16), dp(12), dp(16), dp(12))
-                    setOnClickListener {
-                        dismissMenu()
-                        action()
-                    }
-                },
-            )
+        fun item(title: String, action: () -> Unit): TextView {
+            val view = TextView(appContext).apply {
+                text = title
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                setPadding(dp(16), dp(12), dp(16), dp(12))
+                setOnClickListener {
+                    dismissMenu()
+                    action()
+                }
+            }
+            panel.addView(view)
+            return view
         }
+        // Capture row view is created after the toggle row (menu order is
+        // locked), but the toggle handler must update it: keep the reference.
+        var captureView: TextView? = null
         // Fast Read mode toggle — first row (Manh): shortcut into the same
         // bubbleMode setting as Settings. Tap flips the label in place; the
-        // menu closes ~2s later so the user sees the change.
+        // Capture row below follows it at once; the menu closes ~2s later
+        // so the user sees the change.
         if (bubbleModeLabel != null && onToggleBubbleMode != null) {
             val toggleView = TextView(appContext).apply {
                 text = modeToggleTitle(bubbleModeLabel)
@@ -228,6 +270,7 @@ class SmartSidebarOverlayManager(
             toggleView.setOnClickListener {
                 val newLabel = onToggleBubbleMode()
                 toggleView.text = modeToggleTitle(newLabel)
+                captureView?.text = captureTitleForMode(isFastReadMode())
                 Log.i(TAG, "MODE_TOGGLE to=$newLabel")
                 val shownPopup = menuPopup
                 mainHandler.postDelayed({
@@ -239,7 +282,7 @@ class SmartSidebarOverlayManager(
         // Expand Features Menu — structure LOCKED (do not reorder/rename/remove slots).
         // Incomplete AI actions may be hidden via SHOW_INCOMPLETE_AI_MENU; architecture slots remain.
         // Capture row title is caller-owned: it names the action the row does (Speak / Fast Read).
-        item(captureRowTitle) {
+        captureView = item(captureTitleForMode(isFastReadMode())) {
             Log.i(TAG, "CAPTURE_MENU_TAP")
             onCaptureClipboard()
         }
@@ -279,6 +322,7 @@ class SmartSidebarOverlayManager(
                     applyShape(dockLeft)
                     try { windowManager.updateViewLayout(view, lp) } catch (_: Throwable) {}
                 }
+                scheduleAutoTuck()
             }
         }
         menuPopup = popup
@@ -290,7 +334,23 @@ class SmartSidebarOverlayManager(
     }
 
     /** Expand-menu mode toggle row title ("Smart Bubble For: Speak / Fast Read"). */
-    private fun modeToggleTitle(label: String): String = "🫧 Smart Bubble For: $label"
+    private fun modeToggleTitle(label: String): CharSequence {
+        val full = "🫧 Smart Bubble For: $label"
+        // Mode name stands out: orange + underlined (the rest stays plain).
+        return SpannableString(full).apply {
+            val start = full.lastIndexOf(label)
+            if (start >= 0) {
+                setSpan(
+                    ForegroundColorSpan(0xFFF6861F.toInt()),
+                    start, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+                setSpan(
+                    UnderlineSpan(),
+                    start, full.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                )
+            }
+        }
+    }
 
     private fun dismissMenu() {
         try { menuPopup?.dismiss() } catch (_: Throwable) {}
@@ -454,6 +514,8 @@ class SmartSidebarOverlayManager(
                 downX = event.rawX; downY = event.rawY
                 paramX = lp.x; paramY = lp.y
                 moved = false; longPressFired = false
+                // Touching again: the idle-tuck countdown restarts on release.
+                cancelAutoTuck()
                 Log.i(
                     TAG,
                     "ACTION_DOWN x=${event.rawX.toInt()} y=${event.rawY.toInt()} " +
@@ -462,6 +524,7 @@ class SmartSidebarOverlayManager(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
+                cancelAutoTuck()
                 val dx = (event.rawX - downX).toInt()
                 val dy = (event.rawY - downY).toInt()
                 val wasMoved = moved
@@ -518,6 +581,8 @@ class SmartSidebarOverlayManager(
                 } else if (event.actionMasked == MotionEvent.ACTION_UP && longPressFired) {
                     Log.i(TAG, "ACTION_UP_DECISION rejected_long_press")
                 }
+                // Touch ended: tuck back to a half-peek after 4s idle.
+                scheduleAutoTuck()
                 return true
             }
         }
@@ -643,6 +708,8 @@ class SmartSidebarOverlayManager(
         private const val DEV_VISUAL_TRIAL_ENABLED = false
         /** Delay before the expand menu closes after a mode-toggle tap. */
         private const val MODE_TOGGLE_DISMISS_DELAY_MS = 2000L
+        /** No-touch idle time before the sidebar tucks to a half-peek. */
+        private const val AUTO_TUCK_DELAY_MS = 4000L
         private const val TAB_WIDTH_DP = 36
         /**
          * Invisible inner touch padding when edge-docked.

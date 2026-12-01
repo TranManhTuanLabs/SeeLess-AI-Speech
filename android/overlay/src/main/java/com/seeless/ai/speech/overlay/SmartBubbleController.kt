@@ -137,9 +137,9 @@ class SmartBubbleController(
         Log.i(TAG, "LONG_PRESS_MENU")
         val host = overlay
         if (host is SmartSidebarOverlayManager) {
-            // Menu Capture row does the opposite of the tap mode (fixed at
-            // menu-open time, so its label and its action always agree).
-            val fastRead = isFastReadMode()
+            // Menu Capture row does the opposite of the tap mode; the mode is
+            // re-read on every tap, so the row's label and action follow a
+            // toggle inside the open menu at once (no 2nd menu open needed).
             host.showExpandedMenu(
                 onReplay = {
                     scope.launch {
@@ -152,12 +152,13 @@ class SmartBubbleController(
                     Log.i(TAG, "CAPTURE_MENU_TAP")
                     Log.i(TAG, "CAPTURE_CLIPBOARD_COMMAND source=menu")
                     scope.launch {
-                        val ok = if (fastRead) {
+                        // Opposite of the tap mode, read live (not frozen).
+                        val ok = if (isFastReadMode()) {
                             onCaptureClipboardNow?.invoke() == true
                         } else {
                             onCaptureForFastRead?.invoke() == true
                         }
-                        Log.i(TAG, "MENU_CAPTURE ok=$ok fastRead=$fastRead")
+                        Log.i(TAG, "MENU_CAPTURE ok=$ok fastRead=${isFastReadMode()}")
                         refresh()
                     }
                 },
@@ -179,11 +180,14 @@ class SmartBubbleController(
                 },
                 bubbleModeLabel = bubbleModeLabel(),
                 onToggleBubbleMode = onToggleBubbleMode,
+                isFastReadMode = isFastReadMode,
                 // Opposite of the tap: Fast Read mode → Speak, Speak mode → Fast Read.
-                captureRowTitle = if (fastRead) {
-                    "🔊 Capture Clipboard Now"
-                } else {
-                    "📖 Capture Clipboard to Read"
+                captureTitleForMode = { fastRead ->
+                    if (fastRead) {
+                        "🔊 Capture Clipboard to Speak"
+                    } else {
+                        "📖 Capture Clipboard to Read"
+                    }
                 },
             )
         } else {
