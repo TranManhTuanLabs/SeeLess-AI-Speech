@@ -12,9 +12,10 @@
   `LifecycleRegistry` / `ViewModelStore` / `SavedStateRegistryController`);
   `LiteReaderOverlayManager` attaches it to the `ComposeView` before
   `addView` (create → start → resume) and tears it down in `hide()`
-  (pause → stop → destroy). No new dependency: all three owners come
-  from `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
-  (via `activity-compose`). Bubble overlays are plain Views, unaffected.
+  (pause → stop → destroy). The three owners come from
+  `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
+  (declared as direct `:app` dependencies — see Correction 2 below).
+  Bubble overlays are plain Views, unaffected.
 - **Tests:** `OverlayLifecycleOwnerTest` (JVM: INITIALIZED → RESUMED,
   destroy → DESTROYED, registry restored); `:app` gains
   `testImplementation("junit:junit:4.13.2")` like `:reader`.
@@ -24,6 +25,14 @@
   Build #27 still red (exit 1) on the corrected push — the failing step
   log is needed to identify the remaining error (job logs unreadable
   from the agent VM).
+- **Correction 2:** Tests #26 + Build #27 failed at
+  `:app:compileDebugKotlin` — `Unresolved reference` for the three
+  `ViewTree*` owner classes in `LiteReaderOverlayManager`. The classes
+  live in `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
+  (checked against the official AndroidX API surface files), but the
+  transitive copies are not on `:app`'s compile classpath, so `:app`
+  now declares all three directly (`lifecycle` 2.8.7,
+  `savedstate` 1.2.1 — the version `activity` 1.9.3 itself uses).
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
