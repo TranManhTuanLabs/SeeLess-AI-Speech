@@ -116,6 +116,17 @@
   main app uses `ViewTreeLifecycleOwner` normally, so the classes
   are in the APK and reflection finds them. The DIAG-FILES hook is
   removed in the same commit. Awaiting CI.
+- **Correction 10:** Build #38 green (reflection workaround compiled —
+  the 6 `Unresolved reference` errors are gone) but Tests #37 (run
+  46625036649) failed on exactly 2 tests, both in
+  `OverlayLifecycleOwnerTest` (`startsInitialized_thenMovesToResumed`,
+  `destroyMovesToDestroyed`): both fail at the constructor —
+  `LifecycleRegistry.addObserver` enforces the main thread via
+  `ArchTaskExecutor`, which calls `Looper.getMainLooper()`, a stub that
+  throws on plain JVM unit tests. Fix (test-only, main code untouched):
+  `OverlayLifecycleOwnerTest` now uses `InstantTaskExecutorRule` from
+  `androidx.arch.core:core-testing:2.2.0` (`testImplementation` only).
+  Awaiting CI.
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;

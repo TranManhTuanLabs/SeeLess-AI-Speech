@@ -85,4 +85,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
     testImplementation("junit:junit:4.13.2")
+    // InstantTaskExecutorRule: LifecycleRegistry needs a main thread,
+    // which plain JVM unit tests don't have (Looper is a stub).
+    testImplementation("androidx.arch.core:core-testing:2.2.0")
 }

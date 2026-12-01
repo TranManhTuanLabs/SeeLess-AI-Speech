@@ -1,14 +1,19 @@
 package com.seeless.ai.speech.ui.lite
 
+import androidx.arch.core.executor.testing.InstantTaskExecutorRule
 import androidx.lifecycle.Lifecycle
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
 
-// State machine of the overlay lifecycle owner (JVM test: all three
-// owners are pure androidx classes, no Activity or View needed).
+// State machine of the overlay lifecycle owner (JVM test: LifecycleRegistry
+// needs a main thread, so InstantTaskExecutorRule provides one).
 class OverlayLifecycleOwnerTest {
+
+    @get:Rule
+    val instantTaskExecutorRule = InstantTaskExecutorRule()
 
     @Test
     fun startsInitialized_thenMovesToResumed() {
