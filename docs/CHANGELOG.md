@@ -40,6 +40,10 @@
   expand-menu toggle row first ("Smart Bubble For: Speak / Fast Read",
   label flips in place, menu closes after ~2s) — same `bubbleMode`
   setting as Settings
+- **Fix:** `ReaderViewModel` `combine` gets explicit type arguments — the
+  compiler could not infer the 6-flow overload (fell back to the vararg
+  form; `Tests` #19 / `Build` #20 red, all 59 errors in that one file,
+  pre-existing since #17/#18 alongside the `WordPlayer` error)
 - **Not merged, not device-tested.** Branch needs rebase onto new main
   (timer removal) + CI green + live test.
 

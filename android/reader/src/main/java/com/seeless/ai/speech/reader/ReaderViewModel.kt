@@ -69,7 +69,9 @@ class ReaderViewModel(
     /** Fires when the last unit has been read (Lite auto-hides on this). */
     val finished: SharedFlow<Unit> = player.finished
 
-    val uiState: StateFlow<ReaderUiState> = combine(
+    // Explicit type arguments: the compiler cannot infer the 6-flow combine
+    // overload on its own (it falls back to the vararg form and fails).
+    val uiState: StateFlow<ReaderUiState> = combine<RsvpEngine.RsvpDocument?, Int, Boolean, Boolean, Boolean, ReaderSettings, ReaderUiState>(
         _document,
         player.currentWordIndex,
         player.isPlaying,
