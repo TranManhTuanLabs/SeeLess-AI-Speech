@@ -52,7 +52,14 @@
   cleared the pending list so `completeSpeak(1)` indexed out of range
   (defers now kept, only cancelled); players are created in
   `backgroundScope` so the 3 never-ending collectors don't fail `runTest`
-  (`UncompletedCoroutinesError`)
+  (`UncompletedCoroutinesError`). The `backgroundScope` part was wrong:
+  the player's collectors/speak jobs never ran in `backgroundScope`, so
+  all 11 `WordPlayerTest` bodies failed (`Tests` #22, `AssertionError` +
+  `IndexOutOfBoundsException` — word index never advanced, speak never
+  called). Reverted to the test scope; the player now owns its collector
+  jobs and exposes `close()`, which the tests call at the end of each
+  body (`DefaultWordPlayer` only — production cleanup still rides on the
+  ViewModel scope)
 - **Not merged, not device-tested.** Branch needs rebase onto new main
   (timer removal) + CI green + live test.
 

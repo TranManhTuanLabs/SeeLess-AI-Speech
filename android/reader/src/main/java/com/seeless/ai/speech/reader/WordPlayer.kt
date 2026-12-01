@@ -46,10 +46,17 @@ class DefaultWordPlayer(
     private var rangeSeenInPhrase = false
     private var phraseModeLatched = false
 
-    init {
-        scope.launch { clock.ticks.collect { onTick() } }
-        scope.launch { speaker.speechEnded.collect { onSpeechEnded(it) } }
-        scope.launch { speaker.rangeStarts.collect { onRangeStart(it) } }
+    // Background collectors, owned by the player so close() can release them.
+    private val collectorJobs: List<Job> = listOf(
+        scope.launch { clock.ticks.collect { onTick() } },
+        scope.launch { speaker.speechEnded.collect { onSpeechEnded(it) } },
+        scope.launch { speaker.rangeStarts.collect { onRangeStart(it) } },
+    )
+
+    // Release the player's background work (collectors + in-flight speak).
+    fun close() {
+        collectorJobs.forEach { it.cancel() }
+        stopPacing()
     }
 
     override fun load(input: WordPlayerInput) {
