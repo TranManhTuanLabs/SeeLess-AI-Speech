@@ -1,5 +1,24 @@
 ## Unreleased — branch `feature/rsvp-lite-overlay` (Fast Read, in progress)
 
+### Lite overlay crash fix (2026-12-01)
+- **Fix:** Lite overlay crashed on open (`IllegalStateException:
+  ViewTreeLifecycleOwner not found from ComposeView`) — 5 identical
+  crashes on the device (logcat 2026-12-01 12:36–13:36), both launch paths
+  (Read tab button + bubble tap). Cause: the `ComposeView` was added to
+  `WindowManager` (`TYPE_APPLICATION_OVERLAY`) with no `LifecycleOwner`
+  in the view tree, so Compose could not create its recomposer at attach.
+- **Fix:** new `OverlayLifecycleOwner` (`LifecycleOwner` +
+  `ViewModelStoreOwner` + `SavedStateRegistryOwner`, backed by
+  `LifecycleRegistry` / `ViewModelStore` / `SavedStateRegistryController`);
+  `LiteReaderOverlayManager` attaches it to the `ComposeView` before
+  `addView` (create → start → resume) and tears it down in `hide()`
+  (pause → stop → destroy). No new dependency: all three owners come
+  from `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
+  (via `activity-compose`). Bubble overlays are plain Views, unaffected.
+- **Tests:** `OverlayLifecycleOwnerTest` (JVM: INITIALIZED → RESUMED,
+  destroy → DESTROYED, registry restored); `:app` gains
+  `testImplementation("junit:junit:4.13.2")` like `:reader`.
+
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;
   branch Build artifact is `SeeLess-Android-<run>-branch`

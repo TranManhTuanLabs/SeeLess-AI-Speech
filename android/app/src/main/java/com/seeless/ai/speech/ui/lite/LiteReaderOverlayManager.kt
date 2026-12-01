@@ -8,6 +8,9 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.ViewTreeLifecycleOwner
+import androidx.lifecycle.ViewTreeViewModelStoreOwner
+import androidx.savedstate.ViewTreeSavedStateRegistryOwner
 import com.seeless.ai.speech.overlay.OverlayPermission
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.WordPlayerSpeaker
@@ -36,6 +39,7 @@ class LiteReaderOverlayManager(
 
     private var panelView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var panelLifecycleOwner: OverlayLifecycleOwner? = null
 
     val isVisible: Boolean get() = panelView != null
 
@@ -70,7 +74,13 @@ class LiteReaderOverlayManager(
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT,
         ).apply { gravity = Gravity.CENTER }
+        val owner = OverlayLifecycleOwner()
         val view = ComposeView(context).apply {
+            // Compose in an overlay window has no Activity owner: attach a
+            // manager-owned lifecycle before the view attaches, or it crashes.
+            ViewTreeLifecycleOwner.set(this, owner)
+            ViewTreeViewModelStoreOwner.set(this, owner)
+            ViewTreeSavedStateRegistryOwner.set(this, owner)
             setContent {
                 SeeLessTheme {
                     LiteReaderPanel(
@@ -81,14 +91,19 @@ class LiteReaderOverlayManager(
                 }
             }
         }
+        owner.onCreate()
         try {
             windowManager.addView(view, params)
         } catch (t: Throwable) {
             Log.w(TAG, "addView failed: ${t.message}")
+            owner.onDestroy()
             return
         }
         panelView = view
         layoutParams = params
+        panelLifecycleOwner = owner
+        owner.onStart()
+        owner.onResume()
         // Bubble tap in Fast Read mode: read aloud at once, like Speak.
         if (autoPlay) startReadingAloud()
     }
@@ -107,6 +122,13 @@ class LiteReaderOverlayManager(
             windowManager.removeView(view)
         } catch (_: Throwable) {
         }
+        // Panel gone: tear the owner down (recomposer stops with it).
+        panelLifecycleOwner?.let {
+            it.onPause()
+            it.onStop()
+            it.onDestroy()
+        }
+        panelLifecycleOwner = null
         panelView = null
         layoutParams = null
     }

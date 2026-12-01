@@ -74,6 +74,14 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   (`TokenIndexMap` / `WordPlayer` / `RsvpEngine`, steps 1–5) + SwiftRead
   report patterns only (MAX_WPM 450, chunk 1–6, 1 interface + 2 drivers,
   shared `currentTokenIdx`). No APK code copied.
+- **Lite overlay lifecycle (crash fix 2026-12-01):** the `ComposeView`
+  lives in a `WindowManager` overlay window with no Activity, so Compose
+  finds no `LifecycleOwner` and crashes at attach
+  (`ViewTreeLifecycleOwner not found`). `LiteReaderOverlayManager`
+  attaches a manager-owned `OverlayLifecycleOwner` (Lifecycle +
+  ViewModelStore + SavedStateRegistry owners) before `addView` and
+  tears it down in `hide()`. Bubble overlays are plain Views and need
+  no owner.
 
 ## 4. Progress (per step, one commit each)
 
@@ -89,6 +97,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 8. Tests | `test(reader): add unit tests for engine, token map and player` | Unit tests for `:reader` |
 | 9. Bubble wiring | `feat(bubble): wire Fast Read tap + menu mode toggle to Lite overlay` | Tap branches on `bubbleMode`; Fast Read tap captures via the focused activity (`EXTRA_OPEN_LITE_READER`) and opens Lite — no Speak, no main app; menu toggle row first, label flips in place, menu closes after ~2s; same `bubbleMode` setting as Settings |
 | 10. Tap-to-read + inverted Capture | `feat(reader): tap-to-read auto-play + inverted Capture menu row` | Fast Read tap auto-plays with speech on (`show(..., autoPlay)`); menu Capture row does the opposite of the tap mode, label names the action |
+| 11. Lite crash fix | `fix(reader): attach a manager-owned lifecycle to the Lite overlay ComposeView` | `OverlayLifecycleOwner` (Lifecycle + ViewModelStore + SavedStateRegistry owners) attached before `addView`, torn down in `hide()` — fixes the `ViewTreeLifecycleOwner not found` crash on open (logcat, 5 identical crashes 2026-12-01) |
 
 ## 5. Non-goals
 

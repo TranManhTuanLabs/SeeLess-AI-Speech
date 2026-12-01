@@ -15,7 +15,10 @@
 `feature/**` + `-branch` artifact) and step 2 (`:reader` module +
 `RsvpEngine` + `TokenIndexMap`) are done on the branch; bubble wiring is
 blocked until the parent finishes the main-side IdleReadyTimeout removal +
-bubble-retract fix. Nothing in this section is merged or device-tested yet.
+bubble-retract fix. Lite overlay crash on open is fixed on the branch
+(`OverlayLifecycleOwner`, logcat 2026-12-01: 5 identical
+`ViewTreeLifecycleOwner not found` crashes); awaiting CI + device re-test.
+Nothing in this section is merged or device-tested yet.
 
 ---
 
