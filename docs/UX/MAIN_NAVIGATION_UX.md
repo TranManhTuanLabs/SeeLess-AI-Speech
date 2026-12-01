@@ -23,8 +23,9 @@ Bottom navigation (current preferred direction):
 | Destination | Purpose |
 |-------------|---------|
 | **Home** | Lightweight entry, status, guidance |
+| **Read** | RSVP reader (Read Full) — in-app reading + listening |
 | **Speak** | Manual text input / paste / speak |
-| **Voice** | Voice and speech engine related selection |
+| **Voices** | Voice and speech engine related selection |
 | **Settings** | App configuration |
 
 Optional future slot: Other / Future features — only when a real feature earns a destination.
@@ -50,6 +51,11 @@ Final structure may evolve after usability review; documentation uses this prefe
 - Unselected: quieter treatment
 - No heavy animation required; clarity over spectacle
 - Icons follow ICON_GUIDELINE
+- Form: one floating capsule layer overlaid on content (not a standard
+  bottom bar); selected item is a `secondaryContainer` pill with icon
+  above label, unselected items show icon + label in `onSurfaceVariant`
+- Pager swipe is off on the Read tab — its own left/right gestures move
+  between sentences; the bottom nav still switches tabs
 
 ---
 
@@ -58,7 +64,8 @@ Final structure may evolve after usability review; documentation uses this prefe
 - Opening the main app does not require dismissing an active speech session
 - Bubble visibility follows its own contextual rules (see SMART_BUBBLE_UX_SPEC)
 - User may configure Bubble-related preferences in Settings without making Bubble permanently visible
-- Navigating between Home / Speak / Voice / Settings does not redefine ActiveText by itself
+- Navigating between Home / Read / Speak / Voices / Settings does not redefine ActiveText by itself
+- The Read tab is the in-app reader (Read Full); its top row shows the Active text (1 line, ellipsis) + icon-only Refresh / Open Lite / gear. Full button spec: `docs/FEATURES/READER_SPEC.md`
 
 ---
 

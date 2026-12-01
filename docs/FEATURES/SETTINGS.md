@@ -15,6 +15,7 @@
 | speech_rate / pitch / volume | 1.0 | Yes | TTS options |
 | voice_vi_name / voice_en_name | empty | Yes | Experiment ON only |
 | voice_experiment_enabled | **false** | Yes | Manual voice UI |
+| bubble_mode | `speak` | Yes (`bubble_mode`) | Bubble tap mode + menu first row + Settings "Use Bubble For" (Speak / Fast Read) |
 | bubble_sidebar_preset | blue | Yes | Appearance |
 | bubble_sidebar_opacity / auto_rotate / interval | — | Yes | Appearance |
 | dev_paid_features_enabled / dev_test_plan | off / free | Yes | DEV entitlement only |
@@ -25,6 +26,16 @@
 |------|---------|---------|
 | SHOW_INCOMPLETE_AI_MENU | true | Translate/Summarize menu visibility |
 | DEV_VISUAL_TRIAL_ENABLED | false | DEV color A/B |
+
+## Reader settings (NOT in this table — in-memory only)
+
+Speed (50–2000 WPM, default 236), font size (14–72sp, default 28sp),
+words per slide (1–6, default 1), style (RSVP Focus / Basic), around-text
+(off), Reader speaker (off) live in one shared `ReaderSettingsStore`
+(Lite + Read Full see the same values) and are **not persisted** across
+app restarts. They are set from the shared reader settings panel (gear in
+the Lite topbar / Read tab top row), not from the Settings tab. Full spec:
+`docs/FEATURES/READER_SPEC.md`.
 
 ## Themes (official lock — HomeUX-PureDark)
 

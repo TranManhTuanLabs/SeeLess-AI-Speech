@@ -61,8 +61,11 @@ Bubble appears when there is relevant ActiveText / speech context.
 Bubble hides when:
 
 - user dismisses (if affordance exists), or
-- 8 minutes of inactivity in **Idle / Ready**, or
 - session ends and product rules release the context
+
+There is no inactivity auto-hide (the 8-minute `IdleReadyTimeout` was
+deleted 2026-12-01). After 3s with no touch the sidebar tucks to a
+half-peek instead — still visible + tappable.
 
 Exact ActiveText release conditions are owned by product rules / state machine documents.
 
@@ -76,9 +79,9 @@ Playback may continue after Bubble is hidden.
 |----------|----------------|
 | Hidden | Not on screen |
 | Appearing | Transitioning into view |
-| Floating | Visible, ready for primary tap (usually Speak) |
-| Docked (while playback Playing) | Speech active; Bubble docked; **primary tap = Capture Clipboard Now → Speak new text** |
-| Docked while Paused | Paused; docked; **primary tap = Capture Clipboard Now → Speak** (not Resume) |
+| Floating | Visible, ready for primary tap (Speak or Fast Read, per bubble mode) |
+| Docked (while playback Playing) | Speech active; Bubble docked; **primary tap = fresh capture, per bubble mode** (Speak: Capture → Speak new text; Fast Read: open Read Lite) |
+| Docked while Paused | Paused; docked; **primary tap = fresh capture, per bubble mode** (not Resume) |
 | Idle / Ready | Speech finished; Replay available |
 | Features Menu open | Long-press expansion |
 
@@ -91,10 +94,10 @@ Exact transition table: state machine document.
 ### Single Tap
 | Current situation | Result |
 |-------------------|--------|
-| Floating / EdgeIdle | Capture Clipboard Now → ActiveText → Speak from beginning |
-| Docked while Playing | Same primary tap (capture+speak); Pause via playback controls |
-| Docked while Paused | Same primary tap (capture+speak); Resume via playback controls |
-| Idle / Ready | Replay current ActiveText |
+| Floating / EdgeIdle | Fresh capture, per bubble mode: Speak mode → Capture Clipboard Now → ActiveText → Speak from beginning; Fast Read mode → focused capture → open Read Lite (auto-play) |
+| Docked while Playing | Same primary tap (fresh capture, per mode); Pause via playback controls |
+| Docked while Paused | Same primary tap (fresh capture, per mode); Resume via playback controls |
+| Idle / Ready | Same primary tap (fresh capture, per mode); Replay is a menu item, not the tap |
 
 ### Long Press
 → Open Features Menu (contextual actions on ActiveText)
@@ -123,11 +126,11 @@ Docked visual treatment follows Design System (minimal footprint, clear control)
 After speech completes:
 
 - Enter Idle / Ready
-- Replay remains available
-- **8-minute** inactivity timer starts
-- Timer resets on interaction
-- Timer is suspended while Playing / Paused
-- On timeout → Hidden; ActiveText may be released per product rules
+- Replay remains available (menu item)
+- **No auto-hide timer** — the 8-minute `IdleReadyTimeout` was deleted
+  (2026-12-01); the bubble does not hide on its own. After 3s with no
+  touch the sidebar tucks to a half-peek at the edge instead (still
+  visible + tappable) — a tuck, not a hide.
 
 ---
 
@@ -135,17 +138,18 @@ After speech completes:
 
 Long press opens expand menu. **Current order:**
 
-1. **Capture Clipboard Now** — IMPLEMENTED (same as primary tap)
-2. **STOP** — IMPLEMENTED
-3. **Replay** — IMPLEMENTED
-4. **Translate + Speak** — PLACEHOLDER (`SHOW_INCOMPLETE_AI_MENU`)
-5. **Summarize + Speak** — PLACEHOLDER
-6. **Hide sidebar** — IMPLEMENTED
-7. **Open AI Speech** — IMPLEMENTED
+1. **Use Bubble For: Speak / Fast Read** — mode toggle, first row (same `bubble_mode` setting as Settings; tap flips the label in place, Capture row follows at once, menu closes ~2s later)
+2. **Capture row** — opposite of the tap mode: "📖 Read From Clipboard" in Speak mode, "🔊 Speak From Clipboard" in Fast Read mode
+3. **STOP** — IMPLEMENTED
+4. **Replay** — IMPLEMENTED
+5. **Translate + Speak** — PLACEHOLDER (`SHOW_INCOMPLETE_AI_MENU`)
+6. **Summarize + Speak** — PLACEHOLDER
+7. **Hide sidebar** — IMPLEMENTED
+8. **Open AI Speech** — IMPLEMENTED
 
-**Historical (not current):** menus that led with Replay only, or listed OCR + Speak / Explain + Speak / “Other future actions” as slots.
+**Historical (not current):** menus that led with Replay only, or listed OCR + Speak / Explain + Speak / “Other future actions” as slots; the old first row "Capture Clipboard Now" (same as the tap) was replaced by the mode toggle + opposite Capture row (round #2).
 
-Primary Bubble tap remains Capture → Speak. Placeholders must not claim runtime PASS. Do not reorder or delete slots.
+Primary Bubble tap is mode-dependent (Speak → Capture → Speak; Fast Read → open Read Lite and auto-play). Placeholders must not claim runtime PASS. Do not reorder or delete slots.
 
 
 ## 9. Relationship to Playback

@@ -46,7 +46,7 @@ ActiveText created
         ↓
 Smart Bubble appears (contextual)
         ↓
-User taps Speak
+User taps Bubble (Speak mode)
         ↓
 Speech starts via PlaybackController + SpeechProvider
         ↓
@@ -57,8 +57,10 @@ Playback continues independently
 User returns to original activity
         ↓
 Speech ends → Idle / Ready (Replay available)
-        ↓
-8 min inactivity → Bubble hides; ActiveText may be released
+
+Fast Read mode: the same tap opens the Read Lite panel instead and
+auto-plays there (speaker OFF = silent WPM pacing, ON = voice); the main
+app never opens. See `docs/FEATURES/READER_SPEC.md` §3 (F2).
 ```
 
 This loop is the primary experience. The Main App supports configuration, manual entry, voice selection, and settings; it is not required for the core copy → speak path.
@@ -70,6 +72,8 @@ This loop is the primary experience. The Main App supports configuration, manual
 | Surface | Role |
 |---------|------|
 | **Smart Bubble** | Primary contextual action surface after capture |
+| **Read Lite** | RSVP reader panel floating over other apps (Fast Read mode) |
+| **Read Full** | RSVP reader in the main app (Read tab) |
 | **Main App** | Configuration, manual speak, voice, settings |
 | **System media / notification** | Standard playback controls via MediaSession |
 | **Accessibility Shortcut** (future phase) | Narrow system entry: speak clipboard |
@@ -84,7 +88,8 @@ External entry points (Share, ProcessText, future Accessibility Shortcut, etc.) 
 
 - ActiveText is the **current contextual text**, not a library.
 - There is **no History**, **no Saved Text**, **no Text Library** in the core product.
-- ActiveText enables Speak and future contextual actions (Translate + Speak, Summarize + Speak, …).
+- ActiveText enables Speak, Fast Read (Read Lite / Read Full) and future
+  contextual actions (Translate + Speak, Summarize + Speak, …).
 - When the relevant session ends or timeout occurs, ActiveText may be released.
 - A new capture creates a new contextual session.
 
@@ -95,10 +100,10 @@ External entry points (Share, ProcessText, future Accessibility Shortcut, etc.) 
 - Temporary and contextual
 - Appears when there is relevant ActiveText / speech context
 - Feature ON ≠ always visible
-- Floating → tap Speak → Docked while playing
+- Floating → tap (Speak mode: Speak; Fast Read mode: open Read Lite) → Docked while playing
 - Idle / Ready after speech ends (Replay)
 - Long-press → Features Menu
-- 8-minute inactivity in Idle / Ready → Hidden
+- No auto-hide timer (the 8-minute `IdleReadyTimeout` was deleted 2026-12-01); after 3s idle the sidebar tucks to a half-peek instead (still visible + tappable)
 - Playback is independent of Bubble visibility
 
 Detailed interaction: `SMART_BUBBLE_UX_SPEC.md`  
@@ -112,8 +117,9 @@ Formal states: `STATE_MACHINE/SMART_BUBBLE_STATE.md`
 Bottom navigation:
 
 - **Home** — lightweight entry / status / guidance
+- **Read** — RSVP reader (Read Full); pager swipe is off on this tab (its own left/right gestures move between sentences)
 - **Speak** — manual text / paste / speak
-- **Voice** — voice & provider related selection
+- **Voices** — voice & provider related selection
 - **Settings** — configuration
 
 Navigation may evolve after usability review; this is the locked preferred direction for documentation.
@@ -162,19 +168,20 @@ Settings must not imply that future-phase features are already shipped.
 
 ## 11. Expand Features Menu (UX — 0.9.12)
 
-Long-press menu order (source-locked):
+Long-press menu order (source-locked, see `docs/FEATURES/READER_SPEC.md` §3 F9):
 
-1. Capture Clipboard Now (IMPLEMENTED)
-2. STOP (IMPLEMENTED)
-3. Replay (IMPLEMENTED)
-4. Translate + Speak (PLACEHOLDER)
-5. Summarize + Speak (PLACEHOLDER)
-6. Hide sidebar (IMPLEMENTED)
-7. Open AI Speech (IMPLEMENTED)
+1. Use Bubble For: Speak / Fast Read (mode toggle — first row; flips the shared `bubble_mode` setting, Capture row follows at once, menu closes ~2s later)
+2. Capture row — opposite of the tap mode: "📖 Read From Clipboard" in Speak mode, "🔊 Speak From Clipboard" in Fast Read mode
+3. STOP
+4. Replay
+5. Translate + Speak (PLACEHOLDER)
+6. Summarize + Speak (PLACEHOLDER)
+7. Hide sidebar
+8. Open AI Speech
 
 **Historical:** OCR + Speak / Explain + Speak were early roadmap ideas — **not** current menu slots.
 
-Primary tap = Capture → Speak (not Pause/Resume). Actions use ActiveText; not a text library. AI text actions still go through SpeechProvider + PlaybackController when implemented.
+Primary tap is mode-dependent (Speak mode → Capture → Speak; Fast Read mode → open Read Lite and auto-play) — never Pause/Resume. Actions use ActiveText; not a text library. AI text actions still go through SpeechProvider + PlaybackController when implemented.
 
 ---
 
@@ -200,15 +207,15 @@ Clipboard / Share / ProcessText / (future OCR)
               ↓
         Smart Bubble  ←→  Features Menu
               ↓
-     Action (Speak / AI→text→Speak)
+     Action (Speak / Fast Read → Read Lite)
               ↓
-      PlaybackController
+      PlaybackController / Reader (WordPlayer)
               ↓
        SpeechProvider
               ↓
     Audio + MediaSession + System UI
 
-Main App (Home / Speak / Voice / Settings)
+Main App (Home / Read / Speak / Voices / Settings)
     supports configuration and alternate entry
     does not replace the contextual Bubble loop
 ```

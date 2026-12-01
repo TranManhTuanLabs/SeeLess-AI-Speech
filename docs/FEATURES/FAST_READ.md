@@ -2,7 +2,7 @@
 
 **Status:** merged to main (PR #1, `7b3c9dd`, 2026-12-01); improvements in progress on branch `feature/lite-overlay-improvements`.
 **Owner decisions:** Manh (frame approved 2026-12-01; "cho thêm 2 style hiện có vào luôn", test build next morning).
-**Related:** `docs/TASK_QUEUE.md` (Fast Read section) · `docs/PROJECT_STATE.md` (branch work) · `CHANGELOG.md` · `docs/STATE_MACHINE/SPEECH_SESSION_STATE.md` · `docs/CONTRACTS/PLAYBACK_CONTROLLER.md` · `docs/GIT-CI-BUILD-SETUP.md` (branch CI).
+**Related:** `docs/FEATURES/READER_SPEC.md` (button/flows/speaker/style spec) · `docs/TASK_QUEUE.md` (Fast Read section) · `docs/PROJECT_STATE.md` (branch work) · `CHANGELOG.md` · `docs/STATE_MACHINE/SPEECH_SESSION_STATE.md` · `docs/CONTRACTS/PLAYBACK_CONTROLLER.md` · `docs/GIT-CI-BUILD-SETUP.md` (branch CI).
 
 ---
 
@@ -69,8 +69,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   centred, ORP pivot) and Style 2 **Basic Reading** (full-page scroll, whole
   text). Switchable inside the reader.
 - **Tap in Fast Read mode reads aloud at once** (Manh 2026-12-01): Lite
-  opens with speech on and starts reading, parity with Speak (tap speaks
-  at once). The Read tab "Open Lite overlay" icon still opens paused.
+  opens and auto-plays, parity with Speak (tap speaks at once) — honouring
+  the stored Reader speaker value (round #3: OFF = silent WPM pacing, ON
+  = voice; auto-play never forces the speaker on). The Read tab "Open Lite
+  overlay" icon still opens paused.
 - **Expand-menu Capture row does the opposite of the tap mode** (Manh
   2026-12-01): Speak mode → the row does Fast Read, Fast Read mode → the
   row does Speak; the row's label always names the action it will do.
@@ -92,13 +94,15 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   separate value.
 - **Control row order (round #2):** [Speed chip][Style chip][Play]
   [Speaker] — Play and the Style picker swapped positions. Read tab top
-  buttons are icon-only (Reload, Open Lite).
+  buttons are icon-only (Reload, Open Lite, gear).
 - **System Back exits Lite (round #2):** Back (and swipe back) hides the
   Lite panel like X, from the reader and from its settings. Home does NOT
   (no reliable system signal — see §3).
-- **Pre-release file name:** `SeeLess-AI-Speech-preview-<run>.apk`
-  (tag `v<version>-preview-<run>`); release keeps
-  `SeeLess-AI-Speech-<version>.apk`.
+- **Pre-release file name:** `SeeLess-AI-Speech-<run>.apk`
+  (tag `v<version>-<run>`, no "preview" in the tag — the run number
+  marks it a preview, like Windows `v0.1.4.<run>`); saved builds use
+  tag `v<version>-<run>-saved` (kept, never deleted by cleanup);
+  release keeps `SeeLess-AI-Speech-<version>.apk`.
 
 ## 3. Architecture
 
@@ -182,7 +186,7 @@ Settled names (use these everywhere — code, docs, UI):
 | **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused swipe scrolls. |
 | **Around-text** | "Show surrounding text" toggle: paused Focus shows ±150 words around the slide; playing Focus shows ≤20 words above/below the chunk. |
 | **Tap-to-line** | Tap a line (Basic) or the centre (Focus) selects it — highlight + orange bar, play starts from its first word. |
-| **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Style switch turns it off (re-enable to resume with voice). |
+| **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Default OFF, in-memory only. Style switch never changes it and auto-play never forces it on (round #3). Full spec: `docs/FEATURES/READER_SPEC.md` §4. |
 | **Lite panel theme** | The Lite panel's current theme is the settled design (do not keep revising it as a draft). Future maybe (Manh 2026-12-02, NOT implemented, may never be done): Lite may later follow light mode / light theme; its current colors are the dark theme's. |
 
 One engine drives both surfaces: `:reader` (`RsvpEngine` +
