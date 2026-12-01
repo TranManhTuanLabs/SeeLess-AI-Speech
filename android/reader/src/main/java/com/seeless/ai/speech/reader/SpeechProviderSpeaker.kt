@@ -17,8 +17,11 @@ import kotlinx.coroutines.flow.asSharedFlow
 // fires onRangeStart) arrives on rangeStarts with the caller-owned id.
 // Phrases are short (<=20 words), far under the provider's chunk limit,
 // so one speak() call is one utterance and onDone means "phrase ended".
+// Provider is resolved lazily at each call (supplier, not a captured
+// instance): the live provider is bound after TTS discovery, so a speaker
+// built at app start must not keep the empty startup provider.
 class SpeechProviderSpeaker(
-    private val provider: SpeechProvider,
+    private val provider: () -> SpeechProvider,
 ) : WordPlayerSpeaker {
 
     private val _speechEnded = MutableSharedFlow<String>(extraBufferCapacity = 1)
@@ -54,7 +57,7 @@ class SpeechProviderSpeaker(
         }
         _isSpeaking.value = true
         try {
-            val queued = provider.speak(
+            val queued = provider().speak(
                 text,
                 SpeakOptions(speechRate = speechRate, languageTag = languageTag),
                 listener,
@@ -62,7 +65,7 @@ class SpeechProviderSpeaker(
             if (queued is DomainResult.Err) return false
             return done.await()
         } catch (e: CancellationException) {
-            provider.stop()
+            provider().stop()
             throw e
         } finally {
             _isSpeaking.value = false
@@ -70,7 +73,7 @@ class SpeechProviderSpeaker(
     }
 
     override fun stop() {
-        provider.stop()
+        provider().stop()
         _isSpeaking.value = false
     }
 }

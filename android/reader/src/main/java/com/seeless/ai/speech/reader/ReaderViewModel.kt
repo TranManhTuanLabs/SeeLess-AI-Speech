@@ -32,6 +32,10 @@ data class ReaderUiState(
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
     val fontSizeSp: Float = 28f,
     val pauseContext: RsvpEngine.RsvpContext? = null,
+    /** Line the user tapped (paused only); play starts from its first word. */
+    val selectedLineIndex: Int? = null,
+    /** Show the words around the current slide while paused. */
+    val showContext: Boolean = false,
 ) {
     companion object {
         val EMPTY = ReaderUiState()
@@ -43,6 +47,8 @@ data class ReaderSettings(
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
     val style: ReaderStyle = ReaderStyle.Focus,
     val fontSizeSp: Float = 28f,
+    /** Pause view shows the words around the current slide (Focus only). */
+    val showContext: Boolean = false,
 )
 
 // One ViewModel for both reader surfaces (Lite overlay panel + Read tab).
@@ -59,6 +65,10 @@ class ReaderViewModel(
     val settings: StateFlow<ReaderSettings> = _settings.asStateFlow()
 
     private val _document = MutableStateFlow<RsvpEngine.RsvpDocument?>(null)
+
+    // Line the user tapped; shown only while paused (playing follows the
+    // current line). Cleared on play, load, and sentence seeks.
+    private val _selectedLine = MutableStateFlow<Int?>(null)
 
     private var rawText: String = ""
     private var languageTag: String? = null
@@ -87,9 +97,15 @@ class ReaderViewModel(
             player.speechEnabled,
         ) { word, playing, finished, speech -> PlayerState(word, playing, finished, speech) },
         _settings,
-    ) { doc, playerState, settings ->
+        _selectedLine,
+    ) { doc, playerState, settings, selectedLine ->
         if (doc == null || doc.totalWords == 0) {
-            ReaderUiState.EMPTY.copy(style = settings.style, wpm = settings.wpm)
+            ReaderUiState.EMPTY.copy(
+                style = settings.style,
+                wpm = settings.wpm,
+                fontSizeSp = settings.fontSizeSp,
+                showContext = settings.showContext,
+            )
         } else {
             val slideIndex = doc.map.slideIndexForWord(playerState.word)
             val slideRange = doc.map.slideRange(slideIndex)
@@ -127,6 +143,8 @@ class ReaderViewModel(
                 chunkSize = settings.chunkSize,
                 fontSizeSp = settings.fontSizeSp,
                 pauseContext = if (!playerState.playing) doc.context(slideIndex) else null,
+                selectedLineIndex = if (!playerState.playing) selectedLine else null,
+                showContext = settings.showContext,
             )
         }
     }.stateIn(scope, SharingStarted.Eagerly, ReaderUiState.EMPTY)
@@ -134,29 +152,55 @@ class ReaderViewModel(
     fun loadText(text: String, languageTag: String?) {
         rawText = text
         this.languageTag = languageTag
+        _selectedLine.value = null
         val settings = _settings.value
         val doc = RsvpEngine.build(text, settings.wpm, settings.chunkSize)
         _document.value = doc
         player.load(buildInput(doc))
     }
 
-    fun play() = player.play()
+    fun play() {
+        _selectedLine.value = null
+        player.play()
+    }
 
     fun pause() = player.pause()
 
     fun togglePlayPause() {
-        if (player.isPlaying.value) player.pause() else player.play()
+        if (player.isPlaying.value) player.pause() else play()
     }
 
     /** Stop reading and return to the first word (used by the Lite X button). */
     fun stop() {
+        _selectedLine.value = null
         player.pause()
         player.seekToWord(0)
     }
 
-    fun seekToNextSentence() = player.seekToNextSentence()
+    fun seekToNextSentence() {
+        _selectedLine.value = null
+        player.seekToNextSentence()
+    }
 
-    fun seekToPreviousSentence() = player.seekToPreviousSentence()
+    fun seekToPreviousSentence() {
+        _selectedLine.value = null
+        player.seekToPreviousSentence()
+    }
+
+    /** Tap a line: jump the pointer to its first word; play starts there. */
+    fun selectLine(lineIndex: Int) {
+        val doc = _document.value ?: return
+        val range = doc.map.lineRange(lineIndex)
+        if (range.wordCount <= 0) return
+        player.seekToWord(range.startWordIndex)
+        _selectedLine.value = lineIndex
+    }
+
+    /** Tap the centre (no line row hit): select the current line. */
+    fun selectCurrentLine() {
+        val doc = _document.value ?: return
+        selectLine(doc.map.lineIndexForWord(player.currentWordIndex.value))
+    }
 
     fun setSpeechEnabled(enabled: Boolean) = player.setSpeechEnabled(enabled)
 
@@ -186,6 +230,12 @@ class ReaderViewModel(
         val clamped = sizeSp.coerceIn(14f, 48f)
         if (_settings.value.fontSizeSp == clamped) return
         _settings.value = _settings.value.copy(fontSizeSp = clamped)
+    }
+
+    /** Pause view: whole text, or only the words around the current slide. */
+    fun setShowContext(show: Boolean) {
+        if (_settings.value.showContext == show) return
+        _settings.value = _settings.value.copy(showContext = show)
     }
 
     // Rebuild the document (new WPM/chunk/style) keeping the current word.

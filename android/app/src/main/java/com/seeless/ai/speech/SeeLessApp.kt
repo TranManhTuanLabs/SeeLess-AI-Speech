@@ -220,9 +220,11 @@ class SeeLessApp : Application() {
         smartBubbleController = bubbleController
         // Lite reader overlay (Fast Read): same provider as Speak, one voice
         // via onSpeechStarting; bubble launch wiring comes in a later step.
+        // Supplier, not the instance: the live provider is bound after TTS
+        // discovery, so Lite must resolve it at speak time, not at startup.
         liteReaderOverlay = LiteReaderOverlayManager(
             context = this,
-            speaker = SpeechProviderSpeaker(speechProvider),
+            speaker = SpeechProviderSpeaker { speechProvider },
             scope = appScope,
             onSpeechStarting = { playbackController.stop() },
         )
@@ -714,8 +716,9 @@ class SeeLessApp : Application() {
 
     /**
      * M1 primary Smart Bubble command:
-     * Capture Clipboard Now → ActiveText → Speak from beginning.
-     * Same pipeline for Bubble tap and Expanded → Capture Clipboard Now.
+     * Capture Clipboard to Speak → ActiveText → Speak from beginning.
+     * Tap and menu Capture share this pipeline but do opposite modes:
+     * tap does the current mode, menu Capture does the other one.
      * Returns false if clipboard could not be read or text unusable.
      */
     suspend fun captureClipboardNowAndSpeak(): Boolean {

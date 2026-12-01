@@ -1,6 +1,6 @@
 # Fast Read (RSVP) — feature doc
 
-**Status:** in progress on branch `feature/rsvp-lite-overlay` (base: `main` @ `89d1297`).
+**Status:** merged to main (PR #1, `7b3c9dd`, 2026-12-01); improvements in progress on branch `feature/lite-overlay-improvements`.
 **Owner decisions:** Manh (frame approved 2026-12-01; "cho thêm 2 style hiện có vào luôn", test build next morning).
 **Related:** `docs/TASK_QUEUE.md` (Fast Read section) · `docs/PROJECT_STATE.md` (branch work) · `CHANGELOG.md` · `docs/STATE_MACHINE/SPEECH_SESSION_STATE.md` · `docs/CONTRACTS/PLAYBACK_CONTROLLER.md` · `docs/GIT-CI-BUILD-SETUP.md` (branch CI).
 
@@ -23,10 +23,35 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 - **Lite panel:** centred floating panel (not full-screen), topbar + bottom
   bar for controls, X at top-right stops reading + exits. Reading finished →
   auto-hide Lite only, keep the Smart Bubble.
-- **Gestures (middle of the screen):** while reading, swipe up/down changes
-  font size, left/right goes to the previous/next sentence; when paused, the
-  full text shows and swipe up/down scrolls it; tap pauses/resumes. The panel
-  is dragged **only by its topbar**, so drag never fights reading gestures.
+- **Gestures (middle of the screen):** tap selects a line (highlight +
+  orange bar at its left start; play starts from the line's first word);
+  while reading, swipe up/down changes font size by 8sp, left/right goes
+  to the previous/next sentence; pinch (two fingers, playing or paused)
+  changes font size by finger-span ratio; when paused, the full text shows
+  and drags scroll it. The panel is dragged **only by its topbar**, so
+  drag never fights reading gestures.
+- **Settings panel (Lite):** the gear in the topbar swaps the reader for a
+  settings-only panel (speed, font size, chunk size, style, sound,
+  around-text); the reader hides entirely and is not interactable while
+  settings show. Later: two shells, translate left, read right (read
+  default) — the translate panel is deferred, no backend yet.
+- **Around text:** a settings toggle ("Hiện text xung quanh"), not a new
+  style — while paused in Focus it shows the words around the current
+  slide (±150 words) with the slide highlighted.
+- **Lite speaker:** the Lite overlay resolves the speech provider lazily
+  at speak time (supplier, not the startup instance) — the startup
+  provider has an empty resolver, so Lite was silent while the words
+  advanced on the WPM timer.
+- **Expand-menu Capture row follows the toggle at once** (Manh
+  2026-12-01): tapping "Smart Bubble For" flips the mode and the Capture
+  row's label AND action update immediately in the open menu — no 2nd
+  menu open. The mode name in the toggle row is orange + underlined.
+  Speak-mode label renamed to "Capture Clipboard to Speak" (symmetric
+  with "Capture Clipboard to Read").
+- **Smart Sidebar auto-tuck** (Manh 2026-12-01): 4s after the last touch,
+  the sidebar tucks back to a half-peek at the edge (still visible +
+  tappable). This is a tuck, NOT a hide — the 8-minute auto-hide stays
+  removed.
 - **Two styles** (both in): Style 1 **RSVP Focus** (default — one chunk
   centred, ORP pivot) and Style 2 **Basic Reading** (full-page scroll, whole
   text). Switchable inside the reader.
@@ -98,6 +123,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 | 9. Bubble wiring | `feat(bubble): wire Fast Read tap + menu mode toggle to Lite overlay` | Tap branches on `bubbleMode`; Fast Read tap captures via the focused activity (`EXTRA_OPEN_LITE_READER`) and opens Lite — no Speak, no main app; menu toggle row first, label flips in place, menu closes after ~2s; same `bubbleMode` setting as Settings |
 | 10. Tap-to-read + inverted Capture | `feat(reader): tap-to-read auto-play + inverted Capture menu row` | Fast Read tap auto-plays with speech on (`show(..., autoPlay)`); menu Capture row does the opposite of the tap mode, label names the action |
 | 11. Lite crash fix | `fix(reader): attach a manager-owned lifecycle to the Lite overlay ComposeView` | `OverlayLifecycleOwner` (Lifecycle + ViewModelStore + SavedStateRegistry owners) attached before `addView`, torn down in `hide()` — fixes the `ViewTreeLifecycleOwner not found` crash on open (logcat, 5 identical crashes 2026-12-01). Follow-up: the `ViewTree*` classes live in the `-android` artifacts (`lifecycle-runtime-android` / `lifecycle-viewmodel-android`) — the plain 2.8.7 artifacts are empty KMP shells, so `:app` depends on the `-android` ones directly. Follow-up: DIAG-CP (Tests #31) proved the resolved graph already contains all of them (87 components) — the fault is artifact/variant selection, not a missing dependency; `:app` now substitutes the facade modules with the `-android` artifacts for every path (direct + transitive) and the DIAG-CP hook is removed. Follow-up: Tests #32 + Build #33 still red with the same 6 errors on the substitution — 4 dependency approaches failed identically, so the cause is not the declarations; Gradle wrapper upgraded 8.9 -> 8.10.2 (newest fitting AGP 8.7.2 + Kotlin 2.0.21; Gradle 9.x needs AGP 9.x + Kotlin 2.2+). Follow-up: Tests #33 + Build #34 still red with the same 6 errors on Gradle 8.10.2 (log-verified) — toolchain theory dead; a temporary DIAG-FILES hook now prints the real artifact FILES on `:app`'s compile classpath (plus a zip check for the three `ViewTree*` classes), to be removed in the fix commit. Follow-up: Tests #34 (run 46616174124) red at script compilation — the first DIAG-FILES hook broke the build script itself (`artifactView` wrong receiver + `ZipFile` without an import); replaced with the simplest version (`configurations.getByName("debugCompileClasspath").files` + zip check with a proper `import` at the top), fully try/catch-guarded. Follow-up: Tests #35 (run 46620794505) — the simple `.files` resolution failed with `Could not resolve all files for configuration ':app:debugCompileClasspath'` (variant ambiguity, per official Gradle docs); hook v3 now uses the documented lenient artifactView (`isLenient = true` in Kotlin DSL). Follow-up: Tests #36 DIAG-FILES v3 verdict — the `-android` artifacts ARE on the compile classpath (47 files) and the zip check confirmed the three `ViewTree*` classes ARE in them, yet the compiler still cannot see them, so no dependency declaration will fix this. Workaround (flagged plainly): `LiteReaderOverlayManager` now calls the three `ViewTree*.set` methods via reflection (`Class.forName` + 2-parameter `set`, try/catch-guarded and logged); runtime is fine since the classes are in the APK. DIAG-FILES hook removed. Follow-up: Build #38 green (reflection compiled, 6 errors gone) but Tests #37 (run 46625036649) failed on exactly 2 `OverlayLifecycleOwnerTest` tests — the constructor throws because `LifecycleRegistry` needs a main thread and `Looper` is a stub on JVM unit tests. Fix (test-only): `InstantTaskExecutorRule` from `androidx.arch.core:core-testing:2.2.0` (`testImplementation` only). |
+| 12. Lite improvements | 6 commits, branch `feature/lite-overlay-improvements` | Speaker resolves the live provider lazily (Lite was silent); tap selects a line (highlight + orange bar, play from its first word); unified centre gestures (pinch zoom, swipe font 8sp); settings-only panel (gear) + around-text toggle; Capture row label + action follow the mode toggle at once, renamed to "Capture Clipboard to Speak"; sidebar auto-tuck after 4s idle (tuck, not hide). Speed/process slider NOT done (deferred by Manh); translate panel NOT done (no backend). |
 
 ## 5. Non-goals
 
@@ -122,6 +148,13 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   (no extra tap); Read tab "Open Lite overlay" still opens paused; menu
   Capture row in Speak mode opens Lite and reads aloud, in Fast Read mode
   it Speaks instead — label always matches the action.
+- Lite improvements (step 12) device checks: Lite speaks (sound, not the
+  silent timer); tap a line → highlight + orange bar, play starts at its
+  first word; pinch zooms the font playing and paused; swipe font 8sp per
+  swipe; settings gear → settings-only panel, reader hidden; around-text
+  toggle shows ±150 words while paused; menu toggle updates the Capture
+  label + action at once; Capture label reads "Capture Clipboard to
+  Speak"; sidebar tucks to a half-peek after 4s idle, still tappable.
 - Speak while reading (reverse one-voice path): Speak flushes the reader's
   audio at the engine and the reader falls back to its timer; the reader
   does not pause itself. A proper takeover path is follow-up work, not this
