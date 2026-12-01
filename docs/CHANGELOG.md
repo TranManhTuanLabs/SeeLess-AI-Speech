@@ -14,7 +14,7 @@
   `addView` (create → start → resume) and tears it down in `hide()`
   (pause → stop → destroy). The three owners come from
   `lifecycle-runtime` / `lifecycle-viewmodel` / `savedstate`
-  (declared as direct `:app` dependencies — see Correction 2 below).
+  (declared as direct `:app` dependencies — see Correction 3 below).
   Bubble overlays are plain Views, unaffected.
 - **Tests:** `OverlayLifecycleOwnerTest` (JVM: INITIALIZED → RESUMED,
   destroy → DESTROYED, registry restored); `:app` gains
@@ -33,6 +33,21 @@
   transitive copies are not on `:app`'s compile classpath, so `:app`
   now declares all three directly (`lifecycle` 2.8.7,
   `savedstate` 1.2.1 — the version `activity` 1.9.3 itself uses).
+  Superseded by Correction 3 — the direct declarations did not fix it.
+- **Correction 3:** Tests #27 + Build #28 still failed with the same 6
+  `Unresolved reference` errors despite the direct declarations.
+  Verified against the real AARs on Google Maven: `lifecycle-runtime`
+  / `lifecycle-viewmodel` 2.8.7 are KMP shells — their `.aar` contains
+  only `AndroidManifest.xml`, no `classes.jar`; the real classes live
+  in `lifecycle-runtime-android` / `lifecycle-viewmodel-android`
+  (verified to contain `ViewTreeLifecycleOwner.class` /
+  `ViewTreeViewModelStoreOwner.class`), reached via `available-at` in
+  the `.module` metadata. That indirection does not deliver the classes
+  onto `:app`'s compile classpath in this project (evidence:
+  `lifecycle-runtime-ktx`, present from the start, never provided them
+  either). Fix: `:app` now depends on the `-android` artifacts
+  directly; `savedstate` stays as-is (its AAR does contain the class,
+  so its unresolved error is still unexplained — awaiting CI).
 
 ### CI trigger + reader core (2026-12-01)
 - **CI:** `test.yml` / `build.yml` run on pushes to `main` + `feature/**`;

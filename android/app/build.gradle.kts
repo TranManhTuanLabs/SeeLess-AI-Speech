@@ -63,10 +63,10 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
-    // Lite overlay uses these ViewTree* classes directly: declare them
-    // explicitly — the transitive copies are not on the compile classpath.
-    implementation(libs.androidx.lifecycle.runtime)
-    implementation(libs.androidx.lifecycle.viewmodel)
+    // Lite overlay needs the ViewTree* classes: they live in the
+    // -android artifacts — the plain ones are empty KMP shells.
+    implementation(libs.androidx.lifecycle.runtime.android)
+    implementation(libs.androidx.lifecycle.viewmodel.android)
     implementation(libs.androidx.savedstate)
     implementation(libs.androidx.activity.compose)
     implementation(platform(libs.androidx.compose.bom))
