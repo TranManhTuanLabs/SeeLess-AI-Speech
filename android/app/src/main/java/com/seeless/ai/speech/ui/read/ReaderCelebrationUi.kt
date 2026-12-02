@@ -12,22 +12,31 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.airbnb.lottie.compose.LottieAnimation
+import com.airbnb.lottie.compose.LottieCompositionSpec
+import com.airbnb.lottie.compose.rememberLottieComposition
+import com.seeless.ai.speech.R
 import com.seeless.ai.speech.reader.SharePlatform
 import com.seeless.ai.speech.reader.completionText
 import com.seeless.ai.speech.reader.shareText
 import com.seeless.ai.speech.reader.shareUrl
 
-// A/B test (round #6 CI): animation stubbed out — lottie-compose removed
-// to isolate the lifecycle-viewmodel CI failure; re-add after the result.
+// Birthday party-popper confetti (Lottie, 1 play) over the finished read.
+// The file is "Free confetti on transparent background" (Sportbank
+// Design, LottieFiles, Lottie Simple License) — see FAST_READ.md.
 @Composable
 fun CelebrationAnimation(modifier: Modifier = Modifier) {
-    // Empty placeholder: the congratulations text + share row stay.
-    Box(modifier = modifier)
+    val composition by rememberLottieComposition(
+        LottieCompositionSpec.RawRes(R.raw.confetti),
+    )
+    // Defaults play once (iterations = 1) and stop on the last frame.
+    LottieAnimation(composition, modifier = modifier)
 }
 
 // Lite finished read: congratulations + confetti filling the panel
