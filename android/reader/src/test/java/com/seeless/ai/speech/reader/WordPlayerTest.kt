@@ -196,7 +196,7 @@ class WordPlayerTest {
     }
 
     @Test
-    fun `speech failure falls back to timer for that unit`() = runTest {
+    fun `speech failure in slide mode retries the phrase then advances one phrase`() = runTest {
         val clock = FakeClock()
         val speaker = FakeSpeaker().apply { speakResult = false }
         val player = DefaultWordPlayer(this, clock, speaker)
@@ -204,13 +204,22 @@ class WordPlayerTest {
         player.setSpeechEnabled(true)
         player.play()
         advanceUntilIdle()
+        assertEquals(listOf("One two three."), speaker.texts)
         val starts = clock.startCount
+        // First failure: the same phrase is spoken again (retry), no timer.
         speaker.completeSpeak(0, ok = false)
         advanceUntilIdle()
-        assertTrue(clock.startCount > starts)
-        clock.emitTick()
+        assertEquals(listOf("One two three.", "One two three."), speaker.texts)
+        assertEquals(0, player.currentWordIndex.value)
+        assertEquals(starts, clock.startCount)
+        // Second failure: step exactly one phrase (word 3).
+        speaker.completeSpeak(1, ok = false)
         advanceUntilIdle()
-        assertEquals(1, player.currentWordIndex.value)
+        assertEquals(3, player.currentWordIndex.value)
+        assertEquals(
+            "Four five six seven eight nine ten eleven twelve thirteen fourteen.",
+            speaker.texts[2],
+        )
         player.close()
     }
 
