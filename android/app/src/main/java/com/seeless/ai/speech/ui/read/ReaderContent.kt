@@ -65,6 +65,7 @@ import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.RsvpEngine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // Continuous font swipe: sp gained per px of vertical drag (25px ≈ 1sp —
 // a 200px swipe ≈ 8sp, the old discrete step, but live like pinch).
@@ -83,6 +84,22 @@ internal fun scrubSteps(remainderPx: Float, thresholdPx: Float): Pair<Int, Float
     val signedSteps = if (remainderPx < 0) -steps else steps
     return signedSteps to (remainderPx - signedSteps * thresholdPx)
 }
+
+// Around-text size from the focus size + Mac-style ratio (40% default):
+// the old fixed focus−8sp is replaced by focus × ratio, floored at 12sp
+// so small focus sizes stay readable (25% of 14sp would be 3.5sp).
+internal fun aroundFontSizeSp(focusFontSizeSp: Float, contextSizeRatio: Float): Float =
+    (focusFontSizeSp * contextSizeRatio).coerceAtLeast(12f)
+
+// Scroll target that centres the chunk in the viewport: the current
+// scroll plus the chunk's distance from the middle, clamped to range.
+internal fun focusCenterScrollTarget(
+    currentScroll: Int,
+    chunkCenterOnScreen: Float,
+    viewportHeight: Float,
+    maxScroll: Int,
+): Int = (currentScroll + chunkCenterOnScreen - viewportHeight / 2f)
+    .roundToInt().coerceIn(0, maxScroll)
 
 // Shared reader content + controls, used by the Lite overlay panel and the
 // full Read tab. Centre gestures: tap = select a line (play starts from its
@@ -269,6 +286,7 @@ fun ReaderContent(
                         pivotWordIndex = uiState.pivotWordIndex,
                         pivotCharIndex = uiState.pivotCharIndex,
                         fontSizeSp = uiState.fontSizeSp,
+                        contextSizeRatio = uiState.contextSizeRatio,
                         // Both Focus styles show 3 lines of around-text
                         // while playing (Focus 1 was 2; live test 2026-12-02).
                         aroundMaxLines = 3,
@@ -299,6 +317,7 @@ fun ReaderContent(
                         pivotWordIndex = uiState.pivotWordIndex,
                         pivotCharIndex = uiState.pivotCharIndex,
                         fontSizeSp = uiState.fontSizeSp,
+                        contextSizeRatio = uiState.contextSizeRatio,
                         aroundMaxLines = null,
                         aroundWordLimit = null,
                         scrollable = true,
@@ -469,14 +488,12 @@ private fun wordsText(
 }
 
 // Tappable + long-press-selectable word text (Basic 2 lines, Focus 2 pause
-// views): tap selects a word (Play starts there); long-press opens the
-// Android system selection menu (Google Translate) via SelectionContainer.
-// The tap detector never consumes the press and only fires for short taps:
-// the same press drives the container's long-press, and a consuming tap
-// detector starves the system menu (live test 2026-12-02: handles showed
-// but the menu never did — the consuming tap detector was the only custom
-// consumption in the selection path). No custom menu: the system floating
-// toolbar (ActionMode) is what shows Google Translate.
+// views): tap selects a word (Play starts there); long-press selects via
+// SelectionContainer and shows the app's own menu (custom TextToolbar —
+// the system floating toolbar never appears here: the Lite overlay window
+// has no DecorView, and Compose's toolbar has only Copy/Select All, no
+// Translate). The tap detector never consumes the press and only fires for
+// short taps, so the same press drives the container's long-press.
 @Composable
 private fun WordSelectableText(
     text: AnnotatedString,
@@ -504,9 +521,9 @@ private fun WordSelectableText(
                 .pointerInput(wordRanges) {
                     // Tap only, and never consume the down: the press also
                     // belongs to the SelectionContainer's long-press (the
-                    // system menu), so a consuming tap detector would
-                    // starve it. A hold past the long-press timeout is a
-                    // system selection, not a tap — never fire onWordTap
+                    // app's selection menu), so a consuming tap detector
+                    // would starve it. A hold past the long-press timeout
+                    // is a selection, not a tap — never fire onWordTap
                     // for it (before, a long hold + lift also tapped).
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
@@ -539,6 +556,8 @@ private fun FocusWithContext(
     pivotWordIndex: Int,
     pivotCharIndex: Int,
     fontSizeSp: Float,
+    // Around-text size as a fraction of the focus size (Mac-style).
+    contextSizeRatio: Float = 0.40f,
     // Around-text lines above/below (null = show fully, like a paper page).
     aroundMaxLines: Int? = 2,
     // Around-text words above/below (null = the whole context window).
@@ -553,13 +572,38 @@ private fun FocusWithContext(
         .takeLast(aroundWordLimit ?: Int.MAX_VALUE).joinToString(" ")
     val after = context.words.drop(context.currentStart + context.currentCount)
         .take(aroundWordLimit ?: Int.MAX_VALUE).joinToString(" ")
-    val aroundSize = (fontSizeSp - 8f).coerceAtLeast(12f).sp
+    val aroundSize = aroundFontSizeSp(fontSizeSp, contextSizeRatio).sp
     val aroundColor = MaterialTheme.colorScheme.onSurfaceVariant
     val aroundLines = aroundMaxLines ?: Int.MAX_VALUE
+    // Paused Focus 1 centres the focus line while scrubbing: the scroll
+    // state is hoisted so the chunk can be scrolled back to the middle
+    // whenever the slide moves (the old inline scroll state could not).
+    val scrollState = rememberScrollState()
+    val columnCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val chunkCoords = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Slide change (scrub step / tap) while scrollable: scroll the chunk
+    // back to the middle of the viewport (instant, so it tracks the finger).
+    // A manual around-text scroll moves no slide, so it never fights this.
+    LaunchedEffect(context.currentStart, scrollable, chunkCoords.value, columnCoords.value) {
+        if (!scrollable) return@LaunchedEffect
+        val column = columnCoords.value ?: return@LaunchedEffect
+        val chunk = chunkCoords.value ?: return@LaunchedEffect
+        val chunkCenter = chunk.positionInRoot().y + chunk.size.height / 2f -
+            column.positionInRoot().y
+        scrollState.scrollTo(
+            focusCenterScrollTarget(
+                currentScroll = scrollState.value,
+                chunkCenterOnScreen = chunkCenter,
+                viewportHeight = column.size.height.toFloat(),
+                maxScroll = scrollState.maxValue,
+            ),
+        )
+    }
     Column(
         modifier = Modifier
             .then(if (scrollable) Modifier.fillMaxSize() else Modifier.fillMaxWidth())
-            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+            .then(if (scrollable) Modifier.verticalScroll(scrollState) else Modifier)
+            .onGloballyPositioned { columnCoords.value = it },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -580,6 +624,7 @@ private fun FocusWithContext(
             pivotCharIndex = pivotCharIndex,
             fontSizeSp = fontSizeSp,
             modifier = Modifier.onGloballyPositioned {
+                chunkCoords.value = it
                 onChunkPositioned?.invoke(it)
             },
         )

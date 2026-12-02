@@ -29,6 +29,20 @@ import androidx.compose.ui.unit.dp
 import com.seeless.ai.speech.reader.ReaderStyle
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
+import kotlin.math.abs
+
+// Context size options, as a percent of the focus font size (Mac
+// RSVPView.swift: the top bar's "Context size" picker, default 40%).
+internal val CONTEXT_SIZE_OPTIONS = listOf(25, 30, 35, 40, 50, 60, 75, 100)
+
+// Index of the option nearest to a ratio (a stored ratio from an older
+// build snaps to the closest Mac option).
+internal fun contextSizeOptionIndex(ratio: Float): Int {
+    val percent = ratio * 100f
+    return CONTEXT_SIZE_OPTIONS.indices.minByOrNull {
+        abs(CONTEXT_SIZE_OPTIONS[it] - percent)
+    } ?: 3
+}
 
 // Reader settings (shared by Lite panel + Read tab): speed, font size,
 // chunk size, style, sound, around-text. Shown instead of the reader —
@@ -43,9 +57,15 @@ fun ReaderSettingsPanel(
 ) {
     var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
     var sliderFont by remember { mutableStateOf(uiState.fontSizeSp) }
+    var sliderContext by remember {
+        mutableStateOf(contextSizeOptionIndex(uiState.contextSizeRatio).toFloat())
+    }
     var sliderChunk by remember { mutableStateOf(uiState.chunkSize.toFloat()) }
     LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
     LaunchedEffect(uiState.fontSizeSp) { sliderFont = uiState.fontSizeSp }
+    LaunchedEffect(uiState.contextSizeRatio) {
+        sliderContext = contextSizeOptionIndex(uiState.contextSizeRatio).toFloat()
+    }
     LaunchedEffect(uiState.chunkSize) { sliderChunk = uiState.chunkSize.toFloat() }
 
     Column(
@@ -101,13 +121,13 @@ fun ReaderSettingsPanel(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        // Font size slider.
+        // Focus font size slider.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Font size",
+                text = "Focus font size",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(end = 8.dp),
@@ -121,6 +141,36 @@ fun ReaderSettingsPanel(
             )
             Text(
                 text = "${sliderFont.toInt()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        // Context size slider (around-text size as % of the focus size).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Context size",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Slider(
+                value = sliderContext,
+                onValueChange = { sliderContext = it },
+                valueRange = 0f..CONTEXT_SIZE_OPTIONS.lastIndex.toFloat(),
+                steps = CONTEXT_SIZE_OPTIONS.size - 2,
+                onValueChangeFinished = {
+                    viewModel.setContextSizeRatio(
+                        CONTEXT_SIZE_OPTIONS[sliderContext.toInt()] / 100f,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${CONTEXT_SIZE_OPTIONS[sliderContext.toInt()]}%",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp),

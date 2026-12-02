@@ -55,6 +55,8 @@ data class ReaderUiState(
     val remainingMs: Long = 0L,
     val isPlaying: Boolean = false,
     val isFinished: Boolean = false,
+    /** Wall-clock seconds from first play to finish (null until finished). */
+    val elapsedSeconds: Long? = null,
     /** The pointer follows the finger (sound off); controls show the bar. */
     val isScrubbing: Boolean = false,
     /** Pointer as a fraction of the document (process bar while scrubbing). */
@@ -64,6 +66,8 @@ data class ReaderUiState(
     val wpm: Int = RsvpEngine.DEFAULT_WPM,
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
     val fontSizeSp: Float = 28f,
+    /** Around-text size as a fraction of the focus size (Mac-style). */
+    val contextSizeRatio: Float = 0.40f,
     /** Words around the current slide (pause view + Focus playing view). */
     val slideContext: RsvpEngine.RsvpContext? = null,
     /** Global word index of slideContext.words[0] (word taps map through it). */
@@ -73,7 +77,7 @@ data class ReaderUiState(
     /** Word the user tapped (paused only); play starts from it. */
     val selectedWordIndex: Int? = null,
     /** Show the words around the current slide while paused. */
-    val showContext: Boolean = false,
+    val showContext: Boolean = true,
 ) {
     companion object {
         val EMPTY = ReaderUiState()
@@ -85,8 +89,10 @@ data class ReaderSettings(
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
     val style: ReaderStyle = ReaderStyle.Rsvp2,
     val fontSizeSp: Float = 28f,
+    /** Around-text size as a fraction of the focus size (Mac-style). */
+    val contextSizeRatio: Float = 0.40f,
     /** Pause view shows the words around the current slide (Focus only). */
-    val showContext: Boolean = false,
+    val showContext: Boolean = true,
     /** Reader speaker on/off (Lite + Full share it; NOT Speak's speaker). */
     val speechEnabled: Boolean = false,
 )
@@ -99,6 +105,8 @@ class ReaderViewModel(
     private val scope: CoroutineScope,
     private val speaker: WordPlayerSpeaker,
     private val settingsStore: ReaderSettingsStore = ReaderSettingsStore(),
+    // Wall clock for the finished-read timer (injectable for tests).
+    private val clock: () -> Long = System::currentTimeMillis,
 ) {
     private val clock = CoroutineTicker(scope)
     private val player: WordPlayer = DefaultWordPlayer(scope, clock, speaker)
@@ -109,6 +117,12 @@ class ReaderViewModel(
         // The other surface's speaker toggle arrives via the store; the
         // forward is a no-op when the player already has the value.
         scope.launch { settings.collect { player.setSpeechEnabled(it.speechEnabled) } }
+        // Reading finished: freeze the elapsed time for the celebration.
+        scope.launch {
+            player.finished.collect {
+                readStartMs?.let { _elapsedSeconds.value = (clock() - it) / 1000 }
+            }
+        }
     }
 
     private val _document = MutableStateFlow<RsvpEngine.RsvpDocument?>(null)
@@ -125,6 +139,17 @@ class ReaderViewModel(
     // gesture loop; the controls show the process bar while it is on.
     private val _isScrubbing = MutableStateFlow(false)
 
+    // Wall-clock seconds of the finished read (null until it finishes):
+    // the clock starts on first play, pauses included.
+    private val _elapsedSeconds = MutableStateFlow<Long?>(null)
+    private var readStartMs: Long? = null
+
+    // Fresh read: forget the finished read's clock (replay / tap / reload).
+    private fun resetElapsed() {
+        readStartMs = null
+        _elapsedSeconds.value = null
+    }
+
     // True when the scrub started while playing (release resumes then).
     private var wasPlayingBeforeScrub = false
 
@@ -138,13 +163,15 @@ class ReaderViewModel(
     val finished: SharedFlow<Unit> = player.finished
 
     // Player pointer grouped for combine: coroutines 1.9.0 has no 6-flow
-    // combine overload (max 5), so the 4 player flows combine first.
+    // combine overload (max 5), so the 4 player flows combine first (the
+    // 2 transient UI flows group the same way).
     private data class PlayerState(
         val word: Int,
         val playing: Boolean,
         val finished: Boolean,
         val speech: Boolean,
         val scrubbing: Boolean,
+        val elapsedSeconds: Long?,
     )
 
     val uiState: StateFlow<ReaderUiState> = combine(
@@ -154,9 +181,11 @@ class ReaderViewModel(
             player.isPlaying,
             player.isFinished,
             player.speechEnabled,
-            _isScrubbing,
-        ) { word, playing, finished, speech, scrubbing ->
-            PlayerState(word, playing, finished, speech, scrubbing)
+            combine(_isScrubbing, _elapsedSeconds) { scrubbing, elapsed ->
+                scrubbing to elapsed
+            },
+        ) { word, playing, finished, speech, (scrubbing, elapsed) ->
+            PlayerState(word, playing, finished, speech, scrubbing, elapsed)
         },
         settingsStore.settings,
         _selectedLine,
@@ -167,6 +196,7 @@ class ReaderViewModel(
                 style = settings.style,
                 wpm = settings.wpm,
                 fontSizeSp = settings.fontSizeSp,
+                contextSizeRatio = settings.contextSizeRatio,
                 showContext = settings.showContext,
             )
         } else {
@@ -203,6 +233,7 @@ class ReaderViewModel(
                 remainingMs = remaining,
                 isPlaying = playerState.playing,
                 isFinished = playerState.finished,
+                elapsedSeconds = playerState.elapsedSeconds,
                 isScrubbing = playerState.scrubbing,
                 progressFraction = if (doc.totalWords > 1) {
                     playerState.word.toFloat() / (doc.totalWords - 1)
@@ -214,6 +245,7 @@ class ReaderViewModel(
                 wpm = settings.wpm,
                 chunkSize = settings.chunkSize,
                 fontSizeSp = settings.fontSizeSp,
+                contextSizeRatio = settings.contextSizeRatio,
                 slideContext = context,
                 slideContextStartWordIndex = slideRange.startWordIndex - context.currentStart,
                 selectedLineIndex = if (!playerState.playing) selectedLine else null,
@@ -228,6 +260,7 @@ class ReaderViewModel(
         this.languageTag = languageTag
         _selectedLine.value = null
         _selectedWord.value = null
+        resetElapsed()
         val settings = settingsStore.settings.value
         val doc = RsvpEngine.build(text, settings.wpm, settings.chunkSize)
         _document.value = doc
@@ -237,6 +270,9 @@ class ReaderViewModel(
     fun play() {
         _selectedLine.value = null
         _selectedWord.value = null
+        // Replay after a finish starts a fresh read (new clock).
+        if (player.isFinished.value) resetElapsed()
+        if (readStartMs == null) readStartMs = clock()
         player.play()
     }
 
@@ -250,6 +286,7 @@ class ReaderViewModel(
     fun stop() {
         _selectedLine.value = null
         _selectedWord.value = null
+        resetElapsed()
         player.pause()
         player.seekToWord(0)
     }
@@ -271,6 +308,8 @@ class ReaderViewModel(
         val doc = _document.value ?: return
         val range = doc.map.lineRange(lineIndex)
         if (range.wordCount <= 0) return
+        // Tap after a finish starts over: hide the celebration.
+        if (player.isFinished.value) resetElapsed()
         player.seekToWord(range.startWordIndex)
         _selectedLine.value = lineIndex
         _selectedWord.value = null
@@ -280,6 +319,8 @@ class ReaderViewModel(
     fun selectWord(wordIndex: Int) {
         val doc = _document.value ?: return
         if (wordIndex !in 0 until doc.totalWords) return
+        // Tap after a finish starts over: hide the celebration.
+        if (player.isFinished.value) resetElapsed()
         player.seekToWord(wordIndex)
         _selectedWord.value = wordIndex
         _selectedLine.value = null
@@ -371,6 +412,13 @@ class ReaderViewModel(
         val clamped = sizeSp.coerceIn(14f, 72f)
         if (settingsStore.settings.value.fontSizeSp == clamped) return
         settingsStore.update { it.copy(fontSizeSp = clamped) }
+    }
+
+    /** Around-text size as a fraction of the focus size (Mac options). */
+    fun setContextSizeRatio(ratio: Float) {
+        val clamped = ratio.coerceIn(0.25f, 1.0f)
+        if (settingsStore.settings.value.contextSizeRatio == clamped) return
+        settingsStore.update { it.copy(contextSizeRatio = clamped) }
     }
 
     /** Pause view: whole text, or only the words around the current slide. */
