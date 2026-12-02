@@ -252,13 +252,23 @@ fun ReaderContent(
             } else if (uiState.style == ReaderStyle.Rsvp1) {
                 // Focus 1 paused: like playing, around text shown fully.
                 if (slideContext != null) {
+                    // The whole document around the slide (not the 150-word
+                    // context window): Manh wants the page shown fully,
+                    // unlimited — the 20-word cap is what showed as 4–5 lines.
+                    val fullContext = RsvpEngine.RsvpContext(
+                        words = uiState.words,
+                        currentStart = uiState.slideContextStartWordIndex +
+                            slideContext.currentStart,
+                        currentCount = slideContext.currentCount,
+                    )
                     FocusWithContext(
-                        context = slideContext,
+                        context = fullContext,
                         slideText = uiState.slideText,
                         pivotWordIndex = uiState.pivotWordIndex,
                         pivotCharIndex = uiState.pivotCharIndex,
                         fontSizeSp = uiState.fontSizeSp,
                         aroundMaxLines = null,
+                        aroundWordLimit = null,
                         scrollable = true,
                     )
                 } else {
@@ -470,12 +480,16 @@ private fun FocusWithContext(
     fontSizeSp: Float,
     // Around-text lines above/below (null = show fully, like a paper page).
     aroundMaxLines: Int? = 2,
+    // Around-text words above/below (null = the whole context window).
+    // The 20-word cap is what Manh saw as 4–5 lines while paused.
+    aroundWordLimit: Int? = 20,
     // Paused Focus 1 scrolls (the full around-text may exceed the screen).
     scrollable: Boolean = false,
 ) {
-    val before = context.words.take(context.currentStart).takeLast(20).joinToString(" ")
+    val before = context.words.take(context.currentStart)
+        .takeLast(aroundWordLimit ?: Int.MAX_VALUE).joinToString(" ")
     val after = context.words.drop(context.currentStart + context.currentCount)
-        .take(20).joinToString(" ")
+        .take(aroundWordLimit ?: Int.MAX_VALUE).joinToString(" ")
     val aroundSize = (fontSizeSp - 8f).coerceAtLeast(12f).sp
     val aroundColor = MaterialTheme.colorScheme.onSurfaceVariant
     val aroundLines = aroundMaxLines ?: Int.MAX_VALUE
