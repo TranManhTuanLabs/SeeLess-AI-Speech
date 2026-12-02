@@ -2318,9 +2318,35 @@ around-text, Reader speaker). Content (`ReaderContent`), controls
 (`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
 composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
-restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
-28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
-Focus, around-text off, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
+restarts). Settled defaults: speed 236 WPM (range 50–2000), Focus font size
+28sp (range 14–72sp), Context size 40% of the focus size (Mac options
+25/30/35/40/50/60/75/100), chunk size in words per slide (slider 1–6), style
+Focus, around-text on, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
+Round #6 (2026-12-03, branch `feature/lite-overlay-improvements`,
+Manh approved 00:04): settings "Font size" renamed "Focus font size" +
+new "Context size" slider (around-text as a % of the focus size, Mac
+options, default 40% — replaces focus−8sp); showContext defaults to on.
+Focus 1 paused keeps the focus line centred between the two
+around-texts while scrubbing (the `FocusWithContext` column scrolls to
+follow the chunk). Lite topbar gains an open-main-app button left of
+the Settings gear. The selection menu is now the app's own: the system
+menu never appears (the overlay window has no DecorView, so the
+floating ActionMode is never created; Compose's toolbar has only
+Copy/Select All, no Translate) — a custom `TextToolbar`
+(`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: Lite
+Translate + Copy icons, Full Translate + Copy + ⋮ → Share / Search the
+web, no Select All. Celebration on finish: Full shows the
+congratulations line + Lottie party-popper confetti + a 6-platform
+share row above the progress bar; Lite shows congratulations + confetti
+for ~3 s, then exits (bubble stays). Real word count + elapsed time
+come from `ReaderViewModel` (wall-clock from first play to
+`player.finished`); the text/URLs are pure functions in
+`ReaderCelebration.kt` (Mac formats, SeeLess name + repo link).
+Confetti is `lottie-compose` 6.7.1 (`com.airbnb.android:lottie-compose`,
+built against Compose 1.6 / BOM 2024.02.01 — runs on this app's Compose
+1.7.5) + `res/raw/confetti.json` ("Free confetti on transparent
+background", Sportbank Design, LottieFiles, free under the Lottie Simple
+License), played once.
 
 ### Playback
 - PlaybackController owns session; SpeechProvider synthesizes only

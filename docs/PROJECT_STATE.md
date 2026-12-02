@@ -27,7 +27,18 @@ system menu; horizontal-drag scrub with process bar);
 reversed: drag right = forward; Focus 1 playing around-text 3 lines;
 Focus 1 paused around-text is the whole document + vertical drag on the
 centred chunk resizes the font; Focus 2 long-press system menu fixed —
-tap detector no longer consumes the press);
+tap detector no longer consumes the press; Tests #74 + Build #75 green
+on `adeae36`);
+**round #6** — in progress on the same branch ("Focus font size" +
+"Context size" slider, Mac % of focus, default 40%; showContext default
+on; Focus 1 paused keeps the focus line centred while scrubbing; Lite
+topbar open-main-app button; custom selection menus — Lite Translate +
+Copy, Full Translate + Copy + ⋮ → Share / Search the web, no Select
+All — the system menu never appears: overlay window has no DecorView,
+Compose's toolbar has no Translate; celebration on finish — Full:
+congratulations + Lottie confetti + 6-platform share row, Lite:
+congratulations + confetti ~3 s then exit, real word count + elapsed
+time);
 spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or

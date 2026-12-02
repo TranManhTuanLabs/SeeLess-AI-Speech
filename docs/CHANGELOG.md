@@ -198,6 +198,48 @@
   selection, not a tap). No custom menu: the system floating toolbar
   (ActionMode) shows Google Translate.
 
+### Lite improvements round #6 (2026-12-03)
+
+- **Change:** settings "Font size" is now "Focus font size" (same slider,
+  14–72sp, default 28sp); new "Context size" slider — around-text size
+  as a % of the focus size, Mac-style (default 40%, options
+  25/30/35/40/50/60/75/100), replacing focus−8sp (floor 12sp kept).
+  New `contextSizeRatio` setting (`ReaderSettings` + store + setter).
+- **Change:** "Show surrounding text" defaults to on (was off). The
+  store is in-memory only, so the default applies on every launch.
+- **Change:** Focus 1 paused keeps the focus line centred between the
+  two around-texts while scrubbing — the `FocusWithContext` column
+  scrolls to follow the chunk as the word changes (pure
+  `focusCenterScrollTarget` + `FocusCenterScrollTest`).
+- **Add:** Lite topbar open-main-app button, left of the Settings gear
+  — opens the main app and closes Lite (same launch pattern as the
+  sidebar's `onOpenMainApp`).
+- **Fix:** the system selection menu never appears (live test 2026-12-02
+  + code/AOSP trace): the Lite overlay window has no `DecorView`, so
+  `ViewRootImpl.startActionModeForChild()` always returns null; and
+  Compose's toolbar only wires Copy/Paste/Cut/Select All and never
+  receives the selected text, so it cannot add Translate. Round #5's
+  detector fix was at the wrong layer. The app now draws its own menu
+  via a custom `TextToolbar` (`ReaderTextToolbar` +
+  `ReaderSelectionMenuHost`, `Popup` above the selection): Lite shows 2
+  icon buttons (Translate + Copy); Full shows Translate (icon + text),
+  Copy (icon + text), ⋮ opening Share + Search the web. No Select All
+  anywhere (the app already got the full text from the clipboard).
+  Translate opens Google Translate with the tapped word (drag selection:
+  copy → read clipboard → open, target Vietnamese). The stale comment
+  at `ReaderContent.kt` blaming the detector is corrected.
+- **Add:** celebration on finish (Mac §14.5 formats, SeeLess name +
+  repo link): Full shows "Congratulations! You just read X words in Y
+  minutes, Z seconds!" + Lottie party-popper confetti + a 6-platform
+  share row (Facebook, Threads, X, Reddit, LinkedIn, Mail) above the
+  progress bar; Lite shows congratulations + confetti in the panel for
+  ~3 s, then exits (bubble stays). Real word count + elapsed time
+  (`ReaderViewModel` tracks wall-clock seconds from first play to
+  `player.finished`, injectable clock for tests). Confetti is
+  `lottie-compose` 6.7.1 + `res/raw/confetti.json` ("Free confetti on
+  transparent background", Sportbank Design, LottieFiles, free under
+  the Lottie Simple License), played once.
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
 ### Lite overlay crash fix (2026-12-01)

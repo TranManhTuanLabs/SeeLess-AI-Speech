@@ -24,7 +24,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   shortcut into the same setting — change it in either place, both remember.
 - **Lite panel:** centred floating panel (not full-screen), topbar + bottom
   bar for controls, X at top-right stops reading + exits. Reading finished →
-  auto-hide Lite only, keep the Smart Bubble.
+  congratulations + confetti in the panel for ~3 s, then auto-hide Lite
+  only, keep the Smart Bubble (round #6 — was an immediate hide). The
+  topbar also has an open-main-app button left of the Settings gear
+  (round #6): it opens the main app and closes Lite.
 - **Gestures (middle of the screen) — continuous zoom, one shared
   pointer loop** (`ReaderContent.kt`, same on Lite + Full; full detail in
   `docs/FEATURES/READER_SPEC.md` §6): tap selects (Focus 1 centre tap:
@@ -52,9 +55,9 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   swipe step is gone (round #2). The panel is dragged **only by its
   topbar**, so drag never fights reading gestures.
 - **Settings panel (shared, Lite + Read Full):** the gear in the topbar
-  swaps the reader for a settings-only panel (speed, font size, chunk
-  size, style, sound, around-text); the reader hides entirely and is not
-  interactable while settings show. One shared component
+  swaps the reader for a settings-only panel (speed, Focus font size,
+  Context size, chunk size, style, sound, around-text); the reader hides
+  entirely and is not interactable while settings show. One shared component
   (`ui.read.ReaderSettingsPanel`) and one shared settings set — the two
   surfaces only lay it out differently if needed. Strings are English
   (Vietnamese comes with the app language). Later: two shells, translate
@@ -67,7 +70,11 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   #5 — was capped at 20 words each side, which showed as 4–5 lines);
   while playing in Focus it shows the words around the slide above and
   below the centred chunk (≤20 words each side, 3 lines each side —
-  Focus 1 was 2, round #5).
+  Focus 1 was 2, round #5). Around-text size is a % of the focus size
+  (round #6, Mac-style "Context size", default 40%, options
+  25/30/35/40/50/60/75/100 — replaces focus−8sp); the toggle defaults
+  to ON (round #6, was off). The store is in-memory only, so the
+  default applies on every launch.
 - **Lite speaker:** the Lite overlay resolves the speech provider lazily
   at speak time (supplier, not the startup instance) — the startup
   provider has an empty resolver, so Lite was silent while the words
@@ -93,13 +100,39 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   line), **Basic 2** (new: tap selects a word). Default **Focus 2**.
   The display label is Focus; "RSVP" stays the engine name in code and
   docs. The style chip cycles Focus 1 → Focus 2 → Basic 1 → Basic 2.
-- **Word tap + system menu** (round #4, Focus 2 paused + Basic 2):
-  tap a word selects it (highlighted; Play starts from it); long-press
-  the word opens the Android system text-selection menu (Google
-  Translate) via `SelectionContainer` — the real system menu, not a
-  custom one. Round #5: the menu never appeared on long-press (handles
-  showed, menu did not) — the word tap detector consumed the press, so
-  it now never consumes and only fires for short taps.
+  Focus 1 paused keeps the focus line centred between the two
+  around-texts while scrubbing (round #6 — the `FocusWithContext`
+  column scrolls to follow the chunk as the word changes).
+- **Word tap + selection menu** (round #6; round #5's fix was at the
+  wrong layer): tap a word selects it (highlighted; Play starts from
+  it); long-press opens the app's own menu, drawn via a custom
+  `TextToolbar` (`ReaderTextToolbar` + `ReaderSelectionMenuHost`) — the
+  system floating menu never appears here, for two platform reasons
+  (traced in real code + AOSP/Compose source 2026-12-02): the Lite
+  overlay window has no `DecorView`, so
+  `ViewRootImpl.startActionModeForChild()` always returns null; and
+  Compose's `AndroidTextToolbar.showMenu` only wires Copy/Paste/Cut/
+  Select All and never receives the selected text, so it cannot add
+  Translate. Lite menu: 2 icon buttons (Translate + Copy). Full menu:
+  Translate (icon + "Translate"), Copy (icon + "Copy"), ⋮ opening Share
+  + Search the web. No Select All anywhere (redundant — the app already
+  got the full text from the clipboard). Translate opens Google
+  Translate with the selected text (tapped word, else copy → read the
+  clipboard → open Translate, target Vietnamese).
+- **Celebration on finish** (round #6, Mac §14.5): when a read finishes,
+  Full shows "Congratulations! You just read X words in Y minutes, Z
+  seconds!" + birthday party-popper confetti 🎉🎊 shooting up + a share
+  row (Facebook, Threads, X, Reddit, LinkedIn, Mail — each opens its
+  share URL with the stats text + the SeeLess repo link), above the
+  progress bar, with the real word count + elapsed time (tracked in
+  `ReaderViewModel` from first play to finish). Lite shows the same
+  congratulations + confetti in the panel for ~3 s, then exits (no share
+  row). Confetti is Lottie (`lottie-compose` 6.7.1 — built against
+  Compose 1.6 / BOM 2024.02.01, runs on this app's Compose 1.7.5) +
+  `res/raw/confetti.json` ("Free confetti on transparent background",
+  Sportbank Design, LottieFiles, free under the Lottie Simple License,
+  169.7 KB, transparent background — the one solid layer in the file
+  spans 0 frames and never renders), played once.
 - **Scrub** (round #4; direction reversed round #5): see the Gestures bullet above.
 - **Speak-skip bug fixed** (round #4): Basic skipped whole sentences
   when a phrase's `speak()` failed — the old timer fallback advanced a
@@ -208,6 +241,31 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   Speak's speaker); each ViewModel forwards store changes to its own
   player, and writes the player at once locally plus the store. Settings
   are in-memory only (no persistence). `RsvpEngine.DEFAULT_WPM` is 236.
+- **Custom selection menu (round #6):** `ui.read.ReaderSelectionMenu`
+  (`ReaderTextToolbar` implements `TextToolbar`; `ReaderSelectionMenuHost`
+  renders the menu as a `Popup` above the selection, positioned from the
+  `showMenu` rect in root-view coords). The toolbar is provided via
+  `CompositionLocalProvider(LocalTextToolbar ...)` above `ReaderContent`
+  on each surface (Lite: manager-owned toolbar; Full: remembered in
+  `ReadScreen`). Actions resolve the text as the tapped word first, else
+  copy → read the clipboard → act (Translate: Google Translate web,
+  target Vietnamese; Share: system sheet; Web search: Google search).
+  Tests: `ReaderSelectionMenuTest` (toolbar state + action wiring +
+  URL helpers, no Context needed — intents/clipboard are injected
+  lambdas).
+- **Celebration (round #6):** `ReaderCelebration.kt` (`:reader`, pure:
+  `completionText` / `shareText` / `elapsedNaturalText` / `shareUrl` +
+  `SharePlatform`, Mac formats, SeeLess name + repo link) +
+  `ReaderCelebrationUi.kt` (`:app`: `CelebrationAnimation` (Lottie,
+  `R.raw.confetti`, 1 play), `CompletionBlock`, `ShareRow`,
+  `CelebrationOverlay`). `ReaderViewModel` tracks the elapsed wall-clock
+  seconds from first play to `player.finished` (`elapsedSeconds` in
+  `ReaderUiState`, null until finished; reset on replay / tap-after-finish
+  / reload / stop) via an injectable clock (default
+  `System.currentTimeMillis`). Full: completion block between the content
+  and the controls + confetti overlaying the whole tab. Lite: overlay in
+  the panel + 3 s delayed exit (`LaunchedEffect` → `onClose()`); the
+  manager no longer hides on `finished` (the panel owns the delay).
 - **Lite speech chaining (round #2 fix):** `WordPlayer` latches
   `speechActive` per play session (reset only on load/pause/finish and on
   speech-disable) so `speechStarting` fires once per session, not once
@@ -228,9 +286,10 @@ Settled names (use these everywhere — code, docs, UI):
 | **Read Lite** | The overlay reader (Lite panel over other apps). |
 | **Focus 1 / Focus 2 / Basic 1 / Basic 2** (round #4) | Four styles, two families. Focus 1: paused shows the playing layout with around-text fully (the whole document, round #5), playing around-text 3 lines each side (was 2, round #5). Focus 2 (default, the old RSVP Focus renamed): paused shows the full content, tap selects a word, around-text 3 lines each side while playing. Basic 1 (the old Basic Reading renamed): tap selects a line. Basic 2: tap selects a word. Display label is Focus; "RSVP" stays the engine name. |
 | **Speed / WPM** | Words per minute, 50–2000, default **236**. One shared value for Lite + Full; chip at the left end of the control row swaps the row for a slider (live number, commit on release). |
-| **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused Focus 1 swipe on the centred chunk also resizes (round #5); other paused swipes scroll. |
-| **Around-text** | "Show surrounding text" toggle: paused Focus 2 shows ±150 words around the slide, paused Focus 1 the whole document (round #5); playing Focus shows ≤20 words above/below the chunk, 3 lines each side. |
-| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the Android system menu (Google Translate; round #5: the tap detector no longer consumes the press, so the menu shows). |
+| **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused Focus 1 swipe on the centred chunk also resizes (round #5); other paused swipes scroll. **Context size** (round #6): around-text size as a % of the focus size, Mac options 25/30/35/40/50/60/75/100, default 40% — replaces focus−8sp. |
+| **Around-text** | "Show surrounding text" toggle: paused Focus 2 shows ±150 words around the slide, paused Focus 1 the whole document (round #5); playing Focus shows ≤20 words above/below the chunk, 3 lines each side. Size = focus × ratio (round #6); the toggle defaults to ON (round #6, was off). |
+| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the app's own menu (round #6: custom `TextToolbar` — Translate + Copy in Lite; Translate + Copy + ⋮ → Share / Search the web in Full; no Select All). Round #5's detector fix was at the wrong layer — the system menu never appears (no DecorView in the overlay window; Compose's toolbar has no Translate). |
+| **Completion** | Reading finishes → Full: congratulations + confetti (Lottie, 1 play) + share row above the progress bar; Lite: congratulations + confetti in the panel ~3 s, then auto-hide (bubble stays). Real word count + elapsed seconds (ViewModel clock from first play to finish). |
 | **Scrub** | Horizontal drag (all styles, playing or paused): the pointer steps with the finger (Focus ~1 word per 10px, Basic 1 line per 50dp; drag right = forward — reversed round #5, was drag left), voice pauses during the drag, the control row shows the process bar, release resumes only if it was playing. |
 | **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Default OFF, in-memory only. Style switch never changes it and auto-play never forces it on (round #3). Full spec: `docs/FEATURES/READER_SPEC.md` §4. |
 | **Lite panel theme** | The Lite panel's current theme is the settled design (do not keep revising it as a draft). It already follows the app theme (System/Light/Dark): the panel is wrapped in `SeeLessTheme` and uses `MaterialTheme.colorScheme` colors — Manh observed it changing with dark/light live (2026-12-02). No separate light-theme work needed. |
@@ -262,6 +321,7 @@ only in layout (Lite compact, Full shows all).
 | 14. Lite improvements round #3 | 7 commits (6 code + 1 docs), branch `feature/lite-overlay-improvements` | Sidebar auto-tuck 4s → 3s; Read tab (Full only) uses explicit theme colors so RSVP Focus text + icons stay readable in dark mode (Lite untouched — it already followed the theme via `SeeLessTheme`, no fix needed); bubble tap no longer forces the speaker on — Lite auto-plays honoring the stored speaker value (OFF = silent WPM pacing, ON = voice); style switch no longer mutes the speaker; font size max 48sp → 72sp (min 14sp, default 28sp); Active text moved into the Read tab top row, 1 line with ellipsis (no "ActiveText: " prefix, no manual 80-char cut). Lite light theme: no separate task — corrected 2026-12-02: Lite already followed the app theme, Manh saw it live. |
 | 15. Round #4: 4 styles + scrub + speak-skip fix | 13 commits (12 code + 1 docs), branch `feature/lite-overlay-improvements` — bug fix `8a6aa79` `62fb256` `37b9591` `9b71cc1` `b52a1b7` + test fix `ba3f0aa`; styles `c3a2a55` `6f845c9` `de7f467` `af994da`; scrub `7532c64` `5ded7dc` | Four styles (Focus 1/2, Basic 1/2; display label Focus, RSVP stays the engine name); word tap + long-press system menu (Focus 2 paused, Basic 2); Focus 1 paused like playing with around-text fully, Focus 2 around 3 lines; horizontal-drag scrub (live steps, process bar, release resumes only if it was playing; sentence-jump swipe gone); speak-skip race fixed (utteranceId fencing, retry phrase once then step one phrase, one-voice both ways); stale KDoc fixed. |
 | 16. Round #5: reversed scrub + Focus 1 pause/play + Focus 2 menu | 6 commits (5 code + 1 docs), branch `feature/lite-overlay-improvements` — scrub direction `c0b024f`; Focus 1 playing 3 lines `86ed5b3`; Focus 1 paused whole document `1eb9314`; paused chunk font swipe `0850029`; tap detector `c08d7d0` | Scrub direction reversed (drag right = forward, was drag left — live test); Focus 1 playing around-text 2 → 3 lines; Focus 1 paused around-text is the whole document (was capped at 20 words/side, which showed as 4–5 lines) + vertical drag on the centred chunk resizes the font (a drag starting on the around-text scrolls it); Focus 2 long-press menu fixed (the word tap detector no longer consumes the press, so the system menu shows). |
+| 17. Round #6: custom menus + Context size + celebration | 12 commits (11 code + 1 docs), branch `feature/lite-overlay-improvements` — contextSizeRatio `9eb6181`; Context size slider `923203e`; showContext default `eedee4f`; Focus 1 centring `859501d`; open-main-app `6058133`; Lite menu `5117cb7`; Full menu `3820bee`; Lottie dep + asset `cf0e29e`; celebration text + elapsed `52c322e`; Full celebration UI `0f3f349`; Lite celebration UI `79fa837` | "Focus font size" + "Context size" slider (Mac % of focus, default 40%, options 25/30/35/40/50/60/75/100; replaces focus−8sp); showContext default off → on (in-memory store, applies every launch); Focus 1 paused keeps the focus line centred while scrubbing (column scrolls to follow the chunk); Lite topbar open-main-app button left of Settings; custom selection menus (Lite: Translate + Copy icons; Full: Translate + Copy + ⋮ → Share / Search the web; no Select All) — the system menu never appears (overlay window has no DecorView; Compose's toolbar has no Translate), so the app draws its own via a custom TextToolbar; celebration on finish (Full: congratulations + Lottie confetti + 6-platform share row above the progress bar; Lite: congratulations + confetti ~3 s, then exit) with real word count + elapsed time. |
 
 ## 5. Non-goals
 
@@ -330,5 +390,18 @@ only in layout (Lite compact, Full shows all).
   changes the font smoothly, around-text shows the whole document;
   Focus 1 playing around-text is 3 lines each side; Focus 2 long-press
   shows the system menu with Google Translate (Full + Lite).
+- Round #6 device checks: long-press a word in Lite shows the app's own
+  menu (2 icon buttons: Translate opens Google Translate with the word,
+  Copy copies it); long-press in Full shows Translate + Copy + ⋮ (Share
+  opens the share sheet, Search the web opens a Google search; no Select
+  All anywhere); "Focus font size" + "Context size" sliders in Settings
+  (Context size 40% default, around-text scales with the focus size);
+  around-text shows by default; Focus 1 paused keeps the focus line
+  centred while scrubbing; Lite topbar open-app button (left of the gear)
+  opens the main app and closes Lite; finishing a read in Full shows the
+  congratulations line + confetti + share row (each share button opens
+  its platform with the stats text + repo link); finishing in Lite shows
+  congratulations + confetti, then the panel exits after ~3 s (bubble
+  stays).
 - ORP pivot is highlighted (orange char, centred) but the pivot column is
   not yet a fixed ruler across slides — refinement, not a blocker.

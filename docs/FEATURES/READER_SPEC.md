@@ -1,6 +1,6 @@
 # Reader Spec — Read Lite + Read Full (RSVP)
 
-**Status:** current as of 0.9.12 + round #4 (2026-12-02), branch
+**Status:** current as of 0.9.12 + round #6 (2026-12-03), branch
 `feature/lite-overlay-improvements`. One shared RSVP engine, two surfaces.
 **Sources (truth):** `:reader` (`RsvpEngine`, `TokenIndexMap`,
 `WordPlayer`, `ReaderViewModel`, `ReaderSettingsStore`) ·
@@ -25,7 +25,7 @@ name; the display label is Focus.
 | Entry | Bubble tap in Fast Read mode; Read tab "Open Lite overlay" icon | Bottom nav **Read** tab (2nd of Home, Read, Speak, Voices, Settings) |
 | Title | "Read Lite" + position "N / total" in the topbar | Root top bar shows "Read"; `ReadScreen` title "Read Full" only when `showTopTitle` (the real tab passes `false`, so the top row shows the Active text instead) |
 | Auto-play on open | Bubble tap: yes (F2). Read tab icon: no — opens paused (F3) | N/A (in-app; first non-blank ActiveText loads once, later changes need Reload) |
-| Close | X, system Back / swipe-back, or reading finishes (auto-hide) | No close — it is a tab; leaving the tab keeps the reader state |
+| Close | X, system Back / swipe-back, or reading finishes (congratulations + confetti ~3 s, then auto-hide) | No close — it is a tab; leaving the tab keeps the reader state |
 | App underneath | Keeps running, never paused or reloaded (no Activity; overlay window takes focus only) | — |
 
 ## 2. Buttons
@@ -35,6 +35,7 @@ name; the display label is Focus.
 | Control | What it does | States / notes |
 |---|---|---|
 | **X (Close)** | `viewModel.stop()` (pause + back to word 0) + remove the panel | Always visible. The Smart Bubble stays. |
+| **Open main app** | Opens the main app + closes Lite (`onOpenMainApp` → launch intent, then `onClose`) | Left of the Settings gear (round #6). Same launch pattern as the sidebar's `onOpenMainApp` (`getLaunchIntentForPackage`, `NEW_TASK | REORDER_TO_FRONT`). |
 | **Gear (Settings)** | Toggles the shared settings panel | While settings show, the reader content + control row are replaced entirely — the reader hides and is not interactable. Tap gear / back arrow again to return. |
 | **Position text** | Read-only "N / total" (`currentWordIndex + 1 / totalWords`) | Topbar, next to the title. |
 | **Drag handle (40×4dp pill, top centre)** | Visual only | The whole topbar row is the drag area (`detectDragGestures` → window `moveBy`); dragging anywhere else never moves the panel, so drag cannot fight reading gestures. |
@@ -58,11 +59,12 @@ alongside it). Back arrow (top-left) returns to reading.
 | Control | Range / default | Notes |
 |---|---|---|
 | **Speed** slider | 50–2000 WPM, default **236** | Live number while dragging; commits on release. |
-| **Font size** slider | 14–72sp, default **28sp** | Live number while dragging; commits on release. No document rebuild (font only). |
+| **Focus font size** slider | 14–72sp, default **28sp** | Live number while dragging; commits on release. No document rebuild (font only). |
+| **Context size** slider | 25–100% of the focus size, default **40%** (Mac options 25/30/35/40/50/60/75/100) | Around-text size = focus size × ratio (round #6, replaces focus−8sp, floor 12sp). No document rebuild. |
 | **Words per slide** slider | 1–6, default **1** | Steps of 1. Changing it rebuilds the document (keeps the current word). |
 | **Reading style** chip | Focus 1 / Focus 2 / Basic 1 / Basic 2 | Same toggle as the control-row style chip. |
 | **Sound** switch | Off by default | The same shared Reader speaker value as the control-row speaker icon. |
-| **Show surrounding text** switch | Off by default | Around-text (see §5). |
+| **Show surrounding text** switch | On by default (round #6, was off) | Around-text (see §5). In-memory store — the default applies on every launch. |
 
 All six values are **one shared set** (`ReaderSettingsStore`, one
 `StateFlow<ReaderSettings>` held by `SeeLessApp`): a change on either
@@ -122,9 +124,16 @@ reliable system signal (`ACTION_CLOSE_SYSTEM_DIALOGS` deprecated since
 Android 12; only AccessibilityService window-state events or UsageStats
 polling would work — both need user opt-in, not implemented).
 
-**F8 — Reading finishes.** `WordPlayer.finished` fires → Lite auto-hides
-(`hide()`); the Smart Bubble stays. In the Read tab the reader simply
-stops at the end (no auto-hide — it is a tab).
+**F8 — Reading finishes.** `WordPlayer.finished` fires →
+`ReaderViewModel` freezes the elapsed wall-clock seconds (first play →
+finish) in `uiState.elapsedSeconds`. Full shows the completion block
+("Congratulations! You just read X words in Y minutes, Z seconds!" +
+share row, above the progress bar) + confetti over the whole tab
+(Lottie, 1 play). Lite shows congratulations + confetti in the panel
+for ~3 s, then closes itself (`LaunchedEffect` → `onClose()`); the
+Smart Bubble stays. The manager no longer hides on `finished` (the
+panel owns the delay). Replay / tap-after-finish / reload / stop reset
+the elapsed time, so the celebration hides.
 
 **F9 — Menu capture row = opposite of the tap mode.** Long-press the
 bubble → expand menu. Row 1 is the mode toggle ("🫧 Use Bubble For:
@@ -140,10 +149,11 @@ Summarize + Speak (placeholder) → Hide sidebar → Open AI Speech.
 **F10 — Tap to select.** Basic 1: tap a line → it is selected (stronger
 highlight + orange bar at its left start) and play starts from its first
 word. Basic 2: tap a word → it is selected (highlighted) and play starts
-from it; long-press a word opens the Android system text-selection menu
-(Google Translate). Focus 1: tap the centre → the current line is
+from it; long-press a word opens the app's own selection menu (round #6
+custom `TextToolbar` — Lite: Translate + Copy icons; Full: Translate +
+Copy + ⋮ → Share / Search the web; no Select All). Focus 1: tap the centre → the current line is
 selected the same way. Focus 2 (paused): tap a word → it is selected and
-play starts from it; long-press a word opens the system menu. Play, load,
+play starts from it; long-press a word opens the app's own menu. Play, load,
 or a scrub clears the selection.
 
 **F11 — Centre gestures (both styles).** Tap, pinch and swipe share one
@@ -198,7 +208,7 @@ four. Default: **Focus 2**.
 | Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max **3** lines each). Paused: **like playing, around-text shown fully — the whole document around the slide** (scrollable, like a paper page) | Playing: same as Focus 1. Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus | Same as Basic 1 |
 | Around-text OFF | Playing: chunk only. Paused: like playing (Focus 1 always shows the playing layout when paused) | Playing: chunk only. Paused: full text, current word highlighted | Same as ON | Same as ON |
 | Tap (paused) | Centre tap selects the current line | Tap a word selects it (play starts from it) | Tap a line selects it | Tap a word selects it (play starts from it) |
-| Long-press (paused) | — (system menu not offered on the chunk view) | Opens the Android system text-selection menu (Google Translate) | — | Opens the Android system text-selection menu (Google Translate) |
+| Long-press (paused) | — (menu not offered on the chunk view) | Opens the app's own selection menu (round #6) | — | Opens the app's own selection menu (round #6) |
 | Gestures | Pinch + vertical-swipe font (playing anywhere; paused on the centred chunk), horizontal-drag scrub (§6); paused drag scrolls except a chunk drag | Pinch + vertical-swipe font while playing, horizontal-drag scrub (§6); paused drag scrolls | Pinch font (§6); drag scrolls only while paused (scroll locked while playing); horizontal-drag scrub (§6); rows are clickable, so the gesture loop takes the down event unconsumed | Same as Basic 1, except rows are not line-clickable (words are tappable instead) |
 
 - **Dark mode:** Read tab uses explicit `onSurface` text + icon tints
@@ -206,18 +216,29 @@ four. Default: **Focus 2**.
   line `onSurface`, others `onSurfaceVariant`.
 - **Lite theme:** The Lite panel follows the app theme (System/Light/Dark)
   via `SeeLessTheme` + `colorScheme` — already live, no separate work.
-- **System menu (round #5):** long-pressing a word showed the selection
+- **Selection menu (round #6; round #5's diagnosis was wrong):** long-pressing a word showed the selection
   handles but the floating menu never appeared (live test 2026-12-02).
-  The word tap detector used `detectTapGestures`, which consumes the
-  press — the only custom consumption in the selection path — so the
-  `SelectionContainer` long-press could not reliably reach the system
-  toolbar. The detector now never consumes the press and only fires for
-  short taps (a hold past the long-press timeout is a system selection,
-  not a tap). No custom menu: the system floating toolbar (ActionMode)
-  is what shows Google Translate. Wiring checked: no custom
-  `LocalTextToolbar`; Basic 2 rows are not clickable and Focus 2 text
-  has no clickable; the Lite overlay window uses the standard
-  `AndroidTextToolbar` floating-ActionMode path (no Activity needed).
+  Round #5 blamed the word tap detector (it consumed the press) and
+  fixed it — correct, but at the wrong layer: the system menu never
+  appears here at all. Traced in real code + AOSP/Compose source: the
+  Lite overlay window has no `DecorView`, so
+  `ViewRootImpl.startActionModeForChild()` always returns null and the
+  floating ActionMode is never created; and Compose's
+  `AndroidTextToolbar.showMenu` only wires Copy/Paste/Cut/Select All and
+  never receives the selected text, so it cannot add Translate (other
+  apps use a system TextView, whose TextClassifier adds Translate + ⋮).
+  The app now draws its own menu via a custom `TextToolbar`
+  (`ReaderTextToolbar` + `ReaderSelectionMenuHost`, provided above
+  `ReaderContent` on each surface). Lite: 2 icon buttons (Translate +
+  Copy). Full: Translate (icon + "Translate"), Copy (icon + "Copy"), ⋮
+  opening Share + Search the web. No Select All anywhere (the app
+  already got the full text from the clipboard). Translate resolves the
+  tapped word first, else copies the drag selection → reads the
+  clipboard → opens Google Translate (target Vietnamese). The old
+  comment at `ReaderContent.kt` blaming the detector is corrected.
+  Focus 1 paused keeps the focus line centred between the two
+  around-texts while scrubbing (round #6 — the `FocusWithContext`
+  column scrolls to follow the chunk as the word changes).
 - **Speech failure (round #4):** a phrase whose `speak()` returns false
   is retried once; a second failure steps exactly **one phrase** — never
   a whole line — so a failed phrase costs at most one phrase in both
@@ -269,7 +290,10 @@ pinch and swipe both move the size live, on the same scaling path.
   stutter and no stop/restart race while scrubbing.
 - **Paused:** vertical drags scroll the text — except a paused Focus 1
   drag starting on the centred chunk, which resizes the font (the loop
-  consumes it before the axis locks). Single-finger drags are otherwise
+  consumes it before the axis locks). Paused Focus 1 also keeps the
+  focus line centred between the two around-texts while scrubbing
+  (round #6 — the `FocusWithContext` column scrolls to follow the chunk
+  as the word changes). Single-finger drags are otherwise
   never consumed by the gesture loop, so the scroll container always
   gets them. In Basic
   the list scroll is locked while playing (`userScrollEnabled =
@@ -295,10 +319,11 @@ pinch and swipe both move the size live, on the same scaling path.
 | Setting | Range | Default |
 |---|---|---|
 | Speed (WPM) | 50–2000 | **236** |
-| Font size | 14–72sp | **28sp** |
+| Focus font size | 14–72sp | **28sp** |
+| Context size | 25–100% of the focus size (Mac options) | **40%** |
 | Words per slide (chunk) | 1–6 | **1** |
 | Reading style | Focus 1 / Focus 2 / Basic 1 / Basic 2 | **Focus 2** |
-| Show surrounding text | on / off | **off** |
+| Show surrounding text | on / off | **on** |
 | Reader speaker | on / off | **off** |
 
 The bubble mode is separate and **persisted**: `bubble_mode` pref
