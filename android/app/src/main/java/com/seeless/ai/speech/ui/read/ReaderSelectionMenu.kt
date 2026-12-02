@@ -201,12 +201,14 @@ fun ReaderSelectionMenuHost(
     variant: ReaderMenuVariant,
     modifier: Modifier = Modifier,
 ) {
-    val state = toolbar.menuState ?: return
+    // Hooks first, then the early return: the remember count must be the
+    // same on every composition, hidden or shown.
     var anchorPos by remember { mutableStateOf(Offset.Zero) }
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
     var showOverflow by remember { mutableStateOf(false) }
     val density = LocalDensity.current
+    val state = toolbar.menuState ?: return
     Box(
         modifier = modifier
             .fillMaxSize()
