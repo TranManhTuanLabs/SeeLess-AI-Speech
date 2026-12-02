@@ -35,7 +35,6 @@ import com.seeless.ai.speech.reader.shareText
 import com.seeless.ai.speech.reader.shareUrl
 import kotlin.math.PI
 import kotlin.math.cos
-import kotlin.math.minOf
 import kotlin.math.sin
 import kotlin.random.Random
 
