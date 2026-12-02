@@ -69,6 +69,16 @@ private const val FONT_DRAG_SP_PER_PX = 0.04f
 // mac steps 1 word per trackpad event; the remainder carries over).
 private const val SCRUB_WORD_PX = 10f
 
+// Scrub stepping: how many pointer steps a horizontal drag earns at the
+// step threshold, and the leftover that carries to the next event.
+// Drag right = forward (+steps), drag left = back (−steps); reversed
+// 2026-12-02 after live test (the page-turn direction felt backwards).
+internal fun scrubSteps(remainderPx: Float, thresholdPx: Float): Pair<Int, Float> {
+    val steps = (abs(remainderPx) / thresholdPx).toInt()
+    val signedSteps = if (remainderPx < 0) -steps else steps
+    return signedSteps to (remainderPx - signedSteps * thresholdPx)
+}
+
 // Shared reader content + controls, used by the Lite overlay panel and the
 // full Read tab. Centre gestures: tap = select a line (play starts from its
 // first word); horizontal drag = scrub (the pointer steps with the finger,
@@ -160,16 +170,18 @@ fun ReaderContent(
                             }
                             val threshold =
                                 if (uiState.style.isBasic) scrubLinePx else SCRUB_WORD_PX
-                            while (abs(scrubRemainderPx) >= threshold) {
-                                if (scrubRemainderPx < 0) {
-                                    // Fingers left = forward (page-turn).
+                            // Drag right = forward, drag left = back
+                            // (reversed 2026-12-02 after live test: the
+                            // page-turn direction felt backwards).
+                            val (steps, leftover) = scrubSteps(scrubRemainderPx, threshold)
+                            scrubRemainderPx = leftover
+                            repeat(abs(steps)) {
+                                if (steps > 0) {
                                     if (uiState.style.isBasic) viewModel.seekToNextLine()
                                     else viewModel.seekToNextWord()
-                                    scrubRemainderPx += threshold
                                 } else {
                                     if (uiState.style.isBasic) viewModel.seekToPreviousLine()
                                     else viewModel.seekToPreviousWord()
-                                    scrubRemainderPx -= threshold
                                 }
                             }
                             event.changes.forEach { it.consume() }
