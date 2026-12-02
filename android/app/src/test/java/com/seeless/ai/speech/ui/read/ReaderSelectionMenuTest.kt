@@ -3,6 +3,7 @@ package com.seeless.ai.speech.ui.read
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.TextToolbarStatus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -124,6 +125,65 @@ class ReaderSelectionMenuTest {
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.searchWeb()
         assertEquals(webSearchUrl("hello"), opened)
+    }
+
+    @Test
+    fun translate_hidesLitePanel() {
+        var hidden = false
+        var opened: String? = null
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "hello" },
+            openUrl = { opened = it },
+            readClipboardText = { null },
+            shareText = {},
+            onHideLitePanel = { hidden = true },
+        )
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.translate()
+        assertEquals(translateUrl("hello"), opened)
+        assertTrue(hidden)
+        assertNull(toolbar.menuState)
+    }
+
+    @Test
+    fun translate_noText_doesNotHideLitePanel() {
+        var hidden = false
+        var opened: String? = null
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { null },
+            openUrl = { opened = it },
+            readClipboardText = { null },
+            shareText = {},
+            onHideLitePanel = { hidden = true },
+        )
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.translate()
+        assertNull(opened)
+        assertFalse(hidden)
+    }
+
+    @Test
+    fun copyShareAndSearchWeb_doNotHideLitePanel() {
+        var hidden = false
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "hello" },
+            openUrl = {},
+            readClipboardText = { null },
+            shareText = {},
+            onHideLitePanel = { hidden = true },
+        )
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.copy()
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.share()
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.searchWeb()
+        assertFalse(hidden)
     }
 
     private fun toolbarWith(copy: () -> Unit) = ReaderTextToolbar(

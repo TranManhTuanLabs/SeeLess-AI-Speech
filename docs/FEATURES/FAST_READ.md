@@ -118,7 +118,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   + Search the web. No Select All anywhere (redundant — the app already
   got the full text from the clipboard). Translate opens Google
   Translate with the selected text (tapped word, else copy → read the
-  clipboard → open Translate, target Vietnamese).
+  clipboard → open Translate, target Vietnamese). In Lite, Translate
+  also hides the panel (stop + exit, like X, so the browser page is
+  fully visible); the bubble stays, and reopening Lite starts the read
+  from the beginning.
 - **Celebration on finish** (round #6, Mac §14.5): when a read finishes,
   Full shows "Congratulations! You just read X words in Y minutes, Z
   seconds!" + birthday party-popper confetti 🎉🎊 shooting up + a share

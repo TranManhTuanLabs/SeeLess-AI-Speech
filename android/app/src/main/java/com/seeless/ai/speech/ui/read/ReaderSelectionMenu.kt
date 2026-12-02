@@ -78,6 +78,9 @@ class ReaderTextToolbar(
     private val openUrl: (String) -> Unit,
     private val readClipboardText: () -> String?,
     private val shareText: (String) -> Unit,
+    // Lite only: hide the overlay panel after opening Translate, so the
+    // browser page is fully visible (the overlay would cover it otherwise).
+    private val onHideLitePanel: () -> Unit = {},
 ) : TextToolbar {
 
     // Menu state: the selection rect (root-view coords — the same rect
@@ -123,11 +126,12 @@ class ReaderTextToolbar(
         hide()
     }
 
-    /** Open Google Translate with the selected text, then hide the menu. */
+    /** Open Google Translate with the selected text, hide the menu, and (Lite only) hide the panel. */
     fun translate() {
         val text = resolveText() ?: return
         openUrl(translateUrl(text))
         hide()
+        onHideLitePanel()
     }
 
     /** Share the selected text via the system sheet, then hide the menu. */
@@ -149,11 +153,13 @@ class ReaderTextToolbar(
 fun createReaderTextToolbar(
     context: Context,
     getSelectedWord: () -> String?,
+    onHideLitePanel: () -> Unit = {},
 ): ReaderTextToolbar = ReaderTextToolbar(
     getSelectedWord = getSelectedWord,
     openUrl = { url -> openUrl(context, url) },
     readClipboardText = { readClipboardText(context) },
     shareText = { text -> shareText(context, text) },
+    onHideLitePanel = onHideLitePanel,
 )
 
 // Open a URL in the browser (shared by the selection menu + share row).

@@ -228,6 +228,15 @@
   Translate opens Google Translate with the tapped word (drag selection:
   copy → read clipboard → open, target Vietnamese). The stale comment
   at `ReaderContent.kt` blaming the detector is corrected.
+- **Change (2026-12-03, Manh's choice):** in Lite, Translate also
+  hides the panel — the overlay would otherwise cover the browser's
+  Translate page. `ReaderTextToolbar` takes an `onHideLitePanel`
+  callback (same lambda pattern as `openUrl`); Lite wires the
+  manager's `hide()`, Full wires a no-op. Hiding is stop + exit, like
+  X: reading stops and the position resets to the start; the Smart
+  Bubble stays, and reopening Lite re-reads from the beginning (no
+  resume — nothing invented). Search the web and Share do not hide the
+  panel.
 - **Add:** celebration on finish (Mac §14.5 formats, SeeLess name +
   repo link): Full shows "Congratulations! You just read X words in Y
   minutes, Z seconds!" + Lottie party-popper confetti + a 6-platform

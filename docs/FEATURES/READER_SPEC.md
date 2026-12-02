@@ -234,7 +234,10 @@ four. Default: **Focus 2**.
   opening Share + Search the web. No Select All anywhere (the app
   already got the full text from the clipboard). Translate resolves the
   tapped word first, else copies the drag selection → reads the
-  clipboard → opens Google Translate (target Vietnamese). The old
+  clipboard → opens Google Translate (target Vietnamese). In Lite,
+  Translate also hides the panel (stop + exit, like X, so the browser
+  page is fully visible); the bubble stays, and reopening Lite starts
+  the read from the beginning. The old
   comment at `ReaderContent.kt` blaming the detector is corrected.
   Focus 1 paused keeps the focus line centred between the two
   around-texts while scrubbing (round #6 — the `FocusWithContext`
