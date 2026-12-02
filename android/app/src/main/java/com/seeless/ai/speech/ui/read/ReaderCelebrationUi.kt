@@ -196,7 +196,7 @@ fun CelebrationOverlay(
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
             )
-            ShareRow(wordCount = wordCount, elapsedSeconds = elapsedSeconds)
+            ShareRow(text = shareText(wordCount, elapsedSeconds))
         }
     }
 }
@@ -215,21 +215,21 @@ fun CompletionBlock(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
-        ShareRow(wordCount = wordCount, elapsedSeconds = elapsedSeconds)
+        ShareRow(text = shareText(wordCount, elapsedSeconds))
     }
 }
 
 // Six share icons (Mac share row): each opens its share URL; Mail
 // opens the mail app. The link shared is always the SeeLess repo.
+// The caller supplies the text: read stats on the celebration screen,
+// the tagline in About/Home (no stats there).
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ShareRow(
-    wordCount: Int,
-    elapsedSeconds: Long,
+    text: String,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val text = shareText(wordCount, elapsedSeconds)
     FlowRow(
         modifier = modifier
             .fillMaxWidth()

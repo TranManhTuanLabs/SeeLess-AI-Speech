@@ -4,6 +4,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
 }
 
+// Single source for the display version: leading X.Y.Z of versionName.
+val appVersionName = "0.9.12-FreePlan-Stable-Release-OK"
+
 // Gói lifecycle thường là vỏ KMP rỗng: thay bằng gói -android thật cho mọi đường dẫn.
 configurations.all {
     resolutionStrategy.dependencySubstitution {
@@ -21,7 +24,12 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = 40
-        versionName = "0.9.12-FreePlan-Stable-Release-OK"
+        versionName = appVersionName
+        // Display version ("0.9.12 (Build 102)"): short version + CI
+        // build number. GITHUB_RUN_NUMBER exists on the runner; local
+        // builds fall back to "local". No workflow change needed.
+        buildConfigField("String", "SHORT_VERSION", "\"${appVersionName.substringBefore("-")}\"")
+        buildConfigField("String", "CI_BUILD_NUMBER", "\"${System.getenv("GITHUB_RUN_NUMBER") ?: "local"}\"")
     }
 
     buildTypes {

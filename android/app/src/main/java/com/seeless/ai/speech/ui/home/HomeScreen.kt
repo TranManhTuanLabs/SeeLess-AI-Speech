@@ -44,9 +44,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.seeless.ai.speech.BuildConfig
 import com.seeless.ai.speech.SeeLessApp
 import com.seeless.ai.speech.overlay.OverlayPermission
 import com.seeless.ai.speech.providersandroid.AndroidTtsEngineDiscovery
+import com.seeless.ai.speech.ui.read.ShareRow
 
 /** App links / developer info / voluntary support — Home about section. */
 object HomeAppInfo {
@@ -67,14 +69,24 @@ object HomeAppInfo {
     const val PLAY_STORE_URL =
         "https://play.google.com/store/apps/details?id=com.seeless.ai.speech"
     const val PRIVACY_POLICY_URL = "" // set public HTTPS URL before Play release
-    /** Display only — must match android/app versionName. */
-    const val VERSION_NAME = "0.9.12-FreePlan-Stable-Release-OK"
+    // Display version ("0.9.12 (Build 102)"): short version + CI build
+    // number from BuildConfig (GITHUB_RUN_NUMBER on CI, "local" locally).
+    val DISPLAY_VERSION: String
+        get() = displayVersion(BuildConfig.SHORT_VERSION, BuildConfig.CI_BUILD_NUMBER)
+    // Share text for About/Home (Mac About shares the tagline): the
+    // structured headline fields, same words as TAGLINE.
+    val SHARE_TAGLINE: String
+        get() = "$HEADLINE $HEADLINE_SUFFIX\n\n$SUPPORT_LINE_1 $SUPPORT_LINE_2"
 
     const val BANK_NAME = "BIDV (Bank for Investment and Development of Vietnam)"
     const val BANK_ACCOUNT = "2600786466"
     const val BANK_HOLDER = "TRAN MANH TUAN"
     const val COFFEE_URL = ""
 }
+
+// "0.9.12 (Build 102)" — short version + CI build number.
+internal fun displayVersion(shortVersion: String, buildNumber: String): String =
+    "$shortVersion (Build $buildNumber)"
 
 @Composable
 fun HomeScreen(showTopTitle: Boolean = true) {
@@ -346,12 +358,15 @@ fun HomeScreen(showTopTitle: Boolean = true) {
                     Text(text = "  ${HomeAppInfo.DEVELOPER_EMAIL}")
                 }
                 Text(
-                    text = "Version ${HomeAppInfo.VERSION_NAME}",
+                    text = "Version ${HomeAppInfo.DISPLAY_VERSION}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // Share row (same component + icons as the celebration
+                // screen): the tagline, no read stats here.
+                ShareRow(text = HomeAppInfo.SHARE_TAGLINE)
         }
 
         SupportSection()

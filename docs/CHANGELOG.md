@@ -333,6 +333,22 @@
   had it) — confetti + congratulations + share icons in the panel for
   ~3 s, then it exits as before (bubble stays). The exit timer is
   UNCHANGED (Manh's decision).
+- **Change:** displayed version is now short version + CI build
+  number, e.g. "0.9.12 (Build 102)", in Settings About & Support and
+  the Home Developer / Project card (was the hand-written
+  `VERSION_NAME` const). `BuildConfig.SHORT_VERSION` is the leading
+  X.Y.Z of `versionName` and `CI_BUILD_NUMBER` is `GITHUB_RUN_NUMBER`
+  ("local" for local builds) — both set in `build.gradle.kts`, no
+  workflow change. `displayVersion` is a pure function, covered by
+  `HomeAppInfoTest`.
+- **Add:** the same share row (same `ShareRow` + hand-drawn icons, no
+  second copy) at the end of Settings About & Support and in the Home
+  Developer / Project card, after the version line — like Mac, whose
+  `ShareRowView` is in both the completion window and the About tab.
+  The text is the tagline (structured headline fields, same words as
+  `TAGLINE`; no read stats here), the shared link is the SeeLess repo
+  as always. `ShareRow` now takes the resolved `text` (callers pass
+  `shareText(...)` or the tagline).
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
