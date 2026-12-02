@@ -1,5 +1,10 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Contact email (2026-12-03)
+- **Change:** developer contact email `tuantran93hb@gmail.com` →
+  `tuanmanhtran.vn@gmail.com` (Home Developer card + Settings About &
+  Support mail links — all three read the one `DEVELOPER_EMAIL` const).
+
 ### Lite overlay improvements (2026-12-01)
 - **Fix:** Lite overlay was silent — it kept the empty startup speech
   provider (`SpeechProviderSpeaker` captured the instance at app start;

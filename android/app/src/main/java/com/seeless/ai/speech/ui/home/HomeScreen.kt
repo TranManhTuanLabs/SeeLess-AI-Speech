@@ -61,7 +61,7 @@ object HomeAppInfo {
     const val TAGLINE =
         "AI Text to Speech layer for Android.\n\nTurn any text into voice. Listen anywhere with Smart Bubble."
     const val DEVELOPER_NAME = "Trần Mạnh Tuấn"
-    const val DEVELOPER_EMAIL = "tuantran93hb@gmail.com"
+    const val DEVELOPER_EMAIL = "tuanmanhtran.vn@gmail.com"
     const val GITHUB_URL = "https://github.com/TranManhTuanLabs/SeeLess-AI-Speech"
     const val GITHUB_ISSUES_URL = "https://github.com/TranManhTuanLabs/SeeLess-AI-Speech/issues"
     const val FACEBOOK_URL = "https://facebook.com"
