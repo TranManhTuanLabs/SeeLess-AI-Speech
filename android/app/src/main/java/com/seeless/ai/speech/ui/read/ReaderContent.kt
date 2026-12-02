@@ -2,8 +2,9 @@ package com.seeless.ai.speech.ui.read
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import com.seeless.ai.speech.reader.ReaderStyle
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.RsvpEngine
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 // Continuous font swipe: sp gained per px of vertical drag (25px ≈ 1sp —
@@ -469,8 +471,12 @@ private fun wordsText(
 // Tappable + long-press-selectable word text (Basic 2 lines, Focus 2 pause
 // views): tap selects a word (Play starts there); long-press opens the
 // Android system selection menu (Google Translate) via SelectionContainer.
-// The tap detector only handles short taps — long-presses fall through
-// to the container, so the two never fight.
+// The tap detector never consumes the press and only fires for short taps:
+// the same press drives the container's long-press, and a consuming tap
+// detector starves the system menu (live test 2026-12-02: handles showed
+// but the menu never did — the consuming tap detector was the only custom
+// consumption in the selection path). No custom menu: the system floating
+// toolbar (ActionMode) is what shows Google Translate.
 @Composable
 private fun WordSelectableText(
     text: AnnotatedString,
@@ -496,16 +502,28 @@ private fun WordSelectableText(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(wordRanges) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            val layout = layoutResult ?: return@detectTapGestures
-                            val charOffset = layout.getOffsetForPosition(offset)
+                    // Tap only, and never consume the down: the press also
+                    // belongs to the SelectionContainer's long-press (the
+                    // system menu), so a consuming tap detector would
+                    // starve it. A hold past the long-press timeout is a
+                    // system selection, not a tap — never fire onWordTap
+                    // for it (before, a long hold + lift also tapped).
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        val up = withTimeoutOrNull(
+                            viewConfiguration.longPressTimeoutMillis,
+                        ) {
+                            waitForUpOrCancellation()
+                        }
+                        if (up != null) {
+                            val layout = layoutResult ?: return@awaitEachGesture
+                            val charOffset = layout.getOffsetForPosition(up.position)
                             // Nearest word at or before the tap (a tap on a
                             // space still picks the word to its left).
                             val wordIndex = wordRanges.indexOfLast { it.first <= charOffset }
                             if (wordIndex >= 0) onWordTap(wordIndex)
-                        },
-                    )
+                        }
+                    }
                 },
         )
     }
