@@ -1,5 +1,19 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Translate: keep clipboard + silence reader (2026-12-03)
+- **Fix:** translating a selected word replaced the user's clipboard
+  with that word (the menu reads a drag selection via copy + read
+  back) — the clipboard is now saved and restored around it, so
+  reopening Lite via the bubble shows the original long text again.
+  Not Google: Translate gets the text via EXTRA_PROCESS_TEXT, no
+  clipboard involved (live test).
+- **Fix:** the reader kept speaking while the Translate panel opened
+  (stop ran after the intent) — it now pauses/stops before the
+  panel opens, Lite and Full (live test).
+- **Lite celebration:** congratulations line now sits on a dark pill
+  with yellow text, so it no longer blends with the focus/around
+  text behind the confetti.
+
 ### Overlay permission deep link on Xiaomi (2026-12-03)
 - **Fix:** on Xiaomi the Home-tab overlay button opened the system
   app list instead of SeeLess's own overlay page (HyperOS ignores

@@ -1,5 +1,6 @@
 package com.seeless.ai.speech.ui.read
 
+import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -142,10 +143,18 @@ class ReaderTextToolbar(
     // Translate app opener: true when the Translate panel opened, false
     // when the app is absent (web URL fallback).
     private val openTranslateApp: (String) -> Boolean = { false },
-    // Lite only: hide the overlay panel after opening Translate — the
+    // Lite only: hide the overlay panel when opening Translate — the
     // PROCESS_TEXT panel is a dialog-style activity (a normal app window,
     // UNDER the overlay), so the panel must hide for it to be visible.
     private val onHideLitePanel: () -> Unit = {},
+    // Pause the reader before Translate opens (Full: the tab has no
+    // panel to hide; Lite's hide already stops it). Without it the
+    // voice keeps speaking under the Translate panel.
+    private val onPauseReading: () -> Unit = {},
+    // Clipboard save/restore around the copy-readback below (the
+    // selection must not eat the text Lite was reading).
+    private val getClipboardClip: () -> ClipData? = { null },
+    private val setClipboardClip: (ClipData?) -> Unit = {},
 ) : TextToolbar {
 
     // Menu state: the selection rect (root-view coords — the same rect
@@ -179,10 +188,16 @@ class ReaderTextToolbar(
 
     // Text for Translate/Share/Search: the tapped word first; a drag
     // selection (no tap) is copied to the clipboard and read back.
+    // The copy must not eat the user's clipboard: save the clip
+    // first, read the selection, then put the saved clip back —
+    // translating a word used to replace the long text Lite reads.
     private fun resolveText(): String? {
         getSelectedWord()?.let { return it }
+        val savedClip = getClipboardClip()
         menuState?.onCopyRequested?.invoke()
-        return readClipboardText()?.takeIf { it.isNotBlank() }
+        val text = readClipboardText()?.takeIf { it.isNotBlank() }
+        savedClip?.let(setClipboardClip)
+        return text
     }
 
     /** Copy the selection (system clipboard), then hide the menu. */
@@ -194,9 +209,13 @@ class ReaderTextToolbar(
     /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent), hide the menu, and (Lite only) hide the panel so the dialog-style panel is visible. */
     fun translate() {
         val text = resolveText() ?: return
-        if (!openTranslateApp(text)) openUrl(translateUrl(text))
-        hide()
+        // Silence the reader BEFORE the Translate panel opens: the
+        // panel is a separate activity, so stopping after the intent
+        // lands too late and the word is spoken under it.
+        onPauseReading()
         onHideLitePanel()
+        hide()
+        if (!openTranslateApp(text)) openUrl(translateUrl(text))
     }
 
     /** Share the selected text via the system sheet, then hide the menu. */
@@ -220,6 +239,7 @@ class ReaderTextToolbar(
 fun createReaderTextToolbar(
     context: Context,
     onHideLitePanel: () -> Unit = {},
+    onPauseReading: () -> Unit = {},
     getSelectedWord: () -> String?,
 ): ReaderTextToolbar = ReaderTextToolbar(
     getSelectedWord = getSelectedWord,
@@ -228,6 +248,15 @@ fun createReaderTextToolbar(
     shareText = { text -> shareText(context, text) },
     openTranslateApp = { text -> openTranslateApp(context, text) },
     onHideLitePanel = onHideLitePanel,
+    onPauseReading = onPauseReading,
+    getClipboardClip = {
+        runCatching { clipboardManager(context)?.primaryClip }.getOrNull()
+    },
+    setClipboardClip = { clip ->
+        clip?.let {
+            runCatching { clipboardManager(context)?.setPrimaryClip(it) }
+        }
+    },
 )
 
 // Open a URL in the browser (shared by the selection menu + share row).
@@ -253,6 +282,9 @@ private fun shareText(context: Context, text: String) {
         context.startActivity(chooser)
     }.onFailure { Log.w(TAG, "share failed: ${it.message}") }
 }
+
+private fun clipboardManager(context: Context): ClipboardManager? =
+    context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
 
 private fun readClipboardText(context: Context): String? {
     val clipboard =

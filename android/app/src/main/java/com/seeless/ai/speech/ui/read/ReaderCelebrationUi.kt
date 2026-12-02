@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material3.Icon
@@ -191,15 +192,21 @@ fun CelebrationOverlay(
                 .align(Alignment.BottomCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = completionText(wordCount, elapsedSeconds),
-                style = MaterialTheme.typography.titleMedium,
-                // Explicit onSurface: the overlay must not rely on the
-                // ambient content color (Full's text went black in dark
-                // theme because its screen has no Surface ancestor).
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center,
-            )
+            // Dark pill + yellow text: the line must not blend with the
+            // focus/around text colors behind the confetti.
+            Box(
+                modifier = Modifier
+                    .background(Color(0xFF222222), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = completionText(wordCount, elapsedSeconds),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color(0xFFFFD54F),
+                    textAlign = TextAlign.Center,
+                )
+            }
             ShareRow(text = shareText(wordCount, elapsedSeconds))
         }
     }

@@ -57,6 +57,9 @@ fun ReadScreen(showTopTitle: Boolean = true) {
             context,
             // Full has no overlay panel to hide (Translate leaves the tab).
             onHideLitePanel = {},
+            // Pause the reader before the Translate panel opens, so
+            // the voice does not keep speaking under it.
+            onPauseReading = { viewModel.pause() },
         ) {
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)
