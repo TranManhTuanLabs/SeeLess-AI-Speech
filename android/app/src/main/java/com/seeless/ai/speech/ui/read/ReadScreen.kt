@@ -15,6 +15,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -56,6 +57,12 @@ fun ReadScreen(showTopTitle: Boolean = true) {
     // One voice: stop Speak playback when the reader starts speaking.
     LaunchedEffect(viewModel) {
         viewModel.speechStarting.collect { app.playbackController.stop() }
+    }
+    // One voice, other direction: Speak pauses this reader (registered
+    // with the app; cleared when the tab leaves composition).
+    DisposableEffect(viewModel) {
+        app.fullReaderPause = { viewModel.pause() }
+        onDispose { app.fullReaderPause = null }
     }
     // First non-blank ActiveText loads once; later changes need Reload.
     LaunchedEffect(activeText) {

@@ -52,6 +52,10 @@ interface PlaybackController {
 class DefaultPlaybackController(
     private var provider: SpeechProvider,
     private val activeTextHolder: ActiveTextHolder,
+    // One voice, Speak side: runs before any play stops the engine, so
+    // a reading surface can pause first (its in-flight utterance must
+    // not be flushed out from under it).
+    private val onPlayStarting: (() -> Unit)? = null,
 ) : PlaybackController {
 
     fun setProvider(next: SpeechProvider) {
@@ -96,7 +100,8 @@ class DefaultPlaybackController(
                 )
             }
 
-            // Stop any in-flight synthesis before a new play
+            // One voice: pause any reader first, then stop in-flight synthesis.
+            onPlayStarting?.invoke()
             runCatching { provider.stop() }
 
             val session = SpeechSession(

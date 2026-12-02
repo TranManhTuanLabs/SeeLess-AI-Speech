@@ -70,6 +70,9 @@ class SeeLessApp : Application() {
     lateinit var liteReaderOverlay: LiteReaderOverlayManager
     /** One reader settings object shared by the Lite overlay + Read tab. */
     val readerSettingsStore = ReaderSettingsStore()
+
+    // Read tab's reader pause (registered by ReadScreen; null until shown).
+    var fullReaderPause: (() -> Unit)? = null
     lateinit var entitlementResolver: EntitlementResolver
     private lateinit var sidebarOverlay: SmartSidebarOverlayManager
         private set
@@ -143,7 +146,11 @@ class SeeLessApp : Application() {
 
         providerResolver = DefaultProviderResolver(initial = emptyList(), preferred = null)
         speechProvider = FallbackSpeechProvider(providerResolver, primaryId = null)
-        playbackController = DefaultPlaybackController(speechProvider, activeTextHolder)
+        playbackController = DefaultPlaybackController(
+            speechProvider,
+            activeTextHolder,
+            onPlayStarting = { pauseReaders() },
+        )
 
         aiPreferences = AiPreferences(this)
         val cfg = aiPreferences.load()
@@ -222,7 +229,7 @@ class SeeLessApp : Application() {
         sidebarOverlay = overlay
         smartBubbleController = bubbleController
         // Lite reader overlay (Fast Read): same provider as Speak, one voice
-        // via onSpeechStarting; bubble launch wiring comes in a later step.
+        // both ways (reader start stops Speak; Speak start pauses readers).
         // Supplier, not the instance: the live provider is bound after TTS
         // discovery, so Lite must resolve it at speak time, not at startup.
         liteReaderOverlay = LiteReaderOverlayManager(
@@ -772,6 +779,12 @@ class SeeLessApp : Application() {
             return null
         }
         return text
+    }
+
+    /** Pause both readers (Lite + Read tab) before Speak starts (one voice). */
+    fun pauseReaders() {
+        liteReaderOverlay.pauseReading()
+        fullReaderPause?.invoke()
     }
 
     /** Speak current ActiveText from beginning (Replay / Share-ProcessText). */

@@ -24,8 +24,8 @@ import kotlinx.coroutines.flow.onEach
 //
 // One voice, reader side: when the reader starts speaking it asks the app
 // (via onSpeechStarting) to stop other playback first. The reverse path
-// (Speak while reading) is not handled here: Speak flushes the reader's
-// audio at the engine, the reader falls back to its timer; see FAST_READ.md.
+// (Speak while reading) pauses this reader first: the app's playback
+// controller calls pauseReading() before every Speak play; see FAST_READ.md.
 class LiteReaderOverlayManager(
     private val context: Context,
     speaker: WordPlayerSpeaker,
@@ -142,6 +142,11 @@ class LiteReaderOverlayManager(
     // silent WPM pacing, ON = voice). Never force the speaker on here.
     private fun startReadingAloud() {
         viewModel.play()
+    }
+
+    /** Pause the reader (one voice: Speak pauses it before playing). */
+    fun pauseReading() {
+        viewModel.pause()
     }
 
     /** Stop reading and remove the panel (bubble stays). */

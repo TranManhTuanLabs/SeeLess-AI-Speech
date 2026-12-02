@@ -82,6 +82,21 @@ class DefaultPlaybackControllerTest {
     }
 
     @Test
+    fun play_callsOnPlayStarting_beforeProviderStop() = runBlocking {
+        val provider = FakeSpeechProvider()
+        var stopCountAtHook = -1
+        val c = DefaultPlaybackController(
+            provider,
+            InMemoryActiveTextHolder(),
+            onPlayStarting = { stopCountAtHook = provider.stopCount },
+        )
+        val result = c.play("Hello")
+        assertTrue(result.isOk)
+        assertEquals(0, stopCountAtHook)
+        assertTrue(provider.stopCount >= 1)
+    }
+
+    @Test
     fun dispatch_playCommand() = runBlocking {
         val provider = FakeSpeechProvider()
         val c = DefaultPlaybackController(provider, InMemoryActiveTextHolder())

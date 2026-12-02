@@ -183,6 +183,9 @@ class AndroidTtsSpeechProvider(
 
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
+                // Stale errors from a previous utterance arrive after this
+                // listener replaced it: only this call's chunks count.
+                if (utteranceId != null && !utteranceId.startsWith("$baseId-")) return
                 Log.w("SeeLessTtsSpeak", "package=$enginePackage speak=ERROR")
                 listener?.onError(DomainError.ProviderFailed("TTS error", providerId = id))
             }
@@ -190,10 +193,12 @@ class AndroidTtsSpeechProvider(
             // Word timing (API 26+). Offsets are relative to the queued chunk;
             // reader phrases are a single chunk, so they map to the phrase.
             override fun onRangeStart(utteranceId: String?, start: Int, end: Int, frame: Int) {
+                if (utteranceId != null && !utteranceId.startsWith("$baseId-")) return
                 listener?.onRangeStart(start, end)
             }
 
             override fun onError(utteranceId: String?, errorCode: Int) {
+                if (utteranceId != null && !utteranceId.startsWith("$baseId-")) return
                 Log.w("SeeLessTtsSpeak", "package=$enginePackage speak=ERROR code=$errorCode")
                 listener?.onError(
                     DomainError.ProviderFailed("TTS error code=$errorCode", providerId = id)
@@ -202,7 +207,10 @@ class AndroidTtsSpeechProvider(
 
             // A stopped utterance gets neither onDone nor onError: forward
             // it, or the caller's wait hangs forever (reader: timer fallback).
+            // A stale stop from the previous utterance (flushed by this
+            // call's QUEUE_FLUSH) must not kill this call: fence by id.
             override fun onStop(utteranceId: String?, interrupted: Boolean) {
+                if (utteranceId != null && !utteranceId.startsWith("$baseId-")) return
                 Log.w("SeeLessTtsSpeak", "package=$enginePackage speak=STOPPED")
                 listener?.onStop()
             }

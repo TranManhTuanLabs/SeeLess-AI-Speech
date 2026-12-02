@@ -5,7 +5,6 @@ import com.seeless.ai.speech.core.DomainResult
 import com.seeless.ai.speech.providersapi.SpeakListener
 import com.seeless.ai.speech.providersapi.SpeakOptions
 import com.seeless.ai.speech.providersapi.SpeechProvider
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,17 +61,16 @@ class SpeechProviderSpeaker(
             }
         }
         _isSpeaking.value = true
-        try {
+        // No stop() on cancellation: stopSpeech() already stopped the
+        // provider before cancelling this job, so stopping again here
+        // would kill the utterance queued next (stale-stop race).
+        return try {
             val queued = provider().speak(
                 text,
                 SpeakOptions(speechRate = speechRate, languageTag = languageTag),
                 listener,
             )
-            if (queued is DomainResult.Err) return false
-            return done.await()
-        } catch (e: CancellationException) {
-            provider().stop()
-            throw e
+            if (queued is DomainResult.Err) false else done.await()
         } finally {
             _isSpeaking.value = false
         }

@@ -215,6 +215,93 @@ class WordPlayerTest {
     }
 
     @Test
+    fun `speech failure in line mode retries the phrase then advances one phrase`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker().apply { speakResult = false }
+        val player = DefaultWordPlayer(this, clock, speaker)
+        player.load(input(advanceBy = WordPlayerAdvance.Line))
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(listOf("One two three."), speaker.texts)
+        // First failure: the same phrase is spoken again (retry).
+        speaker.completeSpeak(0, ok = false)
+        advanceUntilIdle()
+        assertEquals(listOf("One two three.", "One two three."), speaker.texts)
+        // Second failure: step exactly one phrase (word 3), never a line (word 12).
+        speaker.completeSpeak(1, ok = false)
+        advanceUntilIdle()
+        assertEquals(3, player.currentWordIndex.value)
+        assertEquals(
+            "Four five six seven eight nine ten eleven twelve thirteen fourteen.",
+            speaker.texts[2],
+        )
+        player.close()
+    }
+
+    @Test
+    fun `failed speak after seek retries the phrase at the new pointer`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker().apply { speakResult = false }
+        val player = DefaultWordPlayer(this, clock, speaker)
+        player.load(input())
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        player.seekToWord(5)
+        advanceUntilIdle()
+        assertEquals(
+            "Four five six seven eight nine ten eleven twelve thirteen fourteen.",
+            speaker.texts.last(),
+        )
+        // A stale stop killing this phrase must not move the pointer.
+        speaker.completeSpeak(1, ok = false)
+        advanceUntilIdle()
+        assertEquals(5, player.currentWordIndex.value)
+        assertEquals(3, speaker.texts.size)
+        assertEquals(
+            "Four five six seven eight nine ten eleven twelve thirteen fourteen.",
+            speaker.texts.last(),
+        )
+        player.close()
+    }
+
+    @Test
+    fun `speech chains three sentences with comma phrases`() = runTest {
+        val clock = FakeClock()
+        val speaker = FakeSpeaker()
+        val player = DefaultWordPlayer(this, clock, speaker)
+        player.load(
+            input(
+                text = "One two three, four five. Six seven eight, nine ten. Eleven twelve thirteen.",
+            ),
+        )
+        player.setSpeechEnabled(true)
+        player.play()
+        advanceUntilIdle()
+        assertEquals(listOf("One two three,"), speaker.texts)
+        var guard = 0
+        while (!player.isFinished.value && guard++ < 10) {
+            val id = speaker.utteranceIds.last()
+            speaker.emitSpeechEnded(id)
+            speaker.completeSpeak(speaker.texts.size - 1)
+            advanceUntilIdle()
+        }
+        assertEquals(
+            listOf(
+                "One two three,",
+                "four five.",
+                "Six seven eight,",
+                "nine ten.",
+                "Eleven twelve thirteen.",
+            ),
+            speaker.texts,
+        )
+        assertTrue(player.isFinished.value)
+        player.close()
+    }
+
+    @Test
     fun `line advance mode moves by line`() = runTest {
         val clock = FakeClock()
         val player = DefaultWordPlayer(this, clock, FakeSpeaker())
