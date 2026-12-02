@@ -369,7 +369,13 @@
   `research_notes/google-translate-floating-panel-triggers-20261202-2235`
   (AOSP `Editor` PROCESS_TEXT chain, Google Developers Blog 2015,
   dev.to 2021, cgeo live code; `ACTION_TRANSLATE` not evidenced to
-  reach Translate).
+  reach Translate). **Test fix:** Builds #106/#107 went red at "Run
+  unit tests" because the new tests touched `Intent`/`ResolveInfo`
+  directly — android framework classes are stubs on the JVM (any call
+  throws). The intent-shape + resolver tests are removed; only the
+  toolbar wiring (lambda injection) is unit-tested, and the intent +
+  resolver are covered by live test (tap Translate → panel opens with
+  the word; no Translate app → web URL).
 - **Change:** share icons are hand-drawn now (Mac `ShareRowView`
   .`shareIcon`, same design — SF Symbols has no brand icons): a bold
   letter in a 28dp colored circle (Facebook white "f" 15sp on

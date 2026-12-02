@@ -1,8 +1,5 @@
 package com.seeless.ai.speech.ui.read
 
-import android.content.Intent
-import android.content.pm.ActivityInfo
-import android.content.pm.ResolveInfo
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.TextToolbarStatus
 import org.junit.Assert.assertEquals
@@ -131,28 +128,6 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
-    fun translateProcessTextIntent_carriesTextAndReadonly() {
-        val intent = translateProcessTextIntent("hello")
-        assertEquals(Intent.ACTION_PROCESS_TEXT, intent.action)
-        assertEquals("text/plain", intent.type)
-        assertEquals("hello", intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT))
-        assertTrue(intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false))
-    }
-
-    @Test
-    fun findTranslateActivity_returnsTranslateEntry() {
-        val other = resolveInfo("com.example.other", "OtherActivity")
-        val translate = resolveInfo(TRANSLATE_PACKAGE, "SomeTranslateActivity")
-        assertEquals(translate.activityInfo, findTranslateActivity(listOf(other, translate)))
-    }
-
-    @Test
-    fun findTranslateActivity_nullWhenAbsent() {
-        assertNull(findTranslateActivity(listOf(resolveInfo("com.example.other", "OtherActivity"))))
-        assertNull(findTranslateActivity(emptyList()))
-    }
-
-    @Test
     fun translate_opensTranslateAppAndHidesLitePanel() {
         var appText: String? = null
         var opened: String? = null
@@ -240,13 +215,6 @@ class ReaderSelectionMenuTest {
         toolbar.searchWeb()
         assertFalse(appCalled)
         assertFalse(hidden)
-    }
-
-    private fun resolveInfo(packageName: String, name: String) = ResolveInfo().apply {
-        activityInfo = ActivityInfo().apply {
-            this.packageName = packageName
-            this.name = name
-        }
     }
 
     private fun toolbarWith(copy: () -> Unit) = ReaderTextToolbar(

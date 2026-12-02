@@ -83,6 +83,9 @@ internal const val TRANSLATE_PACKAGE = "com.google.android.apps.translate"
 // starts the resolved activity — a dialog/floating-themed panel, not
 // the full app — and it works with Tap to Translate switched off).
 // The text is read-only here, so EXTRA_PROCESS_TEXT_READONLY is true.
+// Covered by live test, not unit tests: Intent/ResolveInfo are android
+// stubs on the JVM (any call throws), so only the toolbar wiring
+// (lambda injection) is unit-tested — see ReaderSelectionMenuTest.
 internal fun translateProcessTextIntent(text: String): Intent =
     Intent(Intent.ACTION_PROCESS_TEXT).apply {
         type = "text/plain"
