@@ -239,6 +239,16 @@
   `lottie-compose` 6.7.1 + `res/raw/confetti.json` ("Free confetti on
   transparent background", Sportbank Design, LottieFiles, free under
   the Lottie Simple License), played once.
+- **Fix:** first CI run on the round (Tests #81 + Build #82, head
+  `56e5a35`) failed at compile: the injectable wall-clock constructor
+  param was named `clock`, colliding with the existing `CoroutineTicker`
+  property of the same name in `ReaderViewModel` (conflicting
+  declarations). Renamed the param to `wallClock` (test updated the
+  same way).
+- **Fix:** `ReaderSelectionMenuHost` returned early before its
+  `remember` calls when the menu was hidden, so the hook count changed
+  between compositions — the menu could crash the first time it
+  appeared. The hooks now run before the early return.
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 

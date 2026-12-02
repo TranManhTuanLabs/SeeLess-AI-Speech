@@ -39,6 +39,21 @@ Compose's toolbar has no Translate; celebration on finish — Full:
 congratulations + Lottie confetti + 6-platform share row, Lite:
 congratulations + confetti ~3 s then exit, real word count + elapsed
 time);
+CI on the first round #6 push (head `56e5a35`) went red — Tests #81 +
+Build #82, both at the compile step: the injectable wall-clock param
+was named `clock`, colliding with the existing `CoroutineTicker`
+property of the same name (`ReaderViewModel.kt`). Fixed by renaming
+the param to `wallClock` (`293f5c2`, remote `8a2a133`); a second fix
+in the same round moved the menu host's `remember` calls before its
+hidden early return, so the hook count no longer changes between
+compositions (`3717be3`, remote `3cb5fc6`). The re-check on the new
+head is ALSO red — Tests #83 + Build #84, both at step 8, no test
+results, and the API annotations carry no error text; the real error
+is only visible in the job log (needs a live browser read). All round
+#6 main source was re-read line by line after the fix and no second
+compile error was found by inspection; a local Gradle build is not
+possible in this sandbox (direct TCP is denied, so the Gradle daemon
+cannot talk to its client).
 spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or
