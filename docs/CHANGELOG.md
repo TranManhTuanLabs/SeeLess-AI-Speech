@@ -249,6 +249,20 @@
   `remember` calls when the menu was hidden, so the hook count changed
   between compositions — the menu could crash the first time it
   appeared. The hooks now run before the early return.
+- **Fix:** celebration elapsed text said "1 minutes, 30 seconds" —
+  the formatter only singularized minutes when seconds were 0.
+  Singular for 1 in minutes and seconds now ("1 minute, 1 second");
+  `completionText` delegates to the same formatter so the
+  congratulations line matches.
+- **Fix (test):** Build #90's other 2 failures were a wrong test setup,
+  not production code — `ReaderViewModelTest` builds the ViewModel on
+  `backgroundScope`, and `advanceUntilIdle()` deliberately skips
+  background-scope tasks (coroutines-test 1.9.0 only runs foreground
+  events), so `uiState` stayed frozen at its initial value and the
+  ticker never ticked. Proven with a standalone repro of the same
+  `combine`+`stateIn` wiring and the 1.9.0 source; the player/ticker/
+  finish wiring is fine (`WordPlayerTest`). The tests now pump with
+  `runCurrent()` + `advanceTimeBy()`; expectations unchanged.
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
