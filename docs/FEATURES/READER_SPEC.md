@@ -129,7 +129,7 @@ polling would work — both need user opt-in, not implemented).
 finish) in `uiState.elapsedSeconds`. Full shows the completion block
 ("Congratulations! You just read X words in Y minutes, Z seconds!" +
 share row, above the progress bar) + confetti over the whole tab
-(Lottie, 1 play). Lite shows congratulations + confetti in the panel
+(hand-drawn Canvas, 1 play). Lite shows congratulations + confetti in the panel
 for ~3 s, then closes itself (`LaunchedEffect` → `onClose()`); the
 Smart Bubble stays. The manager no longer hides on `finished` (the
 panel owns the delay). Replay / tap-after-finish / reload / stop reset

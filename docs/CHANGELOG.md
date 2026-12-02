@@ -239,6 +239,19 @@
   `lottie-compose` 6.7.1 + `res/raw/confetti.json` ("Free confetti on
   transparent background", Sportbank Design, LottieFiles, free under
   the Lottie Simple License), played once.
+- **Change:** celebration confetti no longer uses Lottie —
+  `lottie-compose` 6.7.1 + `res/raw/confetti.json` are gone;
+  `CelebrationAnimation` is now a hand-drawn Canvas particle burst
+  (one 3 s upward burst: gold stars ~15%, streamers ~18%,
+  circles/rectangles; rotates, falls with gravity, fades out — the Mac
+  recipe). Why: Lottie was confirmed as the trigger of the CI lifecycle
+  failure — Build #92 went green without it, Build #93 went red with
+  the exact same `lifecycle-viewmodel-2.8.7.aar` error after restoring
+  it byte-identically; 6.7.1 is already the latest lottie-compose, so
+  no upgrade path. The dependency-tree dump (Build #95) was cancelled
+  as moot. UI-only change, no unit tests; live checklist — burst fires
+  once on finish in Full + Lite, shapes visible, Lite panel exits
+  after ~3 s.
 - **Fix:** first CI run on the round (Tests #81 + Build #82, head
   `56e5a35`) failed at compile: the injectable wall-clock constructor
   param was named `clock`, colliding with the existing `CoroutineTicker`

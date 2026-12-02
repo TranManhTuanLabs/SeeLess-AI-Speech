@@ -2336,17 +2336,18 @@ Copy/Select All, no Translate) — a custom `TextToolbar`
 (`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: Lite
 Translate + Copy icons, Full Translate + Copy + ⋮ → Share / Search the
 web, no Select All. Celebration on finish: Full shows the
-congratulations line + Lottie party-popper confetti + a 6-platform
+congratulations line + hand-drawn Canvas party-popper confetti + a 6-platform
 share row above the progress bar; Lite shows congratulations + confetti
 for ~3 s, then exits (bubble stays). Real word count + elapsed time
 come from `ReaderViewModel` (wall-clock from first play to
 `player.finished`); the text/URLs are pure functions in
 `ReaderCelebration.kt` (Mac formats, SeeLess name + repo link).
-Confetti is `lottie-compose` 6.7.1 (`com.airbnb.android:lottie-compose`,
-built against Compose 1.6 / BOM 2024.02.01 — runs on this app's Compose
-1.7.5) + `res/raw/confetti.json` ("Free confetti on transparent
-background", Sportbank Design, LottieFiles, free under the Lottie Simple
-License), played once.
+Confetti is hand-drawn on Canvas (`CelebrationAnimation` in
+`ReaderCelebrationUi.kt`): one 3 s upward burst — gold 5-point stars
+~15%, streamers ~18%, circles/rectangles; particles rotate, fall with
+gravity, fade out (Mac recipe). No dependency, no asset file (Lottie
+was dropped 2026-12-03 — it was confirmed as the trigger of the CI
+lifecycle failure, Builds #83/#84/#93).
 
 ### Playback
 - PlaybackController owns session; SpeechProvider synthesizes only

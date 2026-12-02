@@ -36,7 +36,7 @@ topbar open-main-app button; custom selection menus — Lite Translate +
 Copy, Full Translate + Copy + ⋮ → Share / Search the web, no Select
 All — the system menu never appears: overlay window has no DecorView,
 Compose's toolbar has no Translate; celebration on finish — Full:
-congratulations + Lottie confetti + 6-platform share row, Lite:
+congratulations + hand-drawn Canvas confetti + 6-platform share row, Lite:
 congratulations + confetti ~3 s then exit, real word count + elapsed
 time);
 CI on the first round #6 push (head `56e5a35`) went red — Tests #81 +
