@@ -25,15 +25,23 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 - **Lite panel:** centred floating panel (not full-screen), topbar + bottom
   bar for controls, X at top-right stops reading + exits. Reading finished →
   auto-hide Lite only, keep the Smart Bubble.
-- **Gestures (middle of the screen):** tap selects a line (highlight +
+- **Gestures (middle of the screen) — continuous zoom, one shared
+  pointer loop** (`ReaderContent.kt`, same on Lite + Full; full detail in
+  `docs/FEATURES/READER_SPEC.md` §6): tap selects a line (highlight +
   orange bar at its left start; play starts from the line's first word);
-  while reading, swipe up/down changes font size **continuously** — the
-  size follows the drag distance live on the same scaling path as pinch
-  (25px ≈ 1sp, no discrete jump); left/right goes to the previous/next
-  sentence; pinch (two fingers, playing or paused, both styles) changes
-  font size by finger-span ratio; when paused, the full text shows and
-  drags scroll it. The panel is dragged **only by its topbar**, so
-  drag never fights reading gestures.
+  pinch (two fingers, playing or paused, both styles) changes font size
+  live by finger-span ratio; while reading in Focus, swipe up/down
+  changes font size **continuously** on the same scaling path as pinch —
+  the size follows the drag distance live (25px ≈ 1sp, no discrete jump;
+  **up = bigger, down = smaller**); left/right goes to the next /
+  previous sentence. Tap vs swipe splits at a **48dp** threshold, then
+  the axis locks so one drag never changes both font and sentence. When
+  paused, the full text shows and drags scroll it (Basic list scroll is
+  locked while playing, pinch still works). Every gesture path goes
+  through one clamp, **14–72sp** (default 28sp), in the shared settings
+  store, so Lite and Full always show the same size. The old discrete
+  ±8sp swipe step is gone (round #2). The panel is dragged **only by
+  its topbar**, so drag never fights reading gestures.
 - **Settings panel (shared, Lite + Read Full):** the gear in the topbar
   swaps the reader for a settings-only panel (speed, font size, chunk
   size, style, sound, around-text); the reader hides entirely and is not

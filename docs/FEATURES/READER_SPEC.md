@@ -141,13 +141,12 @@ highlight + orange bar at its left start) and play starts from its first
 word. Focus: tap the centre → the current line is selected the same way.
 Play, load, or a sentence seek clears the selection.
 
-**F11 — Centre gestures (both styles).** One pointer scope for tap,
-swipe and pinch: **pinch** (two fingers, playing or paused, both styles)
-changes font size by finger-span ratio; **vertical swipe while playing in
-Focus** changes font size live (25px ≈ 1sp, same scaling path as pinch,
-no discrete jump); **horizontal swipe while playing in Focus** goes to the
-previous/next sentence; **while paused** drags scroll the text. The panel
-is dragged only by its topbar (F4 note above).
+**F11 — Centre gestures (both styles).** Tap, pinch and swipe share one
+pointer loop (§6): pinch changes font size in both styles, playing or
+paused; vertical swipe while playing in Focus changes font size live
+(continuous, same path as pinch); horizontal swipe while playing in Focus
+goes to the previous/next sentence; while paused drags scroll the text.
+The panel is dragged only by its topbar (§2.1).
 
 **F12 — One voice.** When the reader starts speaking it asks the app to
 stop other playback first (`speechStarting` hook; in the Read tab the same
@@ -184,11 +183,54 @@ pause itself).
 | Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max 2 lines each). Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus |
 | Around-text OFF | Playing: chunk only. Paused: full text, current word highlighted | Same as ON |
 | Tap | Centre tap selects the current line | Tap a line selects it |
-| Gestures | Pinch + vertical-swipe font, horizontal-swipe sentence seek (playing) | Pinch font; paused drag scrolls (rows are clickable, so the gesture loop takes the down event unconsumed) |
+| Gestures | Pinch + vertical-swipe font, horizontal-swipe sentence seek (playing); paused drag scrolls — see §6 | Pinch font (§6); drag scrolls only while paused (scroll locked while playing); rows are clickable, so the gesture loop takes the down event unconsumed |
 | Dark mode | Read tab: explicit `onSurface` text + icon tints (round #3) so Focus text stays readable in dark mode | Same explicit colors (current line `onSurface`, others `onSurfaceVariant`) |
 | Lite theme | The Lite panel keeps its own settled colors (dark-theme colors); a light-theme Lite is a future maybe, not implemented | Same |
 
-## 6. Settings values (one shared set, in-memory only)
+## 6. Gestures — continuous zoom (pinch + swipe share one font path)
+
+One shared pointer loop (`ReaderContent.kt`, centre area, both surfaces):
+tap, swipe and pinch live in a single `awaitPointerEventScope` — a
+second finger would fight separate tap/drag detectors, so they share one
+loop, restarted on every touch-down. **There are no discrete font steps:**
+pinch and swipe both move the size live, on the same scaling path.
+
+- **Pinch (two fingers, both styles, playing or paused):** font size
+  follows the finger-span ratio live: `newSize = size × span / lastSpan`.
+  Fingers apart = bigger, together = smaller. Pinch consumes the events.
+- **Continuous font swipe (Focus only, while playing):** a vertical drag
+  changes the font live on the same path as pinch: `newSize =
+  fontSizeAtGestureStart − dragY × 0.04` (`FONT_DRAG_SP_PER_PX = 0.04f`,
+  i.e. 25px ≈ 1sp; a 200px swipe ≈ 8sp, the old discrete step, but live
+  like pinch). **Up = bigger, down = smaller** (dragging up makes `dragY`
+  negative, so the size grows).
+- **Tap vs swipe:** a touch counts as a swipe only past a **48dp**
+  threshold; below it, it is a tap. Past the threshold the axis locks
+  (vertical vs horizontal, whichever moved more), so one drag can never
+  change both the font and the sentence.
+- **Horizontal swipe (Focus only, while playing):** past the threshold,
+  **left = next sentence, right = previous sentence**
+  (`seekToNextSentence()` / `seekToPreviousSentence()`).
+- **Paused:** drags scroll the text. Single-finger drags are never
+  consumed by the gesture loop, so the scroll container always gets
+  them — a paused swipe never changes the font. In Basic the list scroll
+  is locked while playing (`userScrollEnabled = !isPlaying`), so a drag
+  there does nothing while playing; pinch still works.
+- **Tap:** Focus centre tap selects the current line (F10); Basic row
+  taps select a line (rows are clickable). A centre tap also dismisses
+  the speed slider.
+- **Basic rows eat the down event** (`clickable`), so the loop takes the
+  first down unconsumed (`awaitFirstDown(requireUnconsumed = false)`) —
+  otherwise pinch/swipe would never start in Basic.
+- **One clamp, one value:** every gesture path funnels through the
+  single `setFontSizeSp()`, clamped to **14–72sp** (default 28sp), and
+  writes the shared `ReaderSettingsStore` — Lite and Full always show
+  the same font size, and the settings-panel slider shows the same value.
+- **Superseded:** the round #1 discrete ±8sp swipe step is gone
+  (round #2). The panel itself is dragged only by its topbar (§2.1),
+  never by the centre, so panel drag cannot fight reading gestures.
+
+## 7. Settings values (one shared set, in-memory only)
 
 | Setting | Range | Default |
 |---|---|---|
@@ -203,7 +245,7 @@ The bubble mode is separate and **persisted**: `bubble_mode` pref
 (`speak` / `fast_read`, default `speak`), one setting shared by the
 Settings "Use Bubble For" control and the bubble menu's first row.
 
-## 7. Not done (do not claim)
+## 8. Not done (do not claim)
 
 - Home / swipe-up-to-home exiting Lite (no reliable signal — §3 F7).
 - Translate panel (placeholder, no backend; two-shell panel later).
