@@ -81,9 +81,6 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
-    // Celebration confetti (Lottie 6.7.1 — built against Compose 1.6 /
-    // BOM 2024.02.01, so it runs fine on this app's Compose 1.7.5).
-    implementation(libs.lottie.compose)
     implementation("androidx.compose.material:material-icons-extended")
     implementation(libs.androidx.navigation.compose)
     implementation(libs.kotlinx.coroutines.android)
