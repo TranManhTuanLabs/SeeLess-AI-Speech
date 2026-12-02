@@ -619,10 +619,7 @@ Documentation preserves the knowledge.
 
 23. 🔧 CI / GitHub Actions (Android)
 
-Workflows live in `.github/workflows/` — `test.yml` (unit tests),
-`build.yml` (debug APK artifact on every code push; on `main` pushes it
-also publishes the public pre-release, tag `v<version>-<Build run>`),
-`release.yml` (dispatch only, draft release; unsigned until a keystore exists).
+Workflows live in `.github/workflows/` — `build.yml` (build first, then unit tests, debug APK artifact on every code push — only when both are green; on `main` pushes it also publishes the public pre-release, tag `v<version>-<Build run>`), `release.yml` (dispatch only, draft release; unsigned until a keystore exists).
 Setup, triggers and Manh's standing CI rules live in
 `docs/GIT-CI-BUILD-SETUP.md` — read it before touching a workflow.
 
@@ -635,8 +632,7 @@ Setup, triggers and Manh's standing CI rules live in
   or genuinely red. A concurrency-cancelled run is normal, not reported.
 - **The GitHub connector cannot create/edit workflow files (403).**
   Workflow files reach the repo from Manh's Mac push or via the browser
-  only when Manh grants it for this repo — the TransPeek/SeekZip browser
-  grant does not cover SeeLess.
+    only when Manh grants it for this repo (granted for SeeLess until ~06/12, same scope as TransPeek/SeekZip).
 - Never invent a PASS for `APK_BUILD` / `DEVICE_TEST` (see §0 gates).
 
 ⸻
