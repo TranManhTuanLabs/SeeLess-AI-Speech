@@ -1,5 +1,12 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Overlay permission deep link on Xiaomi (2026-12-03)
+- **Fix:** on Xiaomi the Home-tab overlay button opened the system
+  app list instead of SeeLess's own overlay page (HyperOS ignores
+  the `package:` URI on the overlay intent) — Xiaomi phones now open
+  the app-info page instead, where the overlay toggle is one tap
+  away. Other phones keep the direct overlay page.
+
 ### Celebration layout + dark theme (2026-12-03)
 - **Fix:** Lite celebration sat in the middle of the panel — the
   congratulations line + share row now sit at the bottom, right above
