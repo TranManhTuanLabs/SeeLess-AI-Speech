@@ -13,6 +13,8 @@ import com.seeless.ai.speech.overlay.OverlayPermission
 import com.seeless.ai.speech.reader.ReaderSettingsStore
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.reader.WordPlayerSpeaker
+import com.seeless.ai.speech.ui.read.createReaderTextToolbar
+import com.seeless.ai.speech.ui.read.selectedWordText
 import com.seeless.ai.speech.ui.theme.SeeLessTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.launchIn
@@ -32,10 +34,21 @@ class LiteReaderOverlayManager(
     private val scope: CoroutineScope,
     settingsStore: ReaderSettingsStore = ReaderSettingsStore(),
     private val onSpeechStarting: () -> Unit = {},
+    private val onOpenMainApp: () -> Unit = {},
 ) {
     private val windowManager =
         context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val viewModel = ReaderViewModel(scope, speaker, settingsStore)
+
+    // Custom selection menu (Lite): the overlay window has no DecorView,
+    // so the system menu never appears — the app draws its own (2 icons).
+    private val liteToolbar = createReaderTextToolbar(
+        context = context,
+        getSelectedWord = {
+            val state = viewModel.uiState.value
+            selectedWordText(state.selectedWordIndex, state.words)
+        },
+    )
 
     private var panelView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
@@ -43,11 +56,11 @@ class LiteReaderOverlayManager(
 
     val isVisible: Boolean get() = panelView != null
 
+    // Reading finished: the panel shows the celebration for ~3 s, then
+    // closes itself — the manager does NOT hide on finish anymore.
     init {
         // Reader starts speaking: stop other playback first (one voice).
         viewModel.speechStarting.onEach { onSpeechStarting() }.launchIn(scope)
-        // Reading finished: hide Lite only, keep the Smart Bubble.
-        viewModel.finished.onEach { hide() }.launchIn(scope)
     }
 
     /** Open the panel with [text] (no-op without overlay permission). */
@@ -97,6 +110,8 @@ class LiteReaderOverlayManager(
                         viewModel = viewModel,
                         onClose = { hide() },
                         onTopBarDrag = { drag -> moveBy(drag.x, drag.y) },
+                        onOpenMainApp = onOpenMainApp,
+                        textToolbar = liteToolbar,
                     )
                 }
             }

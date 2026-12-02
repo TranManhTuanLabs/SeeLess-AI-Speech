@@ -190,19 +190,7 @@ class SeeLessApp : Application() {
                 playbackController.stop()
                 android.util.Log.i("SeeLessCapture", "STOP_REQUEST via_menu")
             },
-            onOpenMainApp = {
-                runCatching {
-                    val launch = packageManager.getLaunchIntentForPackage(packageName)
-                        ?: android.content.Intent(this, MainActivity::class.java)
-                    launch.addFlags(
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                            android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                    )
-                    startActivity(launch)
-                }.onFailure {
-                    android.util.Log.w("SeeLessSidebar", "OPEN_APP failed: ${it.message}")
-                }
-            },
+            onOpenMainApp = { openMainApp() },
             // Fast Read (step 9): tap mode reads the shared bubbleMode pref;
             // a Fast Read tap captures via the focused activity and opens Lite.
             isFastReadMode = {
@@ -238,6 +226,7 @@ class SeeLessApp : Application() {
             scope = appScope,
             settingsStore = readerSettingsStore,
             onSpeechStarting = { playbackController.stop() },
+            onOpenMainApp = { openMainApp() },
         )
         entitlementResolver = EntitlementResolver(
             DevTestEntitlementSource(
@@ -316,6 +305,22 @@ class SeeLessApp : Application() {
             .launchIn(appScope)
 
         appScope.launch { bootstrapTtsEngines() }
+    }
+
+    // Open the main app (bubble menu + Lite topbar): bring the launch
+    // Activity to the front, never force a new task.
+    private fun openMainApp() {
+        runCatching {
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+                ?: android.content.Intent(this, MainActivity::class.java)
+            launch.addFlags(
+                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                    android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
+            startActivity(launch)
+        }.onFailure {
+            android.util.Log.w("SeeLessSidebar", "OPEN_APP failed: ${it.message}")
+        }
     }
 
     /** Master gate: Active ON and not in forced-off path. */
