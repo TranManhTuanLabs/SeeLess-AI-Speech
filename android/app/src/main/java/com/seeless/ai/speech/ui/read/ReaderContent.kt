@@ -237,8 +237,9 @@ fun ReaderContent(
                         pivotWordIndex = uiState.pivotWordIndex,
                         pivotCharIndex = uiState.pivotCharIndex,
                         fontSizeSp = uiState.fontSizeSp,
-                        // Focus 2 shows one more line of around-text than Focus 1.
-                        aroundMaxLines = if (uiState.style == ReaderStyle.Rsvp2) 3 else 2,
+                        // Both Focus styles show 3 lines of around-text
+                        // while playing (Focus 1 was 2; live test 2026-12-02).
+                        aroundMaxLines = 3,
                     )
                 } else {
                     OrpChunkText(
