@@ -44,6 +44,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -83,8 +86,10 @@ internal fun scrubSteps(remainderPx: Float, thresholdPx: Float): Pair<Int, Float
 // full Read tab. Centre gestures: tap = select a line (play starts from its
 // first word); horizontal drag = scrub (the pointer steps with the finger,
 // sound off, release resumes if it was playing); while playing (Focus),
-// swipe up/down = font size; pinch = font size (playing or paused); while
-// paused the full text shows and drags scroll it.
+// swipe up/down = font size; paused Focus 1: swipe up/down on the centred
+// chunk = font size (a drag starting on the around-text scrolls it);
+// pinch = font size (playing or paused); while paused the full text shows
+// and drags scroll it.
 @Composable
 fun ReaderContent(
     viewModel: ReaderViewModel,
@@ -96,6 +101,13 @@ fun ReaderContent(
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
     // Scrub (Basic): one line per 50dp of horizontal drag (mac: 1 line/50pt).
     val scrubLinePx = with(LocalDensity.current) { 50.dp.toPx() }
+    // Paused Focus 1: the centred chunk's Y range in this Box, reported by
+    // FocusWithContext; a vertical drag starting on the chunk resizes the
+    // font, a drag starting on the around-text scrolls it. State objects
+    // (read .value in the loop): the range is written from layout
+    // callbacks, so the loop must see the current value.
+    val boxCoordinates = remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val focusChunkYRange = remember { mutableStateOf<ClosedFloatingPointRange<Float>?>(null) }
 
     // One gesture loop for the centre: a second finger would fight separate
     // tap/drag detectors, so tap, swipe and pinch share one pointer scope.
@@ -103,9 +115,10 @@ fun ReaderContent(
     // an unconsumed down — otherwise pinch/swipe never start in Basic.
     // Tap = select current line (Focus only; Basic taps are the row clicks);
     // horizontal drag = scrub (one swipe type): the pointer steps with the
-    // finger, sound off; swipe up/down (Focus, playing) = font size live;
-    // pinch (both styles, playing or paused) = font size by finger-span
-    // ratio. Paused drags still scroll the text (never consumed here).
+    // finger, sound off; swipe up/down (Focus, playing) = font size live,
+    // and paused Focus 1 on the centred chunk; pinch (both styles, playing
+    // or paused) = font size by finger-span ratio. Paused drags still scroll
+    // the text (never consumed here, except a paused Focus 1 chunk drag).
     // isPlaying is read via rememberUpdatedState, not a pointerInput key:
     // scrub pauses mid-gesture, and a key change would restart the loop
     // and kill the drag.
@@ -114,7 +127,13 @@ fun ReaderContent(
     val gestureModifier = Modifier.pointerInput(uiState.style) {
         awaitPointerEventScope {
             while (true) {
-                awaitFirstDown(requireUnconsumed = false)
+                val down = awaitFirstDown(requireUnconsumed = false)
+                // Paused Focus 1: a drag starting on the centred chunk
+                // resizes the font (the chunk is the font handle); a drag
+                // starting on the around-text scrolls it instead.
+                val chunkFontDrag = !isPlayingNow &&
+                    uiState.style == ReaderStyle.Rsvp1 &&
+                    focusChunkYRange.value?.contains(down.position.y) == true
                 var dragTotal = Offset.Zero
                 var pinchLastSpan: Float? = null
                 var isTap = true
@@ -144,10 +163,16 @@ fun ReaderContent(
                         val change = pressed[0]
                         val delta = change.position - change.previousPosition
                         dragTotal += delta
+                        // Chunk font drag: take the drag here, before the
+                        // axis locks — otherwise the around-text scrolls
+                        // under the finger for the first 48dp.
+                        if (chunkFontDrag) event.changes.forEach { it.consume() }
                         if (dragTotal.getDistance() > swipeThresholdPx) isTap = false
-                        // Continuous font swipe (Focus, while playing): lock
-                        // the axis once past threshold, then the font follows
-                        // the drag distance live, same path as pinch.
+                        // Continuous font swipe (Focus): lock the axis once
+                        // past threshold, then the font follows the drag
+                        // distance live, same path as pinch. While playing
+                        // it works anywhere; paused Focus 1 only for a drag
+                        // that started on the chunk (around-text drags scroll).
                         if (swipeVertical == null &&
                             dragTotal.getDistance() > swipeThresholdPx
                         ) {
@@ -185,9 +210,13 @@ fun ReaderContent(
                                 }
                             }
                             event.changes.forEach { it.consume() }
-                        } else if (swipeVertical == true && isPlayingNow &&
-                            uiState.style.isFocus
+                        } else if (swipeVertical == true && uiState.style.isFocus &&
+                            (isPlayingNow || chunkFontDrag)
                         ) {
+                            // Continuous font swipe (Focus): up = bigger.
+                            // Playing: anywhere; paused Focus 1: only a
+                            // drag that started on the chunk (a drag
+                            // starting on the around-text scrolls it).
                             viewModel.setFontSizeSp(
                                 fontStartSize - dragTotal.y * FONT_DRAG_SP_PER_PX,
                             )
@@ -215,7 +244,8 @@ fun ReaderContent(
     }
 
     Box(
-        modifier = modifier.then(gestureModifier),
+        modifier = modifier.then(gestureModifier)
+            .onGloballyPositioned { boxCoordinates.value = it },
         contentAlignment = Alignment.Center,
     ) {
         if (uiState.totalWords == 0) {
@@ -270,6 +300,19 @@ fun ReaderContent(
                         aroundMaxLines = null,
                         aroundWordLimit = null,
                         scrollable = true,
+                        onChunkPositioned = { chunkCoords ->
+                            // Chunk Y range in this Box's coordinates (for
+                            // the paused font drag): root positions minus
+                            // the Box's own root position.
+                            val box = boxCoordinates.value
+                            if (box != null) {
+                                val top = chunkCoords.positionInRoot().y -
+                                    box.positionInRoot().y
+                                focusChunkYRange.value = top..(
+                                    top + chunkCoords.size.height.toFloat()
+                                )
+                            }
+                        },
                     )
                 } else {
                     OrpChunkText(
@@ -485,6 +528,8 @@ private fun FocusWithContext(
     aroundWordLimit: Int? = 20,
     // Paused Focus 1 scrolls (the full around-text may exceed the screen).
     scrollable: Boolean = false,
+    // Reports the centred chunk's coordinates (paused Focus 1 font drag).
+    onChunkPositioned: ((LayoutCoordinates) -> Unit)? = null,
 ) {
     val before = context.words.take(context.currentStart)
         .takeLast(aroundWordLimit ?: Int.MAX_VALUE).joinToString(" ")
@@ -516,6 +561,9 @@ private fun FocusWithContext(
             pivotWordIndex = pivotWordIndex,
             pivotCharIndex = pivotCharIndex,
             fontSizeSp = fontSizeSp,
+            modifier = Modifier.onGloballyPositioned {
+                onChunkPositioned?.invoke(it)
+            },
         )
         Text(
             text = after,
@@ -538,6 +586,7 @@ private fun OrpChunkText(
     pivotWordIndex: Int,
     pivotCharIndex: Int,
     fontSizeSp: Float,
+    modifier: Modifier = Modifier,
 ) {
     if (slideText.isBlank() || pivotCharIndex < 0) {
         Text(
@@ -548,7 +597,7 @@ private fun OrpChunkText(
             // so the default text color would stay black in dark mode.
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
-            modifier = Modifier
+            modifier = modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp),
         )
@@ -565,7 +614,7 @@ private fun OrpChunkText(
     val after = slideText.drop(offset + 1)
     val orange = Color(0xFFF6861F)
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
