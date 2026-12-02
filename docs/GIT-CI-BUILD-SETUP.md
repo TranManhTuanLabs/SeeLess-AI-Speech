@@ -1,4 +1,4 @@
-# GIT-CI-BUILD-SETUP.md — SeeLess AI Speech
+# Git, CI Test & Build Workflow Setup (SeeLess AI Speech)
 
 **Repo:** `TranManhTuanLabs/SeeLess-AI-Speech` (public, branch `main`)
 **Baseline:** `0.9.12-FreePlan-Stable-Release-OK` · versionCode `40`
@@ -9,6 +9,8 @@ role as the `GIT-CI-BUILD-SETUP.md` in the TransPeek (mac) repo. The working
 rules below are Manh's standing rules from TransPeek, adapted to Android.
 Project operating rules live in `AGENTS.md`; product state in
 `docs/PROJECT_STATE.md`; gates in `BUILD_STATUS.md`.
+
+> **Note on the name (Manh, 2026-12-02):** `GIT-CI-BUILD-SETUP.md` is the optimal name — every word earns its place: **GIT** — git setup, branches, push; **CI** — workflows and runner; **BUILD** — build pipeline, artifact, pre-release; **SETUP** — setup + intervention log. The title already says "Git, CI Test & Build Workflow Setup": the test step lives inside the build workflow, so "BUILD" here means the whole build pipeline, not just compiling.
 
 ---
 
