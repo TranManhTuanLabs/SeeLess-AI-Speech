@@ -10,6 +10,12 @@
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
+        <!-- Translate popup check: queryIntentActivities for the Translate
+             app's PROCESS_TEXT handler (see openTranslatePopup). -->
+        <intent>
+            <action android:name="android.intent.action.PROCESS_TEXT" />
+            <data android:mimeType="text/plain" />
+        </intent>
         <package android:name="com.google.android.tts" />
         <package android:name="dev.ahmedmohamed.hayaitts" />
         <package android:name="com.k2fsa.sherpa.onnx.tts.engine" />

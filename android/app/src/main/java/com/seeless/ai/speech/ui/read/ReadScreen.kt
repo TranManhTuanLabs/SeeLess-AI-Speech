@@ -55,8 +55,6 @@ fun ReadScreen(showTopTitle: Boolean = true) {
     val textToolbar = remember(context, viewModel) {
         createReaderTextToolbar(
             context,
-            // Full has no overlay panel to hide (Translate leaves the tab).
-            onHideLitePanel = {},
         ) {
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)

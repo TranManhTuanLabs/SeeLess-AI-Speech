@@ -48,9 +48,6 @@ class LiteReaderOverlayManager(
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)
         },
-        // Translate hides the panel (stop + exit, like X) so the browser
-        // Translate page is fully visible; the bubble stays to reopen Lite.
-        onHideLitePanel = { hide() },
     )
 
     private var panelView: View? = null

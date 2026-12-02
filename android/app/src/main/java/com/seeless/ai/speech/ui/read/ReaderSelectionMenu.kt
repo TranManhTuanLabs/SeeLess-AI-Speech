@@ -1,6 +1,7 @@
 package com.seeless.ai.speech.ui.read
 
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -66,6 +67,55 @@ internal fun translateUrl(text: String, targetLang: String = "vi"): String =
     "https://translate.google.com/?sl=auto&tl=$targetLang" +
         "&text=${URLEncoder.encode(text, "UTF-8")}&op=translate"
 
+// Google Translate floating popup (Tap to Translate panel): the Translate
+// app's pop-over activity, opened by an explicit PROCESS_TEXT intent —
+// the same popup the system selection menu opens (the Translate app is
+// the device's PROCESS_TEXT handler for text). Component + extras are the
+// app's internal contract, evidenced by textfairy's shipped Translator.java
+// (renard314/textfairy); the runtime queryIntentActivities guard in
+// openTranslatePopup makes a renamed/removed activity fall back to the web
+// URL instead of crashing. The system menu's own Translate action is
+// AOSP's IntentFactory.insertTranslateAction — Intent(ACTION_TRANSLATE) +
+// EXTRA_TEXT — but which app handles ACTION_TRANSLATE is the device's
+// default translator (the Google App in the 2019 XDA teardown, NOT the
+// Translate popup), so this code targets the popup directly.
+internal const val TRANSLATE_PACKAGE = "com.google.android.apps.translate"
+internal const val TRANSLATE_POPUP_ACTIVITY =
+    "com.google.android.apps.translate.copydrop.CopyDropActivity"
+// Extra keys the popup reads (textfairy): the text + target language.
+internal const val EXTRA_POPUP_TEXT = "key_text_to_be_translated"
+internal const val EXTRA_POPUP_TO_LANG = "to"
+// Target language: Vietnamese, the reader's learning language (same as
+// the web URL's tl=vi) — NOT the device locale (an English device would
+// ask for English→English).
+internal const val TRANSLATE_TARGET_LANG = "vi"
+
+// Explicit intent for the Translate popup, with the selected text.
+internal fun translatePopupIntent(text: String): Intent =
+    Intent(Intent.ACTION_PROCESS_TEXT).apply {
+        type = "text/plain"
+        component = ComponentName(TRANSLATE_PACKAGE, TRANSLATE_POPUP_ACTIVITY)
+        // Standard extra for the action + the popup's own text extra.
+        putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+        putExtra(EXTRA_POPUP_TEXT, text)
+        putExtra(EXTRA_POPUP_TO_LANG, TRANSLATE_TARGET_LANG)
+    }
+
+// Open the Translate popup for a text; false when the Translate app (or
+// its popup activity) is not on the device — the caller falls back to
+// the web URL. The query guard also covers a renamed popup activity in
+// a newer Translate version.
+internal fun openTranslatePopup(context: Context, text: String): Boolean {
+    val intent = translatePopupIntent(text).apply {
+        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
+    if (context.packageManager.queryIntentActivities(intent, 0).isEmpty()) return false
+    return runCatching {
+        context.startActivity(intent)
+        true
+    }.onFailure { Log.w(TAG, "openTranslatePopup failed: ${it.message}") }.getOrDefault(false)
+}
+
 // Web search URL for a text.
 internal fun webSearchUrl(text: String): String =
     "https://www.google.com/search?q=${URLEncoder.encode(text, "UTF-8")}"
@@ -78,9 +128,9 @@ class ReaderTextToolbar(
     private val openUrl: (String) -> Unit,
     private val readClipboardText: () -> String?,
     private val shareText: (String) -> Unit,
-    // Lite only: hide the overlay panel after opening Translate, so the
-    // browser page is fully visible (the overlay would cover it otherwise).
-    private val onHideLitePanel: () -> Unit = {},
+    // Translate popup opener: true when the Google Translate popup
+    // opened, false when the app/popup is absent (web URL fallback).
+    private val openTranslatePopup: (String) -> Boolean = { false },
 ) : TextToolbar {
 
     // Menu state: the selection rect (root-view coords — the same rect
@@ -126,12 +176,11 @@ class ReaderTextToolbar(
         hide()
     }
 
-    /** Open Google Translate with the selected text, hide the menu, and (Lite only) hide the panel. */
+    /** Open Google Translate's floating popup with the selected text; fall back to the web URL when the Translate app/popup is absent. The Lite panel stays open under the popup (it floats above; closing it returns to the reading position) — Translate no longer hides the panel. */
     fun translate() {
         val text = resolveText() ?: return
-        openUrl(translateUrl(text))
+        if (!openTranslatePopup(text)) openUrl(translateUrl(text))
         hide()
-        onHideLitePanel()
     }
 
     /** Share the selected text via the system sheet, then hide the menu. */
@@ -150,18 +199,15 @@ class ReaderTextToolbar(
 }
 
 // Android wiring for the toolbar: intents + clipboard via a Context.
-// onHideLitePanel comes before getSelectedWord so the trailing lambda
-// still binds to getSelectedWord (Kotlin binds it to the last param).
 fun createReaderTextToolbar(
     context: Context,
-    onHideLitePanel: () -> Unit = {},
     getSelectedWord: () -> String?,
 ): ReaderTextToolbar = ReaderTextToolbar(
     getSelectedWord = getSelectedWord,
     openUrl = { url -> openUrl(context, url) },
     readClipboardText = { readClipboardText(context) },
     shareText = { text -> shareText(context, text) },
-    onHideLitePanel = onHideLitePanel,
+    openTranslatePopup = { text -> openTranslatePopup(context, text) },
 )
 
 // Open a URL in the browser (shared by the selection menu + share row).

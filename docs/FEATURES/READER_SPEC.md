@@ -235,16 +235,19 @@ four. Default: **Focus 2**.
   opening Share + Search the web. No Select All anywhere (the app
   already got the full text from the clipboard). Translate resolves the
   tapped word first, else copies the drag selection → reads the
-  clipboard → opens Google Translate (target Vietnamese). In Lite,
-  Translate also hides the panel (stop + exit, like X, so the browser
-  page is fully visible); the bubble stays, and reopening Lite starts
-  the read from the beginning. Follow-up 2026-12-03: the text-loss bug
-  is in BOTH Lite and Full (the Translate app opens empty in both —
+  clipboard → opens Google Translate's FLOATING popup (target
+  Vietnamese) — an explicit `ACTION_PROCESS_TEXT` intent to the
+  Translate app's `copydrop.CopyDropActivity` (textfairy's
+  `Translator.java`); when the Translate app/popup is absent, the web
+  URL opens instead. The Lite panel stays open under the popup
+  (closing it returns to the reading position); the earlier "hide the
+  panel on Translate" is REMOVED. Follow-up 2026-12-03: the text-loss
+  bug is in BOTH Lite and Full (the Translate app opens empty in both —
   the App Links handoff may drop `?text=`, unverified); Manh wants the
-  Google floating panel (Tap to Translate) instead — research: it
-  cannot be opened directly, it is triggered by copying text to the
-  clipboard; options await his decision, the Translate button is
-  unchanged, and the hide-on-Translate is paused. The old
+  Google floating panel (Tap to Translate) instead — the mechanism is
+  now the popup intent above (the earlier clipboard-copy research is
+  dropped: the popup opens directly, no bubble needed, even with Tap
+  to Translate switched off). The old
   comment at `ReaderContent.kt` blaming the detector is corrected.
   Focus 1 paused keeps the focus line centred between the two
   around-texts while scrubbing (round #6 — the `FocusWithContext`

@@ -117,17 +117,20 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   Translate (icon + "Translate"), Copy (icon + "Copy"), ⋮ opening Share
   + Search the web. No Select All anywhere (redundant — the app already
   got the full text from the clipboard). Translate opens Google
-  Translate with the selected text (tapped word, else copy → read the
-  clipboard → open Translate, target Vietnamese). In Lite, Translate
-  also hides the panel (stop + exit, like X, so the browser page is
-  fully visible); the bubble stays, and reopening Lite starts the read
-  from the beginning. Follow-up 2026-12-03: the text-loss bug is in
-  BOTH Lite and Full (the Translate app opens empty in both — the App
-  Links handoff may drop `?text=`, unverified); Manh wants the Google
-  floating panel (Tap to Translate) instead — research: it cannot be
-  opened directly, it is triggered by copying text to the clipboard;
-  options await his decision, the Translate button is unchanged, and
-  the hide-on-Translate is paused.
+  Translate's FLOATING popup with the selected text (tapped word, else
+  copy → read the clipboard → open popup, target Vietnamese) — an
+  explicit `ACTION_PROCESS_TEXT` intent to the Translate app's
+  `copydrop.CopyDropActivity` (textfairy's `Translator.java`); when
+  the Translate app/popup is absent, the web URL opens instead. The
+  Lite panel stays open under the popup (closing it returns to the
+  reading position); the earlier "hide the panel on Translate" is
+  REMOVED. Follow-up 2026-12-03: the text-loss bug is in BOTH Lite
+  and Full (the Translate app opens empty in both — the App Links
+  handoff may drop `?text=`, unverified); Manh wants the Google
+  floating panel (Tap to Translate) instead — the mechanism is now the
+  popup intent above (the earlier clipboard-copy research is dropped:
+  the popup opens directly, no bubble needed, even with Tap to
+  Translate switched off).
 - **Celebration on finish** (round #6, Mac §14.5): when a read finishes,
   Full shows "Congratulations! You just read X words in Y minutes, Z
   seconds!" + birthday party-popper confetti 🎉🎊 shooting up + a share

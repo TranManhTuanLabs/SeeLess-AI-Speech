@@ -319,6 +319,35 @@
   is PAUSED pending that decision — if Translate becomes copy →
   Google's floating panel floats ABOVE our panel, hiding ours is
   wrong. Do not revert yet; decide after the mechanism is chosen.
+- **Change (2026-12-03, mechanism chosen):** Translate now opens
+  Google Translate's FLOATING popup directly — no bubble, no clipboard
+  copy. `ReaderTextToolbar.translate()` fires an explicit
+  `ACTION_PROCESS_TEXT` intent to the Translate app's pop-over
+  activity `com.google.android.apps.translate.copydrop.CopyDropActivity`
+  with the selected text (`key_text_to_be_translated` + `to=vi`, plus
+  the standard `EXTRA_PROCESS_TEXT`) — the same popup the system
+  selection menu opens, and it works even with the Tap to Translate
+  bubble switched off, as Manh observed. Fallback: when the Translate
+  app (or its popup activity) is absent, the web URL opens instead
+  (`queryIntentActivities` guard also covers a renamed popup activity
+  in a newer Translate version; a `<queries>` PROCESS_TEXT entry was
+  added to the manifest). The "hide the Lite panel on Translate"
+  behavior is REMOVED (the `onHideLitePanel` plumbing is gone): the
+  popup floats ABOVE our panel, so closing it returns to the reading
+  position — hiding would have stopped playback and reset to word 0.
+  Research notes: the system menu's own Translate action is AOSP's
+  `IntentFactory.insertTranslateAction` — `Intent(ACTION_TRANSLATE)` +
+  `EXTRA_TEXT` — but the handler is the device's default translator
+  (the Google App in the 2019 XDA teardown), NOT verified to be the
+  popup, so the code targets the popup directly; the popup component +
+  extras come from textfairy's shipped `Translator.java`
+  (renard314/textfairy), corroborated by a KOReader report that
+  PROCESS_TEXT opens the overlay exactly like Tap to Translate. The
+  component + extras are the Translate app's undocumented internals —
+  live test on Manh's phone is the real verification. (This also
+  corrects the research note's option (B) above: generic implicit
+  PROCESS_TEXT opens the app, but the explicit intent to
+  CopyDropActivity opens the popup.)
 - **Change:** share icons are hand-drawn now (Mac `ShareRowView`
   .`shareIcon`, same design — SF Symbols has no brand icons): a bold
   letter in a 28dp colored circle (Facebook white "f" 15sp on
