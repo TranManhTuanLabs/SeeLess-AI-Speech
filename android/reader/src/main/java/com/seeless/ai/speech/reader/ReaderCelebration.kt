@@ -10,18 +10,19 @@ const val SEELESS_REPO_URL = "https://github.com/TranManhTuanLabs/SeeLess-AI-Spe
 // "2 minutes, 30 seconds") — for the share text.
 fun elapsedNaturalText(elapsedSeconds: Long): String {
     val total = elapsedSeconds.coerceAtLeast(0)
-    if (total < 60) return "$total seconds"
+    if (total < 60) return if (total == 1L) "1 second" else "$total seconds"
     val minutes = total / 60
     val seconds = total % 60
-    if (seconds == 0L) return if (minutes == 1L) "1 minute" else "$minutes minutes"
-    return "$minutes minutes, $seconds seconds"
+    val minuteText = if (minutes == 1L) "1 minute" else "$minutes minutes"
+    if (seconds == 0L) return minuteText
+    val secondText = if (seconds == 1L) "1 second" else "$seconds seconds"
+    return "$minuteText, $secondText"
 }
 
 // "Congratulations! You just read X words in Y minutes, Z seconds!"
 fun completionText(wordCount: Int, elapsedSeconds: Long): String {
-    val total = elapsedSeconds.coerceAtLeast(0)
     return "Congratulations! You just read $wordCount words in " +
-        "${total / 60} minutes, ${total % 60} seconds!"
+        "${elapsedNaturalText(elapsedSeconds)}!"
 }
 
 // Share text: the real stats of the finished read, so the share is personal.
