@@ -33,7 +33,7 @@ Gradle wrapper 8.9 — always `./gradlew`, never a global Gradle install).
 | Workflow | File | Trigger | What it does |
 |----------|------|---------|--------------|
 | Tests | `test.yml` | Push to `main` + `feature/**` / PR to `main` | `./gradlew testDebugUnitTest` (JUnit4 tests in `core`, `capture`, `overlay`, `playback`, `providers-api`, `providers-android`, `reader`) |
-| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days) |
+| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days). On `main` pushes it also publishes a public pre-release `v<version>-<Build run>` (the preview number IS the Build run number); older previews are deleted, `-saved` tags are kept |
 | Release | `release.yml` | Manual dispatch only | Builds release AAB + APK, creates a **draft** GitHub release |
 
 Runner for all three: `ubuntu-latest`, JDK 17 (Temurin), Android SDK 35 +
@@ -73,8 +73,12 @@ Version single source of truth: `android/app/build.gradle.kts`
   the good part.
 - **Branches:** small fixes go straight to `main`. Larger feature work goes
   on a feature branch; merge by PR only after CI is green on the branch and
-  Manh has live-tested the branch build. Delete merged branches promptly.
-  Main stays green.
+  Manh has live-tested the branch build. Before merging, sync `main` INTO
+  the branch first (merge main → branch), resolve conflicts ON the branch,
+  get CI green on the branch again, THEN merge via PR — never merge a stale
+  branch straight into main. A branch is deleted only when its work is
+  fully done and nothing more will be developed on it — until then, merge
+  to main in rounds as it improves and keep the branch. Main stays green.
 - **Sync before pushing:** local must be synced to the newest `main` before
   pushing; re-apply the latest edits on top. Never push from stale code.
 - **After every push, monitor the newest CI run to its conclusion**, then
@@ -140,3 +144,4 @@ none), and `android/.gradle/` + `android/.kotlin/` + `**/build/` are ignored.
 | 2026-12-01 | Tests #5 — RED / Build #5 — GREEN | Build #5 green, artifact `SeeLess-Android-5` (15.5 MB). Tests #5: 8 ran, 1 failed — `DefaultPlaybackControllerTest.play_success_reachesCompleted_whenProviderAutoCompletes` (AssertionError). Cause: `PlaybackController.onDone()` sets `Completed` then immediately `Idle`; the test expects `Completed` when `play()` returns. State machine doc draws `Completed` as terminal (no arrow back to Idle). IdleReadyTimeout test from #4 passed. | Manh chose fix A. Commit `89d1297` via connector (drop the immediate `Idle` transition in `onDone()`; tracker arming via `shouldRunTimer` keeps `Completed` in the Idle/Ready window). Tests #6 + Build #6 green (see next row). |
 | 2026-12-01 | Tests #6 — GREEN / Build #6 — GREEN | Fix A confirmed: the failing `DefaultPlaybackControllerTest` passes. Build #6 green, artifact `SeeLess-Android-6` (15.5 MB). Main green. | — |
 | 2026-12-01 | Tests #7 / Build #7 — (this commit) | Manh decided: remove the `IdleReadyTimeout` auto-hide timer entirely (fights app behavior, user loses the interaction button) + fix drag-release not tucking to the edge. See `docs/CHANGELOG.md` 2026-12-01. | Removed `IdleReadyTimeoutPolicy` + `IdleReadyTimeoutTracker` + wiring + test; drag-release now uses `halfRetract = (lastState == EdgeIdle)`; docs updated in the same round. |
+| 2026-12-03 | Tests #83 / Build #84 — RED (round #6, branch `feature/lite-overlay-improvements`) | Both failed at `:app:checkDebugAarMetadata`: Gradle could not find `lifecycle-viewmodel-2.8.7.aar` for `androidx.lifecycle:lifecycle-viewmodel-android:2.8.7` (sought at `.../lifecycle-viewmodel-android/2.8.7/lifecycle-viewmodel-2.8.7.aar`, HTTP 404). NOT code, NOT cache: the repo has 0 Actions caches (verified on the Caches page); the file under its correct name `lifecycle-viewmodel-android-2.8.7.aar` EXISTS (HTTP 200) and Google's own `.module` metadata points to it; the file Gradle wants exists only under the OLD module path `lifecycle-viewmodel/2.8.7/`. Working hypothesis (unproven): Google renamed the artifact to `-android` in Lifecycle 2.8.x and the names do not line up — the old-name module (`lifecycle-viewmodel`, still pulled in by `lifecycle-viewmodel-compose:2.8.7`) and the new `-android` module disagree on the file name. | Re-runs (attempt 2, attempt 3 after confirming 0 caches) did not fix it on their own; attempt 3 triggered 01:56, check ~02:12. If still red: force the resolution to the `-android` file name, or bump `lifecycle` 2.8.7 → 2.9.x after checking Compose BOM / AGP compatibility. Lesson: when Gradle reports a missing AndroidX AAR, curl the file under BOTH the old and the `-android` names before blaming code or cache — and check the repo's Caches page before assuming cache poisoning. |
