@@ -62,7 +62,7 @@ class ReaderViewModelTest {
     @Test
     fun `elapsed seconds freeze at finish, reset on replay and reload`() = runTest {
         var fakeNow = 1_000L
-        val vm = ReaderViewModel(backgroundScope, SilentSpeaker(), clock = { fakeNow })
+        val vm = ReaderViewModel(backgroundScope, SilentSpeaker(), wallClock = { fakeNow })
         vm.loadText("one two", null)
         advanceUntilIdle()
         assertEquals(null, vm.uiState.value.elapsedSeconds)

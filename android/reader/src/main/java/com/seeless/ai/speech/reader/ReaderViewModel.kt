@@ -106,7 +106,7 @@ class ReaderViewModel(
     private val speaker: WordPlayerSpeaker,
     private val settingsStore: ReaderSettingsStore = ReaderSettingsStore(),
     // Wall clock for the finished-read timer (injectable for tests).
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val wallClock: () -> Long = System::currentTimeMillis,
 ) {
     private val clock = CoroutineTicker(scope)
     private val player: WordPlayer = DefaultWordPlayer(scope, clock, speaker)
@@ -120,7 +120,7 @@ class ReaderViewModel(
         // Reading finished: freeze the elapsed time for the celebration.
         scope.launch {
             player.finished.collect {
-                readStartMs?.let { _elapsedSeconds.value = (clock() - it) / 1000 }
+                readStartMs?.let { _elapsedSeconds.value = (wallClock() - it) / 1000 }
             }
         }
     }
@@ -272,7 +272,7 @@ class ReaderViewModel(
         _selectedWord.value = null
         // Replay after a finish starts a fresh read (new clock).
         if (player.isFinished.value) resetElapsed()
-        if (readStartMs == null) readStartMs = clock()
+        if (readStartMs == null) readStartMs = wallClock()
         player.play()
     }
 
