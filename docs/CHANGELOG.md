@@ -286,6 +286,54 @@
   finish wiring is fine (`WordPlayerTest`). The tests now pump with
   `runCurrent()` + `advanceTimeBy()`; expectations unchanged.
 
+### Lite improvements round #6 follow-up (2026-12-03)
+
+- **Correction:** the Translate text-loss bug is in BOTH Lite and
+  Full, not Full-only (Manh 2026-12-03 05:18: Lite opens the
+  Translate app empty too; the "ngon" in Lite was our own TTS
+  speaking the selected word correctly). The earlier "Lite works,
+  Full broken" framing is wrong — discarded. Suspected cause
+  (UNVERIFIED): the web URL
+  `translate.google.com/?sl=auto&tl=vi&text=...&op=translate` is
+  intercepted by the Google Translate app via App Links, which may
+  ignore the `text` param. No source found confirming it; needs a live
+  device test to confirm.
+- **Research (no code change yet):** Manh wants the Google Translate
+  FLOATING panel (Tap to Translate), not the full app. Findings
+  (Google Translate Help + Android docs): Tap to Translate cannot be
+  opened directly by another app — no public intent/API; it is
+  triggered by a CLIPBOARD CHANGE (the Translate app's service watches
+  the clipboard, then shows its bubble; tapping the bubble opens the
+  floating panel above every app, including our Lite panel). It needs
+  Tap to Translate enabled in the Translate app's settings +
+  "Display over other apps" allowed. Reliable text-delivery options:
+  (A) copy the text → Google's bubble appears → tap it (only path to
+  the floating panel; recommended); (B) `ACTION_PROCESS_TEXT` +
+  `EXTRA_PROCESS_TEXT` (opens the Translate app pre-filled, full app,
+  not the panel); (C) `ACTION_SEND` + `EXTRA_TEXT` (share sheet →
+  Translate pre-filled, full app); (D) keep the web URL (works in a
+  browser; App Links handoff unverified); (E) `ACTION_TRANSLATE`
+  (API 29+, system translate action, handler-dependent). Awaiting
+  Manh's decision — the Translate button is UNCHANGED.
+- **Paused:** "hide the Lite panel on Translate" (remote `a4a39a9`)
+  is PAUSED pending that decision — if Translate becomes copy →
+  Google's floating panel floats ABOVE our panel, hiding ours is
+  wrong. Do not revert yet; decide after the mechanism is chosen.
+- **Change:** share icons are hand-drawn now (Mac `ShareRowView`
+  .`shareIcon`, same design — SF Symbols has no brand icons): a bold
+  letter in a 28dp colored circle (Facebook white "f" 15sp on
+  #1778F2; Threads "@" 15sp adaptive; X "X" 13sp adaptive; Reddit
+  white "R" 15sp on #FF4500; LinkedIn white "in" 11sp on #0A66C2;
+  Mail envelope 13dp on a faint circle). Adaptive colors follow the
+  theme (onSurface/surface). Same tap behavior (share URL / mail
+  app), no asset, no dependency (`Icons.Filled.Email` is in the
+  already-present material-icons-extended). `shareIconSpec` is a pure
+  function, covered by `ReaderCelebrationUiTest`.
+- **Add:** Lite celebration now has the same share row (Full already
+  had it) — confetti + congratulations + share icons in the panel for
+  ~3 s, then it exits as before (bubble stays). The exit timer is
+  UNCHANGED (Manh's decision).
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
 ### Lite overlay crash fix (2026-12-01)

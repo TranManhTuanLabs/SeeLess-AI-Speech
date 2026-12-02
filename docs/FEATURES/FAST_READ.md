@@ -121,7 +121,13 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   clipboard → open Translate, target Vietnamese). In Lite, Translate
   also hides the panel (stop + exit, like X, so the browser page is
   fully visible); the bubble stays, and reopening Lite starts the read
-  from the beginning.
+  from the beginning. Follow-up 2026-12-03: the text-loss bug is in
+  BOTH Lite and Full (the Translate app opens empty in both — the App
+  Links handoff may drop `?text=`, unverified); Manh wants the Google
+  floating panel (Tap to Translate) instead — research: it cannot be
+  opened directly, it is triggered by copying text to the clipboard;
+  options await his decision, the Translate button is unchanged, and
+  the hide-on-Translate is paused.
 - **Celebration on finish** (round #6, Mac §14.5): when a read finishes,
   Full shows "Congratulations! You just read X words in Y minutes, Z
   seconds!" + birthday party-popper confetti 🎉🎊 shooting up + a share
@@ -129,13 +135,17 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   share URL with the stats text + the SeeLess repo link), above the
   progress bar, with the real word count + elapsed time (tracked in
   `ReaderViewModel` from first play to finish). Lite shows the same
-  congratulations + confetti in the panel for ~3 s, then exits (no share
-  row). Confetti is hand-drawn on Canvas (`CelebrationAnimation` in
-  `ReaderCelebrationUi.kt`): one 3 s upward burst — gold 5-point stars
-  ~15%, streamers ~18%, circles/rectangles; particles rotate, fall
-  with gravity, fade out (Mac recipe). No dependency, no asset file —
-  Lottie was dropped 2026-12-03 (confirmed CI trigger, Builds
-  #83/#84/#93), see CHANGELOG.
+  congratulations + confetti + share row in the panel for ~3 s, then
+  exits. The share row is hand-drawn icons (Mac design): a bold letter
+  in a 28dp colored circle per platform — Facebook "f" on #1778F2,
+  Threads "@" adaptive, X "X" adaptive, Reddit "R" on #FF4500,
+  LinkedIn "in" on #0A66C2, Mail envelope on a faint circle; same tap
+  behavior, no asset, no dependency. Confetti is hand-drawn on Canvas
+  (`CelebrationAnimation` in `ReaderCelebrationUi.kt`): one 3 s upward
+  burst — gold 5-point stars ~15%, streamers ~18%, circles/rectangles;
+  particles rotate, fall with gravity, fade out (Mac recipe). No
+  dependency, no asset file — Lottie was dropped 2026-12-03 (confirmed
+  CI trigger, Builds #83/#84/#93), see CHANGELOG.
 - **Scrub** (round #4; direction reversed round #5): see the Gestures bullet above.
 - **Speak-skip bug fixed** (round #4): Basic skipped whole sentences
   when a phrase's `speak()` failed — the old timer fallback advanced a
@@ -292,7 +302,7 @@ Settled names (use these everywhere — code, docs, UI):
 | **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused Focus 1 swipe on the centred chunk also resizes (round #5); other paused swipes scroll. **Context size** (round #6): around-text size as a % of the focus size, Mac options 25/30/35/40/50/60/75/100, default 40% — replaces focus−8sp. |
 | **Around-text** | "Show surrounding text" toggle: paused Focus 2 shows ±150 words around the slide, paused Focus 1 the whole document (round #5); playing Focus shows ≤20 words above/below the chunk, 3 lines each side. Size = focus × ratio (round #6); the toggle defaults to ON (round #6, was off). |
 | **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the app's own menu (round #6: custom `TextToolbar` — Translate + Copy in Lite; Translate + Copy + ⋮ → Share / Search the web in Full; no Select All). Round #5's detector fix was at the wrong layer — the system menu never appears (no DecorView in the overlay window; Compose's toolbar has no Translate). |
-| **Completion** | Reading finishes → Full: congratulations + confetti (hand-drawn Canvas, 1 play) + share row above the progress bar; Lite: congratulations + confetti in the panel ~3 s, then auto-hide (bubble stays). Real word count + elapsed seconds (ViewModel clock from first play to finish). |
+| **Completion** | Reading finishes → Full: congratulations + confetti (hand-drawn Canvas, 1 play) + share row above the progress bar; Lite: congratulations + confetti + share row in the panel ~3 s, then auto-hide (bubble stays). Share row is hand-drawn icons (Mac design): bold letter in a 28dp circle per platform. Real word count + elapsed seconds (ViewModel clock from first play to finish). |
 | **Scrub** | Horizontal drag (all styles, playing or paused): the pointer steps with the finger (Focus ~1 word per 10px, Basic 1 line per 50dp; drag right = forward — reversed round #5, was drag left), voice pauses during the drag, the control row shows the process bar, release resumes only if it was playing. |
 | **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Default OFF, in-memory only. Style switch never changes it and auto-play never forces it on (round #3). Full spec: `docs/FEATURES/READER_SPEC.md` §4. |
 | **Lite panel theme** | The Lite panel's current theme is the settled design (do not keep revising it as a draft). It already follows the app theme (System/Light/Dark): the panel is wrapped in `SeeLessTheme` and uses `MaterialTheme.colorScheme` colors — Manh observed it changing with dark/light live (2026-12-02). No separate light-theme work needed. |

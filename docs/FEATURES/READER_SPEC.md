@@ -129,7 +129,8 @@ polling would work — both need user opt-in, not implemented).
 finish) in `uiState.elapsedSeconds`. Full shows the completion block
 ("Congratulations! You just read X words in Y minutes, Z seconds!" +
 share row, above the progress bar) + confetti over the whole tab
-(hand-drawn Canvas, 1 play). Lite shows congratulations + confetti in the panel
+(hand-drawn Canvas, 1 play). Lite shows congratulations + confetti +
+share row (same hand-drawn icons as Full) in the panel
 for ~3 s, then closes itself (`LaunchedEffect` → `onClose()`); the
 Smart Bubble stays. The manager no longer hides on `finished` (the
 panel owns the delay). Replay / tap-after-finish / reload / stop reset
@@ -237,7 +238,13 @@ four. Default: **Focus 2**.
   clipboard → opens Google Translate (target Vietnamese). In Lite,
   Translate also hides the panel (stop + exit, like X, so the browser
   page is fully visible); the bubble stays, and reopening Lite starts
-  the read from the beginning. The old
+  the read from the beginning. Follow-up 2026-12-03: the text-loss bug
+  is in BOTH Lite and Full (the Translate app opens empty in both —
+  the App Links handoff may drop `?text=`, unverified); Manh wants the
+  Google floating panel (Tap to Translate) instead — research: it
+  cannot be opened directly, it is triggered by copying text to the
+  clipboard; options await his decision, the Translate button is
+  unchanged, and the hide-on-Translate is paused. The old
   comment at `ReaderContent.kt` blaming the detector is corrected.
   Focus 1 paused keeps the focus line centred between the two
   around-texts while scrubbing (round #6 — the `FocusWithContext`

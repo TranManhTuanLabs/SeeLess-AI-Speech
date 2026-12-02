@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,9 +13,14 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
@@ -27,8 +33,12 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.seeless.ai.speech.reader.SharePlatform
 import com.seeless.ai.speech.reader.completionText
 import com.seeless.ai.speech.reader.shareText
@@ -164,8 +174,8 @@ private fun starPath(center: Offset, outer: Float, angleDeg: Float): Path {
     return path
 }
 
-// Lite finished read: congratulations + confetti filling the panel
-// (no share row); the panel exits ~3 s later, the bubble stays.
+// Lite finished read: congratulations + confetti + share row, filling
+// the panel (the panel exits ~3 s later, the bubble stays).
 @Composable
 fun CelebrationOverlay(
     wordCount: Int,
@@ -174,15 +184,20 @@ fun CelebrationOverlay(
 ) {
     Box(modifier = modifier) {
         CelebrationAnimation(modifier = Modifier.fillMaxSize())
-        Text(
-            text = completionText(wordCount, elapsedSeconds),
-            style = MaterialTheme.typography.titleMedium,
-            textAlign = TextAlign.Center,
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
                 .align(Alignment.Center),
-        )
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = completionText(wordCount, elapsedSeconds),
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+            )
+            ShareRow(wordCount = wordCount, elapsedSeconds = elapsedSeconds)
+        }
     }
 }
 
@@ -204,7 +219,7 @@ fun CompletionBlock(
     }
 }
 
-// Six share buttons (Mac share row): each opens its share URL; Mail
+// Six share icons (Mac share row): each opens its share URL; Mail
 // opens the mail app. The link shared is always the SeeLess repo.
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -222,9 +237,85 @@ fun ShareRow(
         horizontalArrangement = Arrangement.Center,
     ) {
         SharePlatform.entries.forEach { platform ->
-            TextButton(onClick = { openUrl(context, shareUrl(platform, text)) }) {
-                Text(platform.displayName)
+            IconButton(
+                onClick = { openUrl(context, shareUrl(platform, text)) },
+                modifier = Modifier.semantics {
+                    contentDescription = "Share on ${platform.displayName}"
+                },
+            ) {
+                ShareIcon(platform)
             }
+        }
+    }
+}
+
+// One share icon's design (Mac ShareRowView.shareIcon, hand-drawn — SF
+// Symbols has no brand icons): a bold letter in a 28dp colored circle.
+// Pure (theme colors passed in) so the mapping is unit-testable; the
+// adaptive Threads/X/Mail colors come from the theme at the call site.
+internal data class ShareIconSpec(
+    val letter: String?, // null = Mail envelope icon
+    val letterSizeSp: Float, // letter font size (Mail: envelope size)
+    val circleColor: Color,
+    val letterColor: Color,
+)
+
+// Brand colors (Mac ShareRowView.shareIcon RGB floats → hex).
+private val FACEBOOK_BLUE = Color(0xFF1778F2) // (0.09, 0.47, 0.95)
+private val REDDIT_ORANGE = Color(0xFFFF4500) // (1.0, 0.27, 0.0)
+private val LINKEDIN_BLUE = Color(0xFF0A66C2) // (0.04, 0.4, 0.76)
+
+internal fun shareIconSpec(
+    platform: SharePlatform,
+    onSurface: Color,
+    surface: Color,
+    onSurfaceVariant: Color,
+): ShareIconSpec = when (platform) {
+    // Facebook: bold white "f" on blue.
+    SharePlatform.Facebook -> ShareIconSpec("f", 15f, FACEBOOK_BLUE, Color.White)
+    // Threads: bold "@" — adaptive (Mac: circle = text, letter = page).
+    SharePlatform.Threads -> ShareIconSpec("@", 15f, onSurface, surface)
+    // X: bold "X", smaller — adaptive like Threads.
+    SharePlatform.X -> ShareIconSpec("X", 13f, onSurface, surface)
+    // Reddit: bold white "R" on orange.
+    SharePlatform.Reddit -> ShareIconSpec("R", 15f, REDDIT_ORANGE, Color.White)
+    // LinkedIn: bold white "in", smaller, on blue.
+    SharePlatform.LinkedIn -> ShareIconSpec("in", 11f, LINKEDIN_BLUE, Color.White)
+    // Mail: no letter on Mac either — the envelope glyph on a faint circle.
+    SharePlatform.Mail -> ShareIconSpec(
+        null, 13f, onSurfaceVariant.copy(alpha = 0.2f), onSurface,
+    )
+}
+
+// One share icon (Mac design): a bold letter in a 28dp circle, or the
+// Mail envelope. Adaptive colors follow the theme (Threads/X invert with
+// the scheme, like Mac).
+@Composable
+private fun ShareIcon(platform: SharePlatform) {
+    val scheme = MaterialTheme.colorScheme
+    val spec = shareIconSpec(
+        platform, scheme.onSurface, scheme.surface, scheme.onSurfaceVariant,
+    )
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .background(spec.circleColor, CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (spec.letter != null) {
+            Text(
+                text = spec.letter,
+                color = spec.letterColor,
+                fontSize = spec.letterSizeSp.sp,
+                fontWeight = FontWeight.Bold,
+            )
+        } else {
+            Icon(
+                imageVector = Icons.Filled.Email,
+                contentDescription = null,
+                tint = spec.letterColor,
+                modifier = Modifier.size(spec.letterSizeSp.dp),
+            )
         }
     }
 }
