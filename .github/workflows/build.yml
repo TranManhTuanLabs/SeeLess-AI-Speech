@@ -1,6 +1,10 @@
 # SeeLess AI Speech — build the debug APK on every code push to main
 # and feature branches. The artifact is the file Manh installs on the
-# phone for live testing.
+# phone for live testing. On main pushes, the same build also publishes
+# a public pre-release (tag v<version>-<Build run>) so the APK can be
+# downloaded straight, no GitHub login — like the Windows repo's build.yml.
+# Old preview releases are deleted first, so only the newest preview stays.
+# Tags ending in -saved are kept (same rule as before).
 name: Build
 
 on:
@@ -17,6 +21,9 @@ on:
       - '**/*.md'
       - 'marketing/**'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 # A newer push cancels the older run on the same branch — normal, not an error.
 concurrency:
@@ -81,3 +88,62 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      # --- Public pre-release, main pushes only (Windows-style) ---
+      # The preview tag uses the Build run number, so preview N always
+      # matches Build run N (e.g. v0.9.12-66). Feature branches and PRs
+      # only get the artifact above, never a release.
+
+      # versionName is the single source of truth (app/build.gradle.kts);
+      # the tag uses its leading X.Y.Z only (0.9.12, not the full
+      # "-FreePlan-Stable-Release-OK" suffix).
+      - name: Read short version from versionName
+        if: github.ref == 'refs/heads/main'
+        id: version
+        run: |
+          VERSION=$(grep -m1 'versionName *=' app/build.gradle.kts | sed -E 's/.*versionName *= *"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Could not parse short version from versionName: $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Debug APK is debug-signed, so it installs directly (unlike the
+      # unsigned release APK from release.yml).
+      - name: Rename APK for the pre-release
+        if: github.ref == 'refs/heads/main'
+        run: cp app/build/outputs/apk/debug/app-debug.apk "SeeLess-AI-Speech-${{ github.run_number }}.apk"
+
+      # A re-run of the same Build run re-uploads the same APK to the
+      # existing release instead of failing (same as the Windows repo).
+      - name: Create preview release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}-${{ github.run_number }}"
+          APK="SeeLess-AI-Speech-${{ github.run_number }}.apk"
+          NOTES="Preview build from Build run ${{ github.run_number }} (commit ${{ github.sha }}). Debug-signed APK — installs directly, no unzip needed. Not a stable release.
+
+          ## What's new
+          $(git log -1 --pretty=%B | head -5)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists (re-run) — uploading asset to it"
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" --prerelease --title "SeeLess $TAG" --notes "$NOTES" "$APK"
+          fi
+
+      # Delete older preview releases, keeping only the newest. Tags ending
+      # in -saved never match the pattern, so they are kept.
+      - name: Delete older preview releases
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh release list --limit 100 --json tagName,isPrerelease,createdAt --jq '[.[] | select(.isPrerelease and (.tagName | test("^v[0-9.]+-[0-9]+$"))) ] | sort_by(.createdAt) | reverse | .[1:] | .[].tagName')
+          for tag in $tags; do
+            echo "Deleting old preview release $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done
