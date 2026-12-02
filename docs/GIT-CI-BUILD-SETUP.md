@@ -33,7 +33,7 @@ Gradle wrapper 8.9 — always `./gradlew`, never a global Gradle install).
 | Workflow | File | Trigger | What it does |
 |----------|------|---------|--------------|
 | Tests | `test.yml` | Push to `main` + `feature/**` / PR to `main` | `./gradlew testDebugUnitTest` (JUnit4 tests in `core`, `capture`, `overlay`, `playback`, `providers-api`, `providers-android`, `reader`) |
-| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days) |
+| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days). On `main` pushes it also publishes a public pre-release `v<version>-<Build run>` (the preview number IS the Build run number); older previews are deleted, `-saved` tags are kept |
 | Release | `release.yml` | Manual dispatch only | Builds release AAB + APK, creates a **draft** GitHub release |
 
 Runner for all three: `ubuntu-latest`, JDK 17 (Temurin), Android SDK 35 +
@@ -73,8 +73,12 @@ Version single source of truth: `android/app/build.gradle.kts`
   the good part.
 - **Branches:** small fixes go straight to `main`. Larger feature work goes
   on a feature branch; merge by PR only after CI is green on the branch and
-  Manh has live-tested the branch build. Delete merged branches promptly.
-  Main stays green.
+  Manh has live-tested the branch build. Before merging, sync `main` INTO
+  the branch first (merge main → branch), resolve conflicts ON the branch,
+  get CI green on the branch again, THEN merge via PR — never merge a stale
+  branch straight into main. A branch is deleted only when its work is
+  fully done and nothing more will be developed on it — until then, merge
+  to main in rounds as it improves and keep the branch. Main stays green.
 - **Sync before pushing:** local must be synced to the newest `main` before
   pushing; re-apply the latest edits on top. Never push from stale code.
 - **After every push, monitor the newest CI run to its conclusion**, then

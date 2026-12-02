@@ -620,8 +620,9 @@ Documentation preserves the knowledge.
 23. 🔧 CI / GitHub Actions (Android)
 
 Workflows live in `.github/workflows/` — `test.yml` (unit tests),
-`build.yml` (debug APK artifact on every code push), `release.yml`
-(dispatch only, draft release; unsigned until a keystore exists).
+`build.yml` (debug APK artifact on every code push; on `main` pushes it
+also publishes the public pre-release, tag `v<version>-<Build run>`),
+`release.yml` (dispatch only, draft release; unsigned until a keystore exists).
 Setup, triggers and Manh's standing CI rules live in
 `docs/GIT-CI-BUILD-SETUP.md` — read it before touching a workflow.
 
