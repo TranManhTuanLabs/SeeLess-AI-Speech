@@ -1,5 +1,9 @@
 package com.seeless.ai.speech.ui.read
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,8 +16,16 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -21,13 +33,136 @@ import com.seeless.ai.speech.reader.SharePlatform
 import com.seeless.ai.speech.reader.completionText
 import com.seeless.ai.speech.reader.shareText
 import com.seeless.ai.speech.reader.shareUrl
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.minOf
+import kotlin.math.sin
+import kotlin.random.Random
 
-// Celebration confetti, hand-drawn (Canvas) — the old animation
-// library is gone (it broke CI: the lifecycle AAR error, Builds
-// #83/#84/#93). Stub for now; the Canvas burst lands in the next commit.
+// Hand-drawn confetti burst (Canvas, no dependency): one 3 s upward
+// burst, like a birthday party popper — gold stars, streamers,
+// circles and rectangles, rotating, falling with gravity, fading out.
+// (Mac recipe: stars ~15%, streamers ~18%.)
 @Composable
 fun CelebrationAnimation(modifier: Modifier = Modifier) {
-    Box(modifier = modifier)
+    val particles = remember { generateConfetti() }
+    val progress = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        progress.animateTo(1f, animationSpec = tween(BURST_MS, easing = LinearEasing))
+    }
+    Canvas(modifier = modifier) {
+        val time = progress.value * BURST_MS / 1000f
+        particles.forEach { drawConfetti(it, time, size) }
+    }
+}
+
+// One burst lasts ~3 s, matching the Lite panel's exit delay.
+private const val BURST_MS = 3000
+private const val PARTICLE_COUNT = 110
+
+// Gravity pulls the burst back down (fraction of height / s^2).
+private const val GRAVITY = 0.9f
+
+private enum class ConfettiShape { STAR, STREAMER, CIRCLE, RECT }
+
+private data class ConfettiParticle(
+    val x0: Float, // start x, fraction of width
+    val y0: Float, // start y, fraction of height (1 = bottom edge)
+    val vx: Float, // horizontal drift, fraction of width / second
+    val vy: Float, // initial upward speed, fraction of height / second
+    val size: Float, // size, fraction of min(width, height)
+    val angle: Float, // initial rotation, degrees
+    val spin: Float, // rotation speed, degrees / second
+    val color: Color,
+    val shape: ConfettiShape,
+    val delay: Float, // stagger, seconds
+    val life: Float, // visible lifetime, seconds
+)
+
+private val GOLD = Color(0xFFFFD54F)
+
+private val CONFETTI_COLORS = listOf(
+    Color(0xFFE53935),
+    Color(0xFF1E88E5),
+    Color(0xFF43A047),
+    Color(0xFFEC407A),
+    Color(0xFF8E24AA),
+    Color(0xFFFB8C00),
+    Color(0xFF00ACC1),
+    GOLD,
+)
+
+// One fixed seed: the same designed burst every time.
+private fun generateConfetti(): List<ConfettiParticle> {
+    val random = Random(20261203)
+    return List(PARTICLE_COUNT) {
+        val roll = random.nextFloat()
+        val shape = when {
+            roll < 0.15f -> ConfettiShape.STAR
+            roll < 0.33f -> ConfettiShape.STREAMER
+            roll < 0.66f -> ConfettiShape.CIRCLE
+            else -> ConfettiShape.RECT
+        }
+        ConfettiParticle(
+            x0 = 0.08f + random.nextFloat() * 0.84f,
+            y0 = 1.02f,
+            vx = (random.nextFloat() - 0.5f) * 0.12f,
+            vy = 0.9f + random.nextFloat() * 0.6f,
+            size = 0.012f + random.nextFloat() * 0.016f,
+            angle = random.nextFloat() * 360f,
+            spin = (random.nextFloat() - 0.5f) * 540f,
+            color = if (shape == ConfettiShape.STAR) GOLD else CONFETTI_COLORS.random(random),
+            shape = shape,
+            // delay + life never exceeds the 3 s burst, so nothing
+            // is left frozen mid-air when the animation ends.
+            delay = random.nextFloat() * 0.3f,
+            life = 2.0f + random.nextFloat() * 0.7f,
+        )
+    }
+}
+
+// One particle at `time` seconds into the burst; skipped before its
+// stagger delay, after its life, or once it has fallen off-screen.
+private fun DrawScope.drawConfetti(p: ConfettiParticle, time: Float, canvasSize: Size) {
+    val age = time - p.delay
+    if (age < 0f || age >= p.life) return
+    // Fade out over the last half-second of life.
+    val alpha = ((p.life - age) / 0.5f).coerceIn(0f, 1f)
+    val x = (p.x0 + p.vx * age) * canvasSize.width
+    val y = (p.y0 - p.vy * age + 0.5f * GRAVITY * age * age) * canvasSize.height
+    if (y > canvasSize.height + 40f) return
+    val s = p.size * minOf(canvasSize.width, canvasSize.height)
+    val color = p.color.copy(alpha = alpha)
+    val angle = p.angle + p.spin * age
+    when (p.shape) {
+        ConfettiShape.CIRCLE -> drawCircle(color, radius = s / 2f, center = Offset(x, y))
+        ConfettiShape.RECT -> rotate(angle, Offset(x, y)) {
+            drawRect(color, topLeft = Offset(x - s / 2f, y - s * 0.35f), size = Size(s, s * 0.7f))
+        }
+        ConfettiShape.STREAMER -> {
+            // Flutter: the ribbon wobbles as it falls.
+            rotate(angle + sin(age * 10f) * 25f, Offset(x, y)) {
+                drawRect(color, topLeft = Offset(x - s * 0.2f, y - s), size = Size(s * 0.4f, s * 2f))
+            }
+        }
+        ConfettiShape.STAR -> drawPath(starPath(Offset(x, y), s / 2f, angle), color)
+    }
+}
+
+// 5-point star centred on `center`, rotated by `angleDeg`.
+private fun starPath(center: Offset, outer: Float, angleDeg: Float): Path {
+    val path = Path()
+    val inner = outer * 0.45f
+    val base = Math.toRadians(angleDeg.toDouble()) - Math.PI / 2
+    for (i in 0 until 10) {
+        val r = if (i % 2 == 0) outer else inner
+        val a = base + i * Math.PI / 5
+        val px = center.x + (r * cos(a)).toFloat()
+        val py = center.y + (r * sin(a)).toFloat()
+        if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+    }
+    path.close()
+    return path
 }
 
 // Lite finished read: congratulations + confetti filling the panel
