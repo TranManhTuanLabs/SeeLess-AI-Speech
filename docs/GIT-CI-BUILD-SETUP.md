@@ -2,8 +2,7 @@
 
 **Repo:** `TranManhTuanLabs/SeeLess-AI-Speech` (public, branch `main`)
 **Baseline:** `0.9.12-FreePlan-Stable-Release-OK` · versionCode `40`
-**Updated:** 2026-12-01 (workflows drafted locally from the Drive source ZIP;
-repo was still empty at that time — see §6)
+**Updated:** 2026-12-02 (Tests + Build merged into one `build.yml` workflow; see §2 and §6)
 
 This doc is the setup + intervention log for Git + CI + build, in the same
 role as the `GIT-CI-BUILD-SETUP.md` in the TransPeek (mac) repo. The working
@@ -32,20 +31,16 @@ Gradle wrapper 8.9 — always `./gradlew`, never a global Gradle install).
 
 | Workflow | File | Trigger | What it does |
 |----------|------|---------|--------------|
-| Tests | `test.yml` | Push to `main` + `feature/**` / PR to `main` | `./gradlew testDebugUnitTest` (JUnit4 tests in `core`, `capture`, `overlay`, `playback`, `providers-api`, `providers-android`, `reader`) |
-| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | `./gradlew :app:assembleDebug`, uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days). On `main` pushes it also publishes a public pre-release `v<version>-<Build run>` (the preview number IS the Build run number); older previews are deleted, `-saved` tags are kept |
+| Build | `build.yml` | Push to `main` + `feature/**` / PR to `main`, manual | Build first (`./gradlew :app:assembleDebug`), then unit tests (`./gradlew testDebugUnitTest`, JUnit4 in `core`, `capture`, `overlay`, `playback`, `providers-api`, `providers-android`, `reader`); uploads artifact `SeeLess-Android-<run number>` on `main`, `SeeLess-Android-<run number>-branch` on feature branches (30 days) — only when build AND tests are green, so a red test never ships an APK. On `main` pushes it also publishes a public pre-release `v<version>-<Build run>` (the preview number IS the Build run number); older previews are deleted, `-saved` tags are kept |
 | Release | `release.yml` | Manual dispatch only | Builds release AAB + APK, creates a **draft** GitHub release |
 
-Runner for all three: `ubuntu-latest`, JDK 17 (Temurin), Android SDK 35 +
-build-tools 35.0.0, Gradle 8.9 via wrapper.
+Runner for both: `ubuntu-latest`, JDK 17 (Temurin), Android SDK 35 +
+build-tools 35.0.0, Gradle 8.10.2 via wrapper.
 
 **Docs-only changes do not trigger CI** — all workflows use `paths-ignore`
 for `docs/**`, `**/*.md`, `marketing/**`.
 
-**Every code push builds the app artifact.** There is no opt-in flag for
-building; the Build workflow runs on each push to `main` and `feature/**`
-branches so Manh can always download the newest debug APK from the Actions
-run (branch builds carry a `-branch` artifact suffix).
+**Every code push builds the app artifact — but only when the build AND the unit tests are green.** There is no opt-in flag for building; the Build workflow runs on each push to `main` and `feature/**` branches so Manh can always download the newest debug APK from the Actions run (branch builds carry a `-branch` artifact suffix). A red test stops the job before the artifact upload, so no APK ships from a red run.
 
 **Release is dispatch-only, never by pushing a tag.** `release.yml` takes a
 `version_name` input (e.g. `0.9.13`). `gh release create` fails if the tag
@@ -144,3 +139,4 @@ none), and `android/.gradle/` + `android/.kotlin/` + `**/build/` are ignored.
 | 2026-12-01 | Tests #5 — RED / Build #5 — GREEN | Build #5 green, artifact `SeeLess-Android-5` (15.5 MB). Tests #5: 8 ran, 1 failed — `DefaultPlaybackControllerTest.play_success_reachesCompleted_whenProviderAutoCompletes` (AssertionError). Cause: `PlaybackController.onDone()` sets `Completed` then immediately `Idle`; the test expects `Completed` when `play()` returns. State machine doc draws `Completed` as terminal (no arrow back to Idle). IdleReadyTimeout test from #4 passed. | Manh chose fix A. Commit `89d1297` via connector (drop the immediate `Idle` transition in `onDone()`; tracker arming via `shouldRunTimer` keeps `Completed` in the Idle/Ready window). Tests #6 + Build #6 green (see next row). |
 | 2026-12-01 | Tests #6 — GREEN / Build #6 — GREEN | Fix A confirmed: the failing `DefaultPlaybackControllerTest` passes. Build #6 green, artifact `SeeLess-Android-6` (15.5 MB). Main green. | — |
 | 2026-12-01 | Tests #7 / Build #7 — (this commit) | Manh decided: remove the `IdleReadyTimeout` auto-hide timer entirely (fights app behavior, user loses the interaction button) + fix drag-release not tucking to the edge. See `docs/CHANGELOG.md` 2026-12-01. | Removed `IdleReadyTimeoutPolicy` + `IdleReadyTimeoutTracker` + wiring + test; drag-release now uses `halfRetract = (lastState == EdgeIdle)`; docs updated in the same round. |
+| 2026-12-02 | Merge Tests into Build | Manh chose: merge Tests + Build into one workflow (build first, APK only when green) — one run number per commit, like Mac/Win. | `build.yml` gains the test step after `assembleDebug` (+ test-reports upload on failure); `test.yml` deleted; this doc + `AGENTS.md` §23 updated in the same round. |
