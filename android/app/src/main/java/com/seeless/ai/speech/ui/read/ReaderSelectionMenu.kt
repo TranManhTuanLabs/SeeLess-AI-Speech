@@ -94,7 +94,16 @@ internal fun translateProcessTextIntent(text: String): Intent =
     }
 
 // The Translate entry in a PROCESS_TEXT query result, or null when the
-// app is not installed. Pure, so it is unit-testable without a Context.
+// app is not installed. Pure logic (no Context), but not unit-testable
+// on the JVM: ResolveInfo/ActivityInfo are android stubs — covered by
+// live test. The package filter is essential, not just a pin: SeeLess
+// itself is a PROCESS_TEXT handler (TextCaptureEntryActivity), so taking
+// the first result could open our own capture flow. Verified on a real
+// phone (Android 17, 2026-12-03): the Translate entry is
+// com.google.android.apps.translate/.copydrop.gm3.TapToTranslateActivity
+// — the class name has changed across versions (TranslateActivity →
+// translation.TranslateActivity → copydrop.gm3.TapToTranslateActivity),
+// which is why the activity is resolved at runtime, never hard-coded.
 internal fun findTranslateActivity(activities: List<ResolveInfo>): ActivityInfo? =
     activities.firstOrNull { it.activityInfo?.packageName == TRANSLATE_PACKAGE }?.activityInfo
 

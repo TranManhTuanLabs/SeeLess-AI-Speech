@@ -376,6 +376,22 @@
   toolbar wiring (lambda injection) is unit-tested, and the intent +
   resolver are covered by live test (tap Translate → panel opens with
   the word; no Translate app → web URL).
+- **Verified on device (2026-12-03, Android 17):** `pm
+  query-activities --user 0 --components -a
+  android.intent.action.PROCESS_TEXT -t text/plain` shows the
+  Translate entry as
+  `com.google.android.apps.translate/.copydrop.gm3.TapToTranslateActivity`
+  — the class name has changed across versions (TranslateActivity →
+  translation.TranslateActivity → copydrop.gm3.TapToTranslateActivity),
+  so runtime resolution (never a hard-coded class) is required, as
+  implemented. `ACTION_TRANSLATE` on the same phone also resolves to
+  the Google App
+  (`com.google.android.googlequicksearchbox/.ImplicitTranslateSearchEntrypointInternal`),
+  so it could land in the Google app or a chooser — PROCESS_TEXT
+  pinned to the Translate package stays the right path. SeeLess itself
+  is a PROCESS_TEXT handler
+  (`com.seeless.ai.speech/.clipboard.TextCaptureEntryActivity`), so the
+  package filter is essential — never take the first result.
 - **Change:** share icons are hand-drawn now (Mac `ShareRowView`
   .`shareIcon`, same design — SF Symbols has no brand icons): a bold
   letter in a 28dp colored circle (Facebook white "f" 15sp on
