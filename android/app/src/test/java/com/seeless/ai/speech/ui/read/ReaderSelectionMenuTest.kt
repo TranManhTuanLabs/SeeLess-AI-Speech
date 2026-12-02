@@ -1,6 +1,8 @@
 package com.seeless.ai.speech.ui.read
 
 import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.TextToolbarStatus
 import org.junit.Assert.assertEquals
@@ -129,82 +131,103 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
-    fun translatePopupIntent_targetsTranslatePopupActivity() {
-        val intent = translatePopupIntent("hello")
+    fun translateProcessTextIntent_carriesTextAndReadonly() {
+        val intent = translateProcessTextIntent("hello")
         assertEquals(Intent.ACTION_PROCESS_TEXT, intent.action)
         assertEquals("text/plain", intent.type)
-        assertEquals(TRANSLATE_PACKAGE, intent.component?.packageName)
-        assertEquals(TRANSLATE_POPUP_ACTIVITY, intent.component?.className)
         assertEquals("hello", intent.getStringExtra(Intent.EXTRA_PROCESS_TEXT))
-        assertEquals("hello", intent.getStringExtra(EXTRA_POPUP_TEXT))
-        assertEquals("vi", intent.getStringExtra(EXTRA_POPUP_TO_LANG))
+        assertTrue(intent.getBooleanExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, false))
     }
 
     @Test
-    fun translate_opensPopupWhenAvailable() {
-        var popupText: String? = null
+    fun findTranslateActivity_returnsTranslateEntry() {
+        val other = resolveInfo("com.example.other", "OtherActivity")
+        val translate = resolveInfo(TRANSLATE_PACKAGE, "SomeTranslateActivity")
+        assertEquals(translate.activityInfo, findTranslateActivity(listOf(other, translate)))
+    }
+
+    @Test
+    fun findTranslateActivity_nullWhenAbsent() {
+        assertNull(findTranslateActivity(listOf(resolveInfo("com.example.other", "OtherActivity"))))
+        assertNull(findTranslateActivity(emptyList()))
+    }
+
+    @Test
+    fun translate_opensTranslateAppAndHidesLitePanel() {
+        var appText: String? = null
         var opened: String? = null
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
             readClipboardText = { null },
             shareText = {},
-            openTranslatePopup = { popupText = it; true },
+            openTranslateApp = { appText = it; true },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.translate()
-        assertEquals("hello", popupText)
+        assertEquals("hello", appText)
         assertNull(opened)
+        assertTrue(hidden)
         assertNull(toolbar.menuState)
     }
 
     @Test
-    fun translate_fallsBackToWebUrlWhenPopupAbsent() {
-        var popupCalled = false
+    fun translate_fallsBackToWebUrlAndHidesLitePanel() {
+        var appCalled = false
         var opened: String? = null
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
             readClipboardText = { null },
             shareText = {},
-            openTranslatePopup = { popupCalled = true; false },
+            openTranslateApp = { appCalled = true; false },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.translate()
-        assertTrue(popupCalled)
+        assertTrue(appCalled)
         assertEquals(translateUrl("hello"), opened)
+        assertTrue(hidden)
         assertNull(toolbar.menuState)
     }
 
     @Test
-    fun translate_noText_opensNothing() {
-        var popupCalled = false
+    fun translate_noText_opensNothingAndDoesNotHide() {
+        var appCalled = false
         var opened: String? = null
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { null },
             openUrl = { opened = it },
             readClipboardText = { null },
             shareText = {},
-            openTranslatePopup = { popupCalled = true; true },
+            openTranslateApp = { appCalled = true; true },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.translate()
-        assertFalse(popupCalled)
+        assertFalse(appCalled)
         assertNull(opened)
+        assertFalse(hidden)
     }
 
     @Test
-    fun copyShareAndSearchWeb_doNotOpenPopup() {
-        var popupCalled = false
+    fun copyShareAndSearchWeb_doNotOpenAppOrHidePanel() {
+        var appCalled = false
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = {},
             readClipboardText = { null },
             shareText = {},
-            openTranslatePopup = { popupCalled = true; true },
+            openTranslateApp = { appCalled = true; true },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
@@ -215,7 +238,15 @@ class ReaderSelectionMenuTest {
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.searchWeb()
-        assertFalse(popupCalled)
+        assertFalse(appCalled)
+        assertFalse(hidden)
+    }
+
+    private fun resolveInfo(packageName: String, name: String) = ResolveInfo().apply {
+        activityInfo = ActivityInfo().apply {
+            this.packageName = packageName
+            this.name = name
+        }
     }
 
     private fun toolbarWith(copy: () -> Unit) = ReaderTextToolbar(

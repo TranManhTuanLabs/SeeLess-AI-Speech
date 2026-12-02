@@ -48,6 +48,11 @@ class LiteReaderOverlayManager(
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)
         },
+        // Translate hides the panel (stop + exit, like X): the PROCESS_TEXT
+        // panel is a dialog-style activity (a normal app window, UNDER the
+        // overlay), so the panel must hide for it to be visible; the
+        // bubble stays to reopen Lite.
+        onHideLitePanel = { hide() },
     )
 
     private var panelView: View? = null

@@ -235,19 +235,25 @@ four. Default: **Focus 2**.
   opening Share + Search the web. No Select All anywhere (the app
   already got the full text from the clipboard). Translate resolves the
   tapped word first, else copies the drag selection → reads the
-  clipboard → opens Google Translate's FLOATING popup (target
-  Vietnamese) — an explicit `ACTION_PROCESS_TEXT` intent to the
-  Translate app's `copydrop.CopyDropActivity` (textfairy's
-  `Translator.java`); when the Translate app/popup is absent, the web
-  URL opens instead. The Lite panel stays open under the popup
-  (closing it returns to the reading position); the earlier "hide the
-  panel on Translate" is REMOVED. Follow-up 2026-12-03: the text-loss
-  bug is in BOTH Lite and Full (the Translate app opens empty in both —
-  the App Links handoff may drop `?text=`, unverified); Manh wants the
-  Google floating panel (Tap to Translate) instead — the mechanism is
-  now the popup intent above (the earlier clipboard-copy research is
-  dropped: the popup opens directly, no bubble needed, even with Tap
-  to Translate switched off). The old
+  clipboard → opens Google Translate's floating panel (target
+  Vietnamese) — an `ACTION_PROCESS_TEXT` intent (`EXTRA_PROCESS_TEXT`
+  + readonly) whose activity is resolved at runtime via
+  `queryIntentActivities` (the `com.google.android.apps.translate`
+  entry, pinned with `setClassName`, so no app chooser); when the
+  Translate app is absent, the web URL opens instead. In Lite,
+  Translate also hides the panel (stop + exit, like X): the
+  PROCESS_TEXT panel is a dialog-style activity (a normal app window,
+  UNDER the overlay), so the panel must hide for it to be visible; the
+  bubble stays, and reopening Lite starts the read from the beginning.
+  Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full
+  (the Translate app opens empty in both — the web URL's `?text=` is a
+  browser-SPA parameter the app does not read; see the research report
+  `research_notes/google-translate-floating-panel-triggers-20261202-2235`).
+  An earlier implementation targeted the popup activity by its
+  hard-coded class (`copydrop.CopyDropActivity` + internal `key_*`
+  extras, textfairy) — replaced before live test by the runtime-resolved
+  approach above, per Manh's decision: no hard-coded class, no
+  `ACTION_TRANSLATE`, no internal extras. The old
   comment at `ReaderContent.kt` blaming the detector is corrected.
   Focus 1 paused keeps the focus line centred between the two
   around-texts while scrubbing (round #6 — the `FocusWithContext`

@@ -348,6 +348,28 @@
   corrects the research note's option (B) above: generic implicit
   PROCESS_TEXT opens the app, but the explicit intent to
   CopyDropActivity opens the popup.)
+- **Change (2026-12-03, Manh's decision — supersedes the bullet
+  above):** the CopyDropActivity implementation (remote `aed769d`) is
+  REPLACED before live test — no hard-coded Translate activity class,
+  no internal `key_*` extras, no `ACTION_TRANSLATE`. Translate now
+  fires `ACTION_PROCESS_TEXT` (`EXTRA_PROCESS_TEXT` + readonly) and
+  resolves the Translate activity AT RUNTIME via
+  `queryIntentActivities` (the `com.google.android.apps.translate`
+  entry, pinned with `setClassName`, so no app chooser) — the same
+  intent the system selection menu fires, opening Translate's
+  dialog/floating-themed panel, working with Tap to Translate switched
+  off. Fallback: when the Translate app is absent, the web URL opens
+  instead (the URL is fallback-only now — it is also the confirmed
+  cause of the empty-open bug: `?text=` is a web-SPA parameter the
+  app's native handler does not read). The "hide the Lite panel on
+  Translate" behavior is KEPT (the `onHideLitePanel` plumbing is
+  restored): the PROCESS_TEXT panel is a dialog-style activity (a
+  normal app window, UNDER the overlay), so the panel must hide for
+  it to be visible. Evidence: research report
+  `research_notes/google-translate-floating-panel-triggers-20261202-2235`
+  (AOSP `Editor` PROCESS_TEXT chain, Google Developers Blog 2015,
+  dev.to 2021, cgeo live code; `ACTION_TRANSLATE` not evidenced to
+  reach Translate).
 - **Change:** share icons are hand-drawn now (Mac `ShareRowView`
   .`shareIcon`, same design — SF Symbols has no brand icons): a bold
   letter in a 28dp colored circle (Facebook white "f" 15sp on
