@@ -188,12 +188,16 @@ fun CelebrationOverlay(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .align(Alignment.Center),
+                .align(Alignment.BottomCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
                 text = completionText(wordCount, elapsedSeconds),
                 style = MaterialTheme.typography.titleMedium,
+                // Explicit onSurface: the overlay must not rely on the
+                // ambient content color (Full's text went black in dark
+                // theme because its screen has no Surface ancestor).
+                color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             ShareRow(text = shareText(wordCount, elapsedSeconds))
@@ -212,6 +216,10 @@ fun CompletionBlock(
         Text(
             text = completionText(wordCount, elapsedSeconds),
             style = MaterialTheme.typography.titleMedium,
+            // Explicit onSurface: Full's Read screen has no Surface
+            // ancestor, so the ambient content color is black and the
+            // line vanished into the dark theme background.
+            color = MaterialTheme.colorScheme.onSurface,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )

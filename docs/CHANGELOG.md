@@ -1,5 +1,14 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Celebration layout + dark theme (2026-12-03)
+- **Fix:** Lite celebration sat in the middle of the panel — the
+  congratulations line + share row now sit at the bottom, right above
+  the control bar.
+- **Fix:** Full congratulations line was black in the dark theme (no
+  `Surface` ancestor on the Read screen, so the ambient content color
+  stayed black) — the line now uses `onSurface` explicitly, same in
+  Lite for safety.
+
 ### Contact email (2026-12-03)
 - **Change:** developer contact email `tuantran93hb@gmail.com` →
   `tuanmanhtran.vn@gmail.com` (Home Developer card + Settings About &

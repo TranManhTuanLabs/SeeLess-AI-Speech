@@ -156,8 +156,8 @@ fun LiteReaderPanel(
                         toolbar = textToolbar,
                         variant = ReaderMenuVariant.Lite,
                     )
-                    // Finished read: congratulations + confetti, then exit
-                    // after ~3 s (no share row here); the bubble stays.
+                    // Finished read: congratulations + confetti + share
+                    // row, then exit after ~3 s; the bubble stays.
                     val elapsedSeconds = uiState.elapsedSeconds
                     if (uiState.isFinished && elapsedSeconds != null) {
                         CelebrationOverlay(
