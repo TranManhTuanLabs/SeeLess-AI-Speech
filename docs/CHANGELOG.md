@@ -170,6 +170,34 @@
   keeps the word and the speaker — the old "stops the sound" line dated
   from before round #3).
 
+### Lite improvements round #5 (2026-12-02)
+- **Change:** scrub direction reversed in all four styles — drag right
+  is now forward, drag left is back (live test 2026-12-02: the
+  page-turn direction felt backwards). Thresholds unchanged (Focus ~1
+  word per 10px, Basic 1 line per 50dp, remainder carries over). The
+  stepping is now a pure function (`scrubSteps`, `ReaderContent.kt`)
+  with a unit test asserting the new direction.
+- **Change:** Focus 1 playing around-text 2 → 3 lines each side (Focus
+  2 already showed 3).
+- **Change:** Focus 1 paused around-text is now the whole document
+  around the slide (scrollable, like a paper page) — it was capped at
+  20 words each side, which showed as 4–5 lines. The 20-word cap stays
+  while playing.
+- **Add:** Focus 1 paused — a vertical drag starting on the centred
+  chunk changes the font size smoothly (continuous, same path as
+  pinch); a drag starting on the around-text scrolls it instead. The
+  gesture loop takes the chunk drag before the axis locks so the text
+  does not scroll under the finger first.
+- **Fix:** Focus 2 long-press showed the selection handles but the
+  system menu never appeared (live test 2026-12-02). The word tap
+  detector used `detectTapGestures`, which consumes the press — the
+  only custom consumption in the selection path — so the
+  `SelectionContainer` long-press could not reliably reach the system
+  toolbar. The detector now never consumes the press and only fires
+  for short taps (a hold past the long-press timeout is a system
+  selection, not a tap). No custom menu: the system floating toolbar
+  (ActionMode) shows Google Translate.
+
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 
 ### Lite overlay crash fix (2026-12-01)

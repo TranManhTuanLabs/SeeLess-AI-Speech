@@ -609,6 +609,18 @@ phrase is retried once, then the player steps exactly one phrase (never
 a whole line); stale TTS callbacks are fenced by utteranceId. One voice
 works both ways: Speak starting pauses the reader
 (`SeeLessApp.pauseReaders()`).
+Round #5 (2026-12-02, branch `feature/lite-overlay-improvements`,
+live test of Build #70): scrub direction reversed — drag right is
+forward, drag left is back (the page-turn direction felt backwards);
+the stepping is a pure function (`scrubSteps`) with a unit test.
+Focus 1 playing around-text is 3 lines each side (was 2); Focus 1
+paused around-text is the whole document around the slide (was capped
+at 20 words each side, which showed as 4–5 lines). Paused Focus 1: a
+vertical drag starting on the centred chunk resizes the font (the chunk
+reports its Y range to the gesture loop; a drag starting on the
+around-text scrolls it). Focus 2 long-press menu fixed: the word tap
+detector no longer consumes the press, so the `SelectionContainer`
+long-press reaches the system toolbar (no custom menu).
 
 ⸻
 

@@ -34,15 +34,19 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   changes font size live by finger-span ratio; while reading in Focus,
   swipe up/down changes font size **continuously** on the same scaling
   path as pinch — the size follows the drag distance live (25px ≈ 1sp,
-  no discrete jump; **up = bigger, down = smaller**); horizontal drag
+  no discrete jump; **up = bigger, down = smaller**); paused Focus 1:
+  the same swipe starting on the centred chunk (round #5) — a swipe
+  starting on the around-text scrolls it instead; horizontal drag
   **scrubs** (round #4, the only horizontal swipe — the old sentence-jump
   swipe is gone): the pointer steps with the finger (Focus ~1 word per
-  10px, Basic 1 line per 50dp), the voice pauses during the drag, the
+  10px, Basic 1 line per 50dp; drag right = forward — reversed round #5),
+  the voice pauses during the drag, the
   control row shows the process bar, and release resumes only if it was
   playing. Tap vs swipe splits at a **48dp** threshold, then the axis
   locks so one drag never changes both font and scrub position. When
   paused, vertical drags scroll the text (Basic list scroll is locked
-  while playing, pinch still works). Every gesture path goes through
+  while playing, pinch still works) — except the Focus 1 chunk drag
+  above. Every gesture path goes through
   one clamp, **14–72sp** (default 28sp), in the shared settings store,
   so Lite and Full always show the same size. The old discrete ±8sp
   swipe step is gone (round #2). The panel is dragged **only by its
@@ -58,9 +62,12 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   backend yet.
 - **Around text:** a settings toggle ("Show surrounding text"), not a new
   style — while paused in Focus it shows the words around the current
-  slide (±150 words) with the slide highlighted; while playing in Focus
-  it shows the words around the slide above and below the centred chunk
-  (≤20 words each side).
+  slide (±150 words, Focus 2) with the slide highlighted; Focus 1 paused
+  shows the whole document around the slide, like a paper page (round
+  #5 — was capped at 20 words each side, which showed as 4–5 lines);
+  while playing in Focus it shows the words around the slide above and
+  below the centred chunk (≤20 words each side, 3 lines each side —
+  Focus 1 was 2, round #5).
 - **Lite speaker:** the Lite overlay resolves the speech provider lazily
   at speak time (supplier, not the startup instance) — the startup
   provider has an empty resolver, so Lite was silent while the words
@@ -90,8 +97,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   tap a word selects it (highlighted; Play starts from it); long-press
   the word opens the Android system text-selection menu (Google
   Translate) via `SelectionContainer` — the real system menu, not a
-  custom one.
-- **Scrub** (round #4): see the Gestures bullet above.
+  custom one. Round #5: the menu never appeared on long-press (handles
+  showed, menu did not) — the word tap detector consumed the press, so
+  it now never consumes and only fires for short taps.
+- **Scrub** (round #4; direction reversed round #5): see the Gestures bullet above.
 - **Speak-skip bug fixed** (round #4): Basic skipped whole sentences
   when a phrase's `speak()` failed — the old timer fallback advanced a
   whole line. Now a failed phrase is retried once, then the player steps
@@ -217,12 +226,12 @@ Settled names (use these everywhere — code, docs, UI):
 |---------|---------|
 | **Read Full** | The in-app reader (`ReadScreen`, Read tab). |
 | **Read Lite** | The overlay reader (Lite panel over other apps). |
-| **Focus 1 / Focus 2 / Basic 1 / Basic 2** (round #4) | Four styles, two families. Focus 1: paused shows the playing layout with around-text fully. Focus 2 (default, the old RSVP Focus renamed): paused shows the full content, tap selects a word, around-text 3 lines each side while playing. Basic 1 (the old Basic Reading renamed): tap selects a line. Basic 2: tap selects a word. Display label is Focus; "RSVP" stays the engine name. |
+| **Focus 1 / Focus 2 / Basic 1 / Basic 2** (round #4) | Four styles, two families. Focus 1: paused shows the playing layout with around-text fully (the whole document, round #5), playing around-text 3 lines each side (was 2, round #5). Focus 2 (default, the old RSVP Focus renamed): paused shows the full content, tap selects a word, around-text 3 lines each side while playing. Basic 1 (the old Basic Reading renamed): tap selects a line. Basic 2: tap selects a word. Display label is Focus; "RSVP" stays the engine name. |
 | **Speed / WPM** | Words per minute, 50–2000, default **236**. One shared value for Lite + Full; chip at the left end of the control row swaps the row for a slider (live number, commit on release). |
-| **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused swipe scrolls. |
-| **Around-text** | "Show surrounding text" toggle: paused Focus shows ±150 words around the slide; playing Focus shows ≤20 words above/below the chunk. |
-| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the Android system menu (Google Translate). |
-| **Scrub** | Horizontal drag (all styles, playing or paused): the pointer steps with the finger (Focus ~1 word per 10px, Basic 1 line per 50dp), voice pauses during the drag, the control row shows the process bar, release resumes only if it was playing. |
+| **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused Focus 1 swipe on the centred chunk also resizes (round #5); other paused swipes scroll. |
+| **Around-text** | "Show surrounding text" toggle: paused Focus 2 shows ±150 words around the slide, paused Focus 1 the whole document (round #5); playing Focus shows ≤20 words above/below the chunk, 3 lines each side. |
+| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the Android system menu (Google Translate; round #5: the tap detector no longer consumes the press, so the menu shows). |
+| **Scrub** | Horizontal drag (all styles, playing or paused): the pointer steps with the finger (Focus ~1 word per 10px, Basic 1 line per 50dp; drag right = forward — reversed round #5, was drag left), voice pauses during the drag, the control row shows the process bar, release resumes only if it was playing. |
 | **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Default OFF, in-memory only. Style switch never changes it and auto-play never forces it on (round #3). Full spec: `docs/FEATURES/READER_SPEC.md` §4. |
 | **Lite panel theme** | The Lite panel's current theme is the settled design (do not keep revising it as a draft). It already follows the app theme (System/Light/Dark): the panel is wrapped in `SeeLessTheme` and uses `MaterialTheme.colorScheme` colors — Manh observed it changing with dark/light live (2026-12-02). No separate light-theme work needed. |
 
@@ -252,6 +261,7 @@ only in layout (Lite compact, Full shows all).
 | 13. Lite improvements round #2 | 10 implementation commits, branch `feature/lite-overlay-improvements` (`b41e26e` `cbe58af` `b11902e` `98a4455` `d37b74e` `84058bb` `aef39c1` `cc08c73` `674d4bf` `10a806f`); follow-ups: onStop fix `453e69e`, replay fix `82cf75c`, arch-docs sync `8404274`/`c271f5c`/`9a63777`, round #2 docs `e69b740` | Pinch zoom works in Basic (gesture loop takes the down event unconsumed); RSVP swipe font continuous (same path as pinch); around-text while playing in Focus (≤20 words each side); Lite chains past the first phrase (`speechStarting` once per session, `onStop` forwarded); one shared settings store (default WPM 236) + shared Reader speaker; speed chip swaps the control row for a slider (live number, commit on release) and Play/Style swapped; English settings strings; names Read Full / Read Lite; icon-only top buttons; menu dismiss (outside tap / bubble tap) clears `menuPopup` so the 4s tuck runs; system Back exits Lite (focusable window); Read Full gear opens the shared settings panel; shorter bubble labels ("Use Bubble For:", "Speak/Read From Clipboard"). Home exits Lite NOT done (no reliable signal). |
 | 14. Lite improvements round #3 | 7 commits (6 code + 1 docs), branch `feature/lite-overlay-improvements` | Sidebar auto-tuck 4s → 3s; Read tab (Full only) uses explicit theme colors so RSVP Focus text + icons stay readable in dark mode (Lite untouched — it already followed the theme via `SeeLessTheme`, no fix needed); bubble tap no longer forces the speaker on — Lite auto-plays honoring the stored speaker value (OFF = silent WPM pacing, ON = voice); style switch no longer mutes the speaker; font size max 48sp → 72sp (min 14sp, default 28sp); Active text moved into the Read tab top row, 1 line with ellipsis (no "ActiveText: " prefix, no manual 80-char cut). Lite light theme: no separate task — corrected 2026-12-02: Lite already followed the app theme, Manh saw it live. |
 | 15. Round #4: 4 styles + scrub + speak-skip fix | 13 commits (12 code + 1 docs), branch `feature/lite-overlay-improvements` — bug fix `8a6aa79` `62fb256` `37b9591` `9b71cc1` `b52a1b7` + test fix `ba3f0aa`; styles `c3a2a55` `6f845c9` `de7f467` `af994da`; scrub `7532c64` `5ded7dc` | Four styles (Focus 1/2, Basic 1/2; display label Focus, RSVP stays the engine name); word tap + long-press system menu (Focus 2 paused, Basic 2); Focus 1 paused like playing with around-text fully, Focus 2 around 3 lines; horizontal-drag scrub (live steps, process bar, release resumes only if it was playing; sentence-jump swipe gone); speak-skip race fixed (utteranceId fencing, retry phrase once then step one phrase, one-voice both ways); stale KDoc fixed. |
+| 16. Round #5: reversed scrub + Focus 1 pause/play + Focus 2 menu | 6 commits (5 code + 1 docs), branch `feature/lite-overlay-improvements` — scrub direction `c0b024f`; Focus 1 playing 3 lines `86ed5b3`; Focus 1 paused whole document `1eb9314`; paused chunk font swipe `0850029`; tap detector `c08d7d0` | Scrub direction reversed (drag right = forward, was drag left — live test); Focus 1 playing around-text 2 → 3 lines; Focus 1 paused around-text is the whole document (was capped at 20 words/side, which showed as 4–5 lines) + vertical drag on the centred chunk resizes the font (a drag starting on the around-text scrolls it); Focus 2 long-press menu fixed (the word tap detector no longer consumes the press, so the system menu shows). |
 
 ## 5. Non-goals
 
@@ -315,5 +325,10 @@ only in layout (Lite compact, Full shows all).
   playing layout with around-text fully; Focus 2 around-text is 3 lines
   each side while playing; reading no longer skips sentences when a
   phrase fails to speak; Speak starting pauses the reader.
+- Round #5 device checks: scrub direction in all four styles (drag
+  right = forward); Focus 1 paused: vertical drag on the centred chunk
+  changes the font smoothly, around-text shows the whole document;
+  Focus 1 playing around-text is 3 lines each side; Focus 2 long-press
+  shows the system menu with Google Translate (Full + Lite).
 - ORP pivot is highlighted (orange char, centred) but the pivot column is
   not yet a fixed ruler across slides — refinement, not a blocker.

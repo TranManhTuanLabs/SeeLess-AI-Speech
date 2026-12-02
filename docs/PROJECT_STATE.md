@@ -23,6 +23,11 @@ system Back exits Lite, Read Full gear, shorter bubble labels);
 utteranceId fencing + retry phrase once then step one phrase + one voice
 both ways; four styles Focus 1/2 + Basic 1/2 with word tap + long-press
 system menu; horizontal-drag scrub with process bar);
+**round #5** — in progress on the same branch (scrub direction
+reversed: drag right = forward; Focus 1 playing around-text 3 lines;
+Focus 1 paused around-text is the whole document + vertical drag on the
+centred chunk resizes the font; Focus 2 long-press system menu fixed —
+tap detector no longer consumes the press);
 spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or

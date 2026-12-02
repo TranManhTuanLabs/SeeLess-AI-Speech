@@ -149,11 +149,15 @@ or a scrub clears the selection.
 **F11 — Centre gestures (both styles).** Tap, pinch and swipe share one
 pointer loop (§6): pinch changes font size in both styles, playing or
 paused; vertical swipe while playing in Focus changes font size live
-(continuous, same path as pinch); horizontal drag scrubs in all four
-styles, playing or paused — the pointer steps with the finger, the voice
-pauses during the drag, the control row shows the process bar, and
-release resumes only if it was playing. While paused, vertical drags
-scroll the text. The panel is dragged only by its topbar (§2.1).
+(continuous, same path as pinch); paused Focus 1: a vertical drag
+starting on the centred chunk changes the font the same way, a drag
+starting on the around-text scrolls it instead. Horizontal drag scrubs
+in all four styles, playing or paused — the pointer steps with the
+finger (drag right = forward, drag left = back — reversed round #5
+after live test), the voice pauses during the drag, the control row
+shows the process bar, and release resumes only if it was playing.
+While paused, vertical drags scroll the text (except the Focus 1 chunk
+drag). The panel is dragged only by its topbar (§2.1).
 
 **F12 — One voice, both ways.** When the reader starts speaking it asks
 the app to stop other playback first (`speechStarting` hook; in the Read
@@ -191,17 +195,29 @@ four. Default: **Focus 2**.
 |---|---|---|---|---|
 | View | One chunk (1–6 words) centred; ORP pivot char orange `#F6861F`, bold, centred (`pivotWordIndex = wordCount / 2`, `pivotCharIndex = word.length / 2`) | Same chunk view as Focus 1 | Full page of lines (≤12 words each) in a scrollable list | Same full page as Basic 1 |
 | Pacing | One slide at a time (slide delay `Σ 60000/WPM × (1+extras) − 30ms`, floor 50ms) | Same as Focus 1 | One line at a time (line delay from its word count + WPM); the list auto-scrolls to the current line while playing (and while scrubbing), user scrolling locked while playing | Same as Basic 1 |
-| Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max 2 lines each). Paused: **like playing, around-text shown fully** (scrollable, like a paper page) | Playing: same as Focus 1 but max **3** lines each side. Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus | Same as Basic 1 |
+| Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max **3** lines each). Paused: **like playing, around-text shown fully — the whole document around the slide** (scrollable, like a paper page) | Playing: same as Focus 1. Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus | Same as Basic 1 |
 | Around-text OFF | Playing: chunk only. Paused: like playing (Focus 1 always shows the playing layout when paused) | Playing: chunk only. Paused: full text, current word highlighted | Same as ON | Same as ON |
 | Tap (paused) | Centre tap selects the current line | Tap a word selects it (play starts from it) | Tap a line selects it | Tap a word selects it (play starts from it) |
 | Long-press (paused) | — (system menu not offered on the chunk view) | Opens the Android system text-selection menu (Google Translate) | — | Opens the Android system text-selection menu (Google Translate) |
-| Gestures | Pinch + vertical-swipe font, horizontal-drag scrub (§6); paused drag scrolls | Same as Focus 1 | Pinch font (§6); drag scrolls only while paused (scroll locked while playing); horizontal-drag scrub (§6); rows are clickable, so the gesture loop takes the down event unconsumed | Same as Basic 1, except rows are not line-clickable (words are tappable instead) |
+| Gestures | Pinch + vertical-swipe font (playing anywhere; paused on the centred chunk), horizontal-drag scrub (§6); paused drag scrolls except a chunk drag | Pinch + vertical-swipe font while playing, horizontal-drag scrub (§6); paused drag scrolls | Pinch font (§6); drag scrolls only while paused (scroll locked while playing); horizontal-drag scrub (§6); rows are clickable, so the gesture loop takes the down event unconsumed | Same as Basic 1, except rows are not line-clickable (words are tappable instead) |
 
 - **Dark mode:** Read tab uses explicit `onSurface` text + icon tints
   (round #3) so Focus text stays readable in dark mode. Basic: current
   line `onSurface`, others `onSurfaceVariant`.
 - **Lite theme:** The Lite panel follows the app theme (System/Light/Dark)
   via `SeeLessTheme` + `colorScheme` — already live, no separate work.
+- **System menu (round #5):** long-pressing a word showed the selection
+  handles but the floating menu never appeared (live test 2026-12-02).
+  The word tap detector used `detectTapGestures`, which consumes the
+  press — the only custom consumption in the selection path — so the
+  `SelectionContainer` long-press could not reliably reach the system
+  toolbar. The detector now never consumes the press and only fires for
+  short taps (a hold past the long-press timeout is a system selection,
+  not a tap). No custom menu: the system floating toolbar (ActionMode)
+  is what shows Google Translate. Wiring checked: no custom
+  `LocalTextToolbar`; Basic 2 rows are not clickable and Focus 2 text
+  has no clickable; the Lite overlay window uses the standard
+  `AndroidTextToolbar` floating-ActionMode path (no Activity needed).
 - **Speech failure (round #4):** a phrase whose `speak()` returns false
   is retried once; a second failure steps exactly **one phrase** — never
   a whole line — so a failed phrase costs at most one phrase in both
@@ -221,12 +237,17 @@ pinch and swipe both move the size live, on the same scaling path.
 - **Pinch (two fingers, both styles, playing or paused):** font size
   follows the finger-span ratio live: `newSize = size × span / lastSpan`.
   Fingers apart = bigger, together = smaller. Pinch consumes the events.
-- **Continuous font swipe (Focus only, while playing):** a vertical drag
-  changes the font live on the same path as pinch: `newSize =
+- **Continuous font swipe (Focus only):** a vertical drag changes the
+  font live on the same path as pinch: `newSize =
   fontSizeAtGestureStart − dragY × 0.04` (`FONT_DRAG_SP_PER_PX = 0.04f`,
   i.e. 25px ≈ 1sp; a 200px swipe ≈ 8sp, the old discrete step, but live
   like pinch). **Up = bigger, down = smaller** (dragging up makes `dragY`
-  negative, so the size grows).
+  negative, so the size grows). While playing it works anywhere; paused
+  Focus 1 only for a drag that starts on the centred chunk — the chunk
+  is the font handle (`onGloballyPositioned` reports its Y range to the
+  gesture loop; a drag starting on the around-text scrolls it instead),
+  and the loop takes the drag before the axis locks so the text does not
+  scroll under the finger first.
 - **Tap vs swipe:** a touch counts as a swipe only past a **48dp**
   threshold; below it, it is a tap. Past the threshold the axis locks
   (vertical vs horizontal, whichever moved more), so one drag can never
@@ -237,7 +258,8 @@ pinch and swipe both move the size live, on the same scaling path.
   kept); then the pointer steps with the finger — Focus ~1 word per
   10px, Basic 1 line per 50dp, remainder carries over between events, so
   the motion is 1:1 with no dead zone after the lock and no debounce.
-  Fingers left = forward (page-turn). The control row shows the process
+  Drag right = forward, drag left = back (reversed round #5 after live
+  test — the page-turn direction felt backwards). The control row shows the process
   bar (`currentWordIndex / (totalWords − 1)`, display only — the reading
   area is the scrub input) with the position text; on release the
   controls return and reading resumes from the scrubbed word **only if
@@ -245,9 +267,11 @@ pinch and swipe both move the size live, on the same scaling path.
   Basic auto-scroll glides to the focus line (each step retargets the
   scroll animation). The voice never restarts per step, so there is no
   stutter and no stop/restart race while scrubbing.
-- **Paused:** vertical drags scroll the text. Single-finger drags are
+- **Paused:** vertical drags scroll the text — except a paused Focus 1
+  drag starting on the centred chunk, which resizes the font (the loop
+  consumes it before the axis locks). Single-finger drags are otherwise
   never consumed by the gesture loop, so the scroll container always
-  gets them — a paused vertical swipe never changes the font. In Basic
+  gets them. In Basic
   the list scroll is locked while playing (`userScrollEnabled =
   !isPlaying`), so a drag there does nothing while playing; pinch still
   works. Horizontal drags are consumed once the axis locks, so scrubbing
