@@ -152,29 +152,35 @@ fun ReaderSettingsPanel(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        // Style chip (RSVP Focus / Basic).
+        // Style (all four): Focus 1 / Focus 2 / Basic 1 / Basic 2.
+        Text(
+            text = "Reading style",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Reading style",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            FilterChip(
-                selected = uiState.style == ReaderStyle.Focus,
-                onClick = {
-                    viewModel.setStyle(
-                        if (uiState.style == ReaderStyle.Focus) ReaderStyle.Basic
-                        else ReaderStyle.Focus,
-                    )
-                },
-                label = {
-                    Text(if (uiState.style == ReaderStyle.Focus) "RSVP" else "Basic")
-                },
-            )
+            ReaderStyle.entries.take(2).forEach { style ->
+                FilterChip(
+                    selected = uiState.style == style,
+                    onClick = { viewModel.setStyle(style) },
+                    label = { Text(style.displayName) },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ReaderStyle.entries.drop(2).forEach { style ->
+                FilterChip(
+                    selected = uiState.style == style,
+                    onClick = { viewModel.setStyle(style) },
+                    label = { Text(style.displayName) },
+                )
+            }
         }
         // Sound switch.
         Row(

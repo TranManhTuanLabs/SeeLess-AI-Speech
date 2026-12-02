@@ -1,6 +1,6 @@
 # Reader Spec — Read Lite + Read Full (RSVP)
 
-**Status:** current as of 0.9.12 + round #3 (2026-12-02), branch
+**Status:** current as of 0.9.12 + round #4 (2026-12-02), branch
 `feature/lite-overlay-improvements`. One shared RSVP engine, two surfaces.
 **Sources (truth):** `:reader` (`RsvpEngine`, `TokenIndexMap`,
 `WordPlayer`, `ReaderViewModel`, `ReaderSettingsStore`) ·
@@ -13,8 +13,9 @@
 `docs/UX/MAIN_NAVIGATION_UX.md` · `docs/UX/SETTINGS_UX.md`.
 
 Names (use everywhere): in-app reader = **Read Full**, overlay reader =
-**Read Lite**, tab label stays **Read**. Style 1 = **RSVP Focus** (default),
-Style 2 = **Basic Reading**.
+**Read Lite**, tab label stays **Read**. Four styles: **Focus 1**,
+**Focus 2** (default), **Basic 1**, **Basic 2**. "RSVP" is the engine
+name; the display label is Focus.
 
 ## 1. Surfaces
 
@@ -45,8 +46,8 @@ Order left → right: **[Speed chip] [Style chip] [Play/Pause] [Speaker]**.
 | Control | What it does | States / notes |
 |---|---|---|
 | **Speed chip** ("236 WPM") | Tap swaps the whole row for a slider | Slider shows the live number while dragging; **release commits the value at the release position and the controls return at once** (no ✓, no re-tap). Tapping the number (or the reading area) dismisses without changing the value. Range 50–2000, default 236. |
-| **Style chip** ("RSVP" / "Basic") | Toggles Style 1 ↔ Style 2 | Label shows the current style. Switch rebuilds the document keeping the current word (resumes playing if it was playing); **never changes the speaker, font size, or speed**. |
-| **Play / Pause** | `togglePlayPause()` | Icon is Pause while playing, PlayArrow while paused. Play clears any tapped-line selection. |
+| **Style chip** ("Focus 1" / "Focus 2" / "Basic 1" / "Basic 2") | Cycles Focus 1 → Focus 2 → Basic 1 → Basic 2 | Label shows the current style. Switch rebuilds the document keeping the current word (resumes playing if it was playing); **never changes the speaker, font size, or speed**. |
+| **Play / Pause** | `togglePlayPause()` | Icon is Pause while playing, PlayArrow while paused. Play clears any tapped-line/word selection. |
 | **Speaker (Sound)** | `setSpeechEnabled(!current)` — the Reader speaker on/off | Icon VolumeUp (on) / VolumeOff (off). **One shared value for Lite + Full** (see §4). Tapping mid-read toggles voice at once. |
 
 ### 2.3 Settings panel (shared, `ReaderSettingsPanel` — English strings)
@@ -59,7 +60,7 @@ alongside it). Back arrow (top-left) returns to reading.
 | **Speed** slider | 50–2000 WPM, default **236** | Live number while dragging; commits on release. |
 | **Font size** slider | 14–72sp, default **28sp** | Live number while dragging; commits on release. No document rebuild (font only). |
 | **Words per slide** slider | 1–6, default **1** | Steps of 1. Changing it rebuilds the document (keeps the current word). |
-| **Reading style** chip | RSVP / Basic | Same toggle as the control-row style chip. |
+| **Reading style** chip | Focus 1 / Focus 2 / Basic 1 / Basic 2 | Same toggle as the control-row style chip. |
 | **Sound** switch | Off by default | The same shared Reader speaker value as the control-row speaker icon. |
 | **Show surrounding text** switch | Off by default | Around-text (see §5). |
 
@@ -109,9 +110,9 @@ cancels without changing the value. The settings-panel Speed slider works
 the same way (live number, commit on release).
 
 **F6 — Style switch.** Tap the style chip (control row or settings panel)
-→ style flips, document rebuilds keeping the current word (resumes
-playing if it was playing and not finished). Speaker, font size and speed
-are untouched.
+→ style cycles to the next of Focus 1 → Focus 2 → Basic 1 → Basic 2,
+document rebuilds keeping the current word (resumes playing if it was
+playing and not finished). Speaker, font size and speed are untouched.
 
 **F7 — Back / swipe-back exits Lite.** The overlay window takes focus (no
 `FLAG_NOT_FOCUSABLE`), so `KEYCODE_BACK` reaches the panel and hides it
@@ -136,25 +137,30 @@ mode toggle so the change is visible). Full locked menu order: Use Bubble
 For → Capture row → STOP → Replay → Translate + Speak (placeholder) →
 Summarize + Speak (placeholder) → Hide sidebar → Open AI Speech.
 
-**F10 — Tap-to-line.** Basic: tap a line → it is selected (stronger
+**F10 — Tap to select.** Basic 1: tap a line → it is selected (stronger
 highlight + orange bar at its left start) and play starts from its first
-word. Focus: tap the centre → the current line is selected the same way.
-Play, load, or a sentence seek clears the selection.
+word. Basic 2: tap a word → it is selected (highlighted) and play starts
+from it; long-press a word opens the Android system text-selection menu
+(Google Translate). Focus 1: tap the centre → the current line is
+selected the same way. Focus 2 (paused): tap a word → it is selected and
+play starts from it; long-press a word opens the system menu. Play, load,
+or a scrub clears the selection.
 
-**F11 — Centre gestures (both styles).** One pointer scope for tap,
-swipe and pinch: **pinch** (two fingers, playing or paused, both styles)
-changes font size by finger-span ratio; **vertical swipe while playing in
-Focus** changes font size live (25px ≈ 1sp, same scaling path as pinch,
-no discrete jump); **horizontal swipe while playing in Focus** goes to the
-previous/next sentence; **while paused** drags scroll the text. The panel
-is dragged only by its topbar (F4 note above).
+**F11 — Centre gestures (both styles).** Tap, pinch and swipe share one
+pointer loop (§6): pinch changes font size in both styles, playing or
+paused; vertical swipe while playing in Focus changes font size live
+(continuous, same path as pinch); horizontal drag scrubs in all four
+styles, playing or paused — the pointer steps with the finger, the voice
+pauses during the drag, the control row shows the process bar, and
+release resumes only if it was playing. While paused, vertical drags
+scroll the text. The panel is dragged only by its topbar (§2.1).
 
-**F12 — One voice.** When the reader starts speaking it asks the app to
-stop other playback first (`speechStarting` hook; in the Read tab the same
-hook stops `PlaybackController`). The reverse path is not a takeover: if
-Speak starts while reading, Speak flushes the reader's audio at the engine
-and the reader falls back to its silent WPM timer (the reader does not
-pause itself).
+**F12 — One voice, both ways.** When the reader starts speaking it asks
+the app to stop other playback first (`speechStarting` hook; in the Read
+tab the same hook stops `PlaybackController`). The reverse path is a
+pause: when Speak starts, the app pauses the reader
+(`SeeLessApp.pauseReaders()` — Lite via `liteReaderOverlay.pauseReading()`,
+Read tab via `fullReaderPause`), so only one voice ever speaks.
 
 ## 4. Speaker (loa) — one shared Reader value
 
@@ -177,25 +183,97 @@ pause itself).
 
 ## 5. Styles
 
-| | Style 1 — RSVP Focus (default) | Style 2 — Basic Reading |
-|---|---|---|
-| View | One chunk (1–6 words) centred; ORP pivot char orange `#F6861F`, bold, centred (`pivotWordIndex = wordCount / 2`, `pivotCharIndex = word.length / 2`) | Full page of lines (≤12 words each) in a scrollable list |
-| Pacing | One slide at a time (slide delay `Σ 60000/WPM × (1+extras) − 30ms`, floor 50ms) | One line at a time (line delay from its word count + WPM); the list auto-scrolls to the current line while playing, user scrolling locked while playing |
-| Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max 2 lines each). Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus |
-| Around-text OFF | Playing: chunk only. Paused: full text, current word highlighted | Same as ON |
-| Tap | Centre tap selects the current line | Tap a line selects it |
-| Gestures | Pinch + vertical-swipe font, horizontal-swipe sentence seek (playing) | Pinch font; paused drag scrolls (rows are clickable, so the gesture loop takes the down event unconsumed) |
-| Dark mode | Read tab: explicit `onSurface` text + icon tints (round #3) so Focus text stays readable in dark mode | Same explicit colors (current line `onSurface`, others `onSurfaceVariant`) |
-| Lite theme | The Lite panel keeps its own settled colors (dark-theme colors); a light-theme Lite is a future maybe, not implemented | Same |
+Four styles in two families (round #4). The style chip cycles
+Focus 1 → Focus 2 → Basic 1 → Basic 2; the settings panel lists all
+four. Default: **Focus 2**.
 
-## 6. Settings values (one shared set, in-memory only)
+| | Focus 1 | Focus 2 | Basic 1 | Basic 2 |
+|---|---|---|---|---|
+| View | One chunk (1–6 words) centred; ORP pivot char orange `#F6861F`, bold, centred (`pivotWordIndex = wordCount / 2`, `pivotCharIndex = word.length / 2`) | Same chunk view as Focus 1 | Full page of lines (≤12 words each) in a scrollable list | Same full page as Basic 1 |
+| Pacing | One slide at a time (slide delay `Σ 60000/WPM × (1+extras) − 30ms`, floor 50ms) | Same as Focus 1 | One line at a time (line delay from its word count + WPM); the list auto-scrolls to the current line while playing (and while scrubbing), user scrolling locked while playing | Same as Basic 1 |
+| Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max 2 lines each). Paused: **like playing, around-text shown fully** (scrollable, like a paper page) | Playing: same as Focus 1 but max **3** lines each side. Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus | Same as Basic 1 |
+| Around-text OFF | Playing: chunk only. Paused: like playing (Focus 1 always shows the playing layout when paused) | Playing: chunk only. Paused: full text, current word highlighted | Same as ON | Same as ON |
+| Tap (paused) | Centre tap selects the current line | Tap a word selects it (play starts from it) | Tap a line selects it | Tap a word selects it (play starts from it) |
+| Long-press (paused) | — (system menu not offered on the chunk view) | Opens the Android system text-selection menu (Google Translate) | — | Opens the Android system text-selection menu (Google Translate) |
+| Gestures | Pinch + vertical-swipe font, horizontal-drag scrub (§6); paused drag scrolls | Same as Focus 1 | Pinch font (§6); drag scrolls only while paused (scroll locked while playing); horizontal-drag scrub (§6); rows are clickable, so the gesture loop takes the down event unconsumed | Same as Basic 1, except rows are not line-clickable (words are tappable instead) |
+
+- **Dark mode:** Read tab uses explicit `onSurface` text + icon tints
+  (round #3) so Focus text stays readable in dark mode. Basic: current
+  line `onSurface`, others `onSurfaceVariant`.
+- **Lite theme:** The Lite panel follows the app theme (System/Light/Dark)
+  via `SeeLessTheme` + `colorScheme` — already live, no separate work.
+- **Speech failure (round #4):** a phrase whose `speak()` returns false
+  is retried once; a second failure steps exactly **one phrase** — never
+  a whole line — so a failed phrase costs at most one phrase in both
+  families (the old timer fallback skipped a whole line in Basic, which
+  is how sentences were skipped). Stale TTS callbacks are fenced by
+  utteranceId, so a previous utterance's stop/error cannot kill the
+  current phrase.
+
+## 6. Gestures — continuous zoom (pinch + swipe share one font path)
+
+One shared pointer loop (`ReaderContent.kt`, centre area, both surfaces):
+tap, swipe and pinch live in a single `awaitPointerEventScope` — a
+second finger would fight separate tap/drag detectors, so they share one
+loop, restarted on every touch-down. **There are no discrete font steps:**
+pinch and swipe both move the size live, on the same scaling path.
+
+- **Pinch (two fingers, both styles, playing or paused):** font size
+  follows the finger-span ratio live: `newSize = size × span / lastSpan`.
+  Fingers apart = bigger, together = smaller. Pinch consumes the events.
+- **Continuous font swipe (Focus only, while playing):** a vertical drag
+  changes the font live on the same path as pinch: `newSize =
+  fontSizeAtGestureStart − dragY × 0.04` (`FONT_DRAG_SP_PER_PX = 0.04f`,
+  i.e. 25px ≈ 1sp; a 200px swipe ≈ 8sp, the old discrete step, but live
+  like pinch). **Up = bigger, down = smaller** (dragging up makes `dragY`
+  negative, so the size grows).
+- **Tap vs swipe:** a touch counts as a swipe only past a **48dp**
+  threshold; below it, it is a tap. Past the threshold the axis locks
+  (vertical vs horizontal, whichever moved more), so one drag can never
+  change both the font and the scrub position.
+- **Scrub — horizontal drag (all four styles, playing or paused):** the
+  single horizontal swipe type (round #4; the old sentence-jump swipe is
+  gone). On the first step the voice pauses (`beginScrub`, pointer
+  kept); then the pointer steps with the finger — Focus ~1 word per
+  10px, Basic 1 line per 50dp, remainder carries over between events, so
+  the motion is 1:1 with no dead zone after the lock and no debounce.
+  Fingers left = forward (page-turn). The control row shows the process
+  bar (`currentWordIndex / (totalWords − 1)`, display only — the reading
+  area is the scrub input) with the position text; on release the
+  controls return and reading resumes from the scrubbed word **only if
+  it was playing before the drag**, otherwise it stays paused there.
+  Basic auto-scroll glides to the focus line (each step retargets the
+  scroll animation). The voice never restarts per step, so there is no
+  stutter and no stop/restart race while scrubbing.
+- **Paused:** vertical drags scroll the text. Single-finger drags are
+  never consumed by the gesture loop, so the scroll container always
+  gets them — a paused vertical swipe never changes the font. In Basic
+  the list scroll is locked while playing (`userScrollEnabled =
+  !isPlaying`), so a drag there does nothing while playing; pinch still
+  works. Horizontal drags are consumed once the axis locks, so scrubbing
+  never scrolls.
+- **Tap:** Focus centre tap selects the current line (F10); Basic 1 row
+  taps select a line (rows are clickable); Focus 2 / Basic 2 word taps
+  select a word. A centre tap also dismisses the speed slider.
+- **Basic rows eat the down event** (`clickable`), so the loop takes the
+  first down unconsumed (`awaitFirstDown(requireUnconsumed = false)`) —
+  otherwise pinch/swipe would never start in Basic.
+- **One clamp, one value:** every gesture path funnels through the
+  single `setFontSizeSp()`, clamped to **14–72sp** (default 28sp), and
+  writes the shared `ReaderSettingsStore` — Lite and Full always show
+  the same font size, and the settings-panel slider shows the same value.
+- **Superseded:** the round #1 discrete ±8sp swipe step is gone
+  (round #2). The panel itself is dragged only by its topbar (§2.1),
+  never by the centre, so panel drag cannot fight reading gestures.
+
+## 7. Settings values (one shared set, in-memory only)
 
 | Setting | Range | Default |
 |---|---|---|
 | Speed (WPM) | 50–2000 | **236** |
 | Font size | 14–72sp | **28sp** |
 | Words per slide (chunk) | 1–6 | **1** |
-| Reading style | RSVP Focus / Basic Reading | **RSVP Focus** |
+| Reading style | Focus 1 / Focus 2 / Basic 1 / Basic 2 | **Focus 2** |
 | Show surrounding text | on / off | **off** |
 | Reader speaker | on / off | **off** |
 
@@ -203,11 +281,10 @@ The bubble mode is separate and **persisted**: `bubble_mode` pref
 (`speak` / `fast_read`, default `speak`), one setting shared by the
 Settings "Use Bubble For" control and the bubble menu's first row.
 
-## 7. Not done (do not claim)
+## 8. Not done (do not claim)
 
 - Home / swipe-up-to-home exiting Lite (no reliable signal — §3 F7).
 - Translate panel (placeholder, no backend; two-shell panel later).
-- Lite light theme (future maybe, Manh 2026-12-02).
 - Persisting Reader settings across restarts (in-memory only).
 - Per-word or block highlight on another app's own text (no Android API);
   word highlight only inside SeeLess's own panels.

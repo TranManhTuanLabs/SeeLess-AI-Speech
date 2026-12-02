@@ -25,15 +25,28 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
 - **Lite panel:** centred floating panel (not full-screen), topbar + bottom
   bar for controls, X at top-right stops reading + exits. Reading finished →
   auto-hide Lite only, keep the Smart Bubble.
-- **Gestures (middle of the screen):** tap selects a line (highlight +
-  orange bar at its left start; play starts from the line's first word);
-  while reading, swipe up/down changes font size **continuously** — the
-  size follows the drag distance live on the same scaling path as pinch
-  (25px ≈ 1sp, no discrete jump); left/right goes to the previous/next
-  sentence; pinch (two fingers, playing or paused, both styles) changes
-  font size by finger-span ratio; when paused, the full text shows and
-  drags scroll it. The panel is dragged **only by its topbar**, so
-  drag never fights reading gestures.
+- **Gestures (middle of the screen) — continuous zoom, one shared
+  pointer loop** (`ReaderContent.kt`, same on Lite + Full; full detail in
+  `docs/FEATURES/READER_SPEC.md` §6): tap selects (Focus 1 centre tap:
+  the current line; Focus 2 / Basic 2 paused: a word; Basic 1: a line —
+  highlight + orange bar at its left start for lines; play starts from
+  the selection); pinch (two fingers, playing or paused, both styles)
+  changes font size live by finger-span ratio; while reading in Focus,
+  swipe up/down changes font size **continuously** on the same scaling
+  path as pinch — the size follows the drag distance live (25px ≈ 1sp,
+  no discrete jump; **up = bigger, down = smaller**); horizontal drag
+  **scrubs** (round #4, the only horizontal swipe — the old sentence-jump
+  swipe is gone): the pointer steps with the finger (Focus ~1 word per
+  10px, Basic 1 line per 50dp), the voice pauses during the drag, the
+  control row shows the process bar, and release resumes only if it was
+  playing. Tap vs swipe splits at a **48dp** threshold, then the axis
+  locks so one drag never changes both font and scrub position. When
+  paused, vertical drags scroll the text (Basic list scroll is locked
+  while playing, pinch still works). Every gesture path goes through
+  one clamp, **14–72sp** (default 28sp), in the shared settings store,
+  so Lite and Full always show the same size. The old discrete ±8sp
+  swipe step is gone (round #2). The panel is dragged **only by its
+  topbar**, so drag never fights reading gestures.
 - **Settings panel (shared, Lite + Read Full):** the gear in the topbar
   swaps the reader for a settings-only panel (speed, font size, chunk
   size, style, sound, around-text); the reader hides entirely and is not
@@ -65,9 +78,29 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   expand menu also schedules the 3s tuck (a system-driven dismiss used to
   leave the bubble popped out forever — stale `menuPopup` reference;
   fixed round #2).
-- **Two styles** (both in): Style 1 **RSVP Focus** (default — one chunk
-  centred, ORP pivot) and Style 2 **Basic Reading** (full-page scroll, whole
-  text). Switchable inside the reader.
+- **Four styles** (round #4 — was two): **Focus 1** (new: paused shows
+  the playing layout, around-text shown fully like a paper page),
+  **Focus 2** (the old RSVP Focus, renamed: paused shows the full
+  content, tap selects a word, around-text 3 lines each side while
+  playing), **Basic 1** (the old Basic Reading, renamed: tap selects a
+  line), **Basic 2** (new: tap selects a word). Default **Focus 2**.
+  The display label is Focus; "RSVP" stays the engine name in code and
+  docs. The style chip cycles Focus 1 → Focus 2 → Basic 1 → Basic 2.
+- **Word tap + system menu** (round #4, Focus 2 paused + Basic 2):
+  tap a word selects it (highlighted; Play starts from it); long-press
+  the word opens the Android system text-selection menu (Google
+  Translate) via `SelectionContainer` — the real system menu, not a
+  custom one.
+- **Scrub** (round #4): see the Gestures bullet above.
+- **Speak-skip bug fixed** (round #4): Basic skipped whole sentences
+  when a phrase's `speak()` failed — the old timer fallback advanced a
+  whole line. Now a failed phrase is retried once, then the player steps
+  exactly one phrase (never a line); stale TTS callbacks
+  (`onStop`/`onError`/`onRangeStart`) are fenced by utteranceId so a
+  previous utterance cannot kill the current phrase; and one voice works
+  both ways — Speak starting pauses the reader
+  (`SeeLessApp.pauseReaders()`), where before only reader-start stopped
+  Speak.
 - **Tap in Fast Read mode reads aloud at once** (Manh 2026-12-01): Lite
   opens and auto-plays, parity with Speak (tap speaks at once) — honouring
   the stored Reader speaker value (round #3: OFF = silent WPM pacing, ON
@@ -124,6 +157,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
     `speechEnded`/`rangeStarts` carry the caller-owned utteranceId so stale
     callbacks are dropped, and `speak()` takes the WPM-mapped rate plus that
     id (no generation counter — job cancellation + id check instead).
+    Round #4: `onStop`/`onError` are fenced by utteranceId too, and a
+    failed phrase is retried once, then the player steps exactly one
+    phrase (never a whole line) — the old timer fallback skipped a whole
+    line in Basic, which is how sentences were skipped.
 - **Reuse (do not rebuild):** `SpeechProvider`, `AndroidTtsSpeechProvider`,
   `TtsTextChunker`, `PlaybackController`. Reader pause bypasses
   `PlaybackController` (its pause is stop + replay-from-start); the reader
@@ -180,14 +217,14 @@ Settled names (use these everywhere — code, docs, UI):
 |---------|---------|
 | **Read Full** | The in-app reader (`ReadScreen`, Read tab). |
 | **Read Lite** | The overlay reader (Lite panel over other apps). |
-| **RSVP Focus (Style 1, default)** | One chunk centred, ORP pivot char orange (`#F6861F`). |
-| **Basic Reading (Style 2)** | Full-page scroll, whole text. |
+| **Focus 1 / Focus 2 / Basic 1 / Basic 2** (round #4) | Four styles, two families. Focus 1: paused shows the playing layout with around-text fully. Focus 2 (default, the old RSVP Focus renamed): paused shows the full content, tap selects a word, around-text 3 lines each side while playing. Basic 1 (the old Basic Reading renamed): tap selects a line. Basic 2: tap selects a word. Display label is Focus; "RSVP" stays the engine name. |
 | **Speed / WPM** | Words per minute, 50–2000, default **236**. One shared value for Lite + Full; chip at the left end of the control row swaps the row for a slider (live number, commit on release). |
 | **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused swipe scrolls. |
 | **Around-text** | "Show surrounding text" toggle: paused Focus shows ±150 words around the slide; playing Focus shows ≤20 words above/below the chunk. |
-| **Tap-to-line** | Tap a line (Basic) or the centre (Focus) selects it — highlight + orange bar, play starts from its first word. |
+| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the Android system menu (Google Translate). |
+| **Scrub** | Horizontal drag (all styles, playing or paused): the pointer steps with the finger (Focus ~1 word per 10px, Basic 1 line per 50dp), voice pauses during the drag, the control row shows the process bar, release resumes only if it was playing. |
 | **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Default OFF, in-memory only. Style switch never changes it and auto-play never forces it on (round #3). Full spec: `docs/FEATURES/READER_SPEC.md` §4. |
-| **Lite panel theme** | The Lite panel's current theme is the settled design (do not keep revising it as a draft). Future maybe (Manh 2026-12-02, NOT implemented, may never be done): Lite may later follow light mode / light theme; its current colors are the dark theme's. |
+| **Lite panel theme** | The Lite panel's current theme is the settled design (do not keep revising it as a draft). It already follows the app theme (System/Light/Dark): the panel is wrapped in `SeeLessTheme` and uses `MaterialTheme.colorScheme` colors — Manh observed it changing with dark/light live (2026-12-02). No separate light-theme work needed. |
 
 One engine drives both surfaces: `:reader` (`RsvpEngine` +
 `TokenIndexMap` + `WordPlayer`) is pure Kotlin with no Android APIs; each
@@ -213,7 +250,8 @@ only in layout (Lite compact, Full shows all).
 | 11. Lite crash fix | `fix(reader): attach a manager-owned lifecycle to the Lite overlay ComposeView` | `OverlayLifecycleOwner` (Lifecycle + ViewModelStore + SavedStateRegistry owners) attached before `addView`, torn down in `hide()` — fixes the `ViewTreeLifecycleOwner not found` crash on open (logcat, 5 identical crashes 2026-12-01). Follow-up: the `ViewTree*` classes live in the `-android` artifacts (`lifecycle-runtime-android` / `lifecycle-viewmodel-android`) — the plain 2.8.7 artifacts are empty KMP shells, so `:app` depends on the `-android` ones directly. Follow-up: DIAG-CP (Tests #31) proved the resolved graph already contains all of them (87 components) — the fault is artifact/variant selection, not a missing dependency; `:app` now substitutes the facade modules with the `-android` artifacts for every path (direct + transitive) and the DIAG-CP hook is removed. Follow-up: Tests #32 + Build #33 still red with the same 6 errors on the substitution — 4 dependency approaches failed identically, so the cause is not the declarations; Gradle wrapper upgraded 8.9 -> 8.10.2 (newest fitting AGP 8.7.2 + Kotlin 2.0.21; Gradle 9.x needs AGP 9.x + Kotlin 2.2+). Follow-up: Tests #33 + Build #34 still red with the same 6 errors on Gradle 8.10.2 (log-verified) — toolchain theory dead; a temporary DIAG-FILES hook now prints the real artifact FILES on `:app`'s compile classpath (plus a zip check for the three `ViewTree*` classes), to be removed in the fix commit. Follow-up: Tests #34 (run 46616174124) red at script compilation — the first DIAG-FILES hook broke the build script itself (`artifactView` wrong receiver + `ZipFile` without an import); replaced with the simplest version (`configurations.getByName("debugCompileClasspath").files` + zip check with a proper `import` at the top), fully try/catch-guarded. Follow-up: Tests #35 (run 46620794505) — the simple `.files` resolution failed with `Could not resolve all files for configuration ':app:debugCompileClasspath'` (variant ambiguity, per official Gradle docs); hook v3 now uses the documented lenient artifactView (`isLenient = true` in Kotlin DSL). Follow-up: Tests #36 DIAG-FILES v3 verdict — the `-android` artifacts ARE on the compile classpath (47 files) and the zip check confirmed the three `ViewTree*` classes ARE in them, yet the compiler still cannot see them, so no dependency declaration will fix this. Workaround (flagged plainly): `LiteReaderOverlayManager` now calls the three `ViewTree*.set` methods via reflection (`Class.forName` + 2-parameter `set`, try/catch-guarded and logged); runtime is fine since the classes are in the APK. DIAG-FILES hook removed. Follow-up: Build #38 green (reflection compiled, 6 errors gone) but Tests #37 (run 46625036649) failed on exactly 2 `OverlayLifecycleOwnerTest` tests — the constructor throws because `LifecycleRegistry` needs a main thread and `Looper` is a stub on JVM unit tests. Fix (test-only): `InstantTaskExecutorRule` from `androidx.arch.core:core-testing:2.2.0` (`testImplementation` only). |
 | 12. Lite improvements | 6 commits, branch `feature/lite-overlay-improvements` | Speaker resolves the live provider lazily (Lite was silent); tap selects a line (highlight + orange bar, play from its first word); unified centre gestures (pinch zoom, swipe font 8sp); settings-only panel (gear) + around-text toggle; Capture row label + action follow the mode toggle at once, renamed to "Capture Clipboard to Speak"; sidebar auto-tuck after 4s idle (tuck, not hide). Speed/process slider NOT done (deferred by Manh); translate panel NOT done (no backend). |
 | 13. Lite improvements round #2 | 10 implementation commits, branch `feature/lite-overlay-improvements` (`b41e26e` `cbe58af` `b11902e` `98a4455` `d37b74e` `84058bb` `aef39c1` `cc08c73` `674d4bf` `10a806f`); follow-ups: onStop fix `453e69e`, replay fix `82cf75c`, arch-docs sync `8404274`/`c271f5c`/`9a63777`, round #2 docs `e69b740` | Pinch zoom works in Basic (gesture loop takes the down event unconsumed); RSVP swipe font continuous (same path as pinch); around-text while playing in Focus (≤20 words each side); Lite chains past the first phrase (`speechStarting` once per session, `onStop` forwarded); one shared settings store (default WPM 236) + shared Reader speaker; speed chip swaps the control row for a slider (live number, commit on release) and Play/Style swapped; English settings strings; names Read Full / Read Lite; icon-only top buttons; menu dismiss (outside tap / bubble tap) clears `menuPopup` so the 4s tuck runs; system Back exits Lite (focusable window); Read Full gear opens the shared settings panel; shorter bubble labels ("Use Bubble For:", "Speak/Read From Clipboard"). Home exits Lite NOT done (no reliable signal). |
-| 14. Lite improvements round #3 | 7 commits (6 code + 1 docs), branch `feature/lite-overlay-improvements` | Sidebar auto-tuck 4s → 3s; Read tab (Full only) uses explicit theme colors so RSVP Focus text + icons stay readable in dark mode (Lite untouched — its background is always that color); bubble tap no longer forces the speaker on — Lite auto-plays honoring the stored speaker value (OFF = silent WPM pacing, ON = voice); style switch no longer mutes the speaker; font size max 48sp → 72sp (min 14sp, default 28sp); Active text moved into the Read tab top row, 1 line with ellipsis (no "ActiveText: " prefix, no manual 80-char cut). Lite light theme NOT done (future maybe, Manh 2026-12-02). |
+| 14. Lite improvements round #3 | 7 commits (6 code + 1 docs), branch `feature/lite-overlay-improvements` | Sidebar auto-tuck 4s → 3s; Read tab (Full only) uses explicit theme colors so RSVP Focus text + icons stay readable in dark mode (Lite untouched — it already followed the theme via `SeeLessTheme`, no fix needed); bubble tap no longer forces the speaker on — Lite auto-plays honoring the stored speaker value (OFF = silent WPM pacing, ON = voice); style switch no longer mutes the speaker; font size max 48sp → 72sp (min 14sp, default 28sp); Active text moved into the Read tab top row, 1 line with ellipsis (no "ActiveText: " prefix, no manual 80-char cut). Lite light theme: no separate task — corrected 2026-12-02: Lite already followed the app theme, Manh saw it live. |
+| 15. Round #4: 4 styles + scrub + speak-skip fix | 13 commits (12 code + 1 docs), branch `feature/lite-overlay-improvements` — bug fix `8a6aa79` `62fb256` `37b9591` `9b71cc1` `b52a1b7` + test fix `ba3f0aa`; styles `c3a2a55` `6f845c9` `de7f467` `af994da`; scrub `7532c64` `5ded7dc` | Four styles (Focus 1/2, Basic 1/2; display label Focus, RSVP stays the engine name); word tap + long-press system menu (Focus 2 paused, Basic 2); Focus 1 paused like playing with around-text fully, Focus 2 around 3 lines; horizontal-drag scrub (live steps, process bar, release resumes only if it was playing; sentence-jump swipe gone); speak-skip race fixed (utteranceId fencing, retry phrase once then step one phrase, one-voice both ways); stale KDoc fixed. |
 
 ## 5. Non-goals
 
@@ -265,9 +303,17 @@ only in layout (Lite compact, Full shows all).
   Lite reads with voice; switch style → speaker state unchanged; font
   size slider goes to 72sp; Read tab Active text sits in the top row,
   1 line, long text ellipsized.
-- Speak while reading (reverse one-voice path): Speak flushes the reader's
-  audio at the engine and the reader falls back to its timer; the reader
-  does not pause itself. A proper takeover path is follow-up work, not this
-  branch.
+- Speak while reading (reverse one-voice path, round #4): Speak starting
+  pauses the reader (`SeeLessApp.pauseReaders()` — Lite + Read tab), so
+  only one voice ever speaks. Before round #4 Speak flushed the reader's
+  audio at the engine and the reader fell back to its timer.
+- Round #4 device checks: scrub in all four styles, Lite + Full, playing
+  and paused — drag moves the pointer live, no sound during the drag,
+  process bar replaces the controls, release resumes only if it was
+  playing; tap a word in Basic 2 / Focus 2 paused selects it, long-press
+  opens the system menu (Google Translate); Focus 1 paused shows the
+  playing layout with around-text fully; Focus 2 around-text is 3 lines
+  each side while playing; reading no longer skips sentences when a
+  phrase fails to speak; Speak starting pauses the reader.
 - ORP pivot is highlighted (orange char, centred) but the pivot column is
   not yet a fixed ruler across slides — refinement, not a blocker.

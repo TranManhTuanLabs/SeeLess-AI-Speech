@@ -123,9 +123,52 @@
 - **Change:** font size max 48sp → 72sp (clamp in `setFontSizeSp` +
   settings slider; min 14sp, default 28sp; pinch/swipe clamp through the
   same setter).
-- **Docs only:** Lite light theme is a future maybe (Manh 2026-12-02) —
-  Lite may later follow light mode / light theme; its current colors are
-  the dark theme's. Not implemented, may never be done.
+- **Docs only (corrected 2026-12-02):** Lite already follows the app theme
+  (System/Light/Dark) via `SeeLessTheme` + `MaterialTheme.colorScheme` —
+  Manh observed it changing with dark/light live. The earlier "future
+  maybe" note was wrong; no separate light-theme work is needed.
+
+### Lite improvements round #4 (2026-12-02)
+- **Fix:** Basic skipped whole sentences when a phrase failed to speak —
+  the old fallback armed the WPM timer, which advanced a whole line (up
+  to 12 words) in Basic. A failed phrase is now retried once, then the
+  player steps exactly one phrase (never a line). Root cause: a stale
+  `onStop`/`onError` from a previous utterance was misattributed to the
+  new one (`AndroidTtsSpeechProvider` installed a fresh listener per
+  `speak()` but only `onDone` checked the utteranceId), so `speak()`
+  returned false spuriously. Stale callbacks are now fenced by
+  utteranceId; the redundant `provider.stop()` in the speak-cancellation
+  catch is removed.
+- **Fix:** Tests #67 red on the old test `speech failure falls back to
+  timer for that unit` — it asserted the removed timer fallback. The
+  test now asserts the new behavior (retry, then step one phrase) in
+  Slide mode, matching the Line-mode test.
+- **Change:** one voice works both ways now — Speak starting pauses the
+  reader (`SeeLessApp.pauseReaders()` — Lite + Read tab). Before, only
+  reader-start stopped Speak; Speak-start flushed the reader's audio
+  and the reader fell back to its timer.
+- **Change:** two reading styles become four — **Focus 1** (new: paused
+  shows the playing layout, around-text shown fully like a paper page),
+  **Focus 2** (the old RSVP Focus, renamed: paused shows the full
+  content, tap selects a word, around-text 3 lines each side while
+  playing), **Basic 1** (the old Basic Reading, renamed: tap selects a
+  line), **Basic 2** (new: tap selects a word). Default style is Focus
+  2. The style chip cycles Focus 1 → Focus 2 → Basic 1 → Basic 2; the
+  settings panel lists all four. Display label is Focus; "RSVP" stays
+  the engine name in code and docs.
+- **Add:** tap a word (Basic 2, Focus 2 paused) selects it (highlighted;
+  Play starts from it); long-press the word opens the Android system
+  text-selection menu (Google Translate) via `SelectionContainer`.
+- **Add:** horizontal-drag scrub (all four styles, Lite + Full, playing
+  or paused) — the single horizontal swipe type; the old sentence-jump
+  swipe is gone. The pointer steps with the finger (Focus ~1 word per
+  10px, Basic 1 line per 50dp, remainder carries over), the voice pauses
+  during the drag, the control row shows the process bar, and release
+  resumes only if it was playing. Basic auto-scroll glides to the focus
+  line while scrubbing.
+- **Docs only:** `ReaderViewModel.kt:59` KDoc corrected (style switch
+  keeps the word and the speaker — the old "stops the sound" line dated
+  from before round #3).
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 

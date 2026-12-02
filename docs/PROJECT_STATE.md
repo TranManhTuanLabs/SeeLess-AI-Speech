@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-**Last Updated:** 2026-12-01
+**Last Updated:** 2026-12-02
 **Documentation checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`
 **Agent entry:** `docs/AGENT_HANDOFF.md`
 **Architecture SOT:** `docs/ARCHITECTURE.md` (detailed, source-aligned; long-form narrative kept as ARCHITECTURE-old-chatGPT-initial.md (source-aligned))
@@ -19,6 +19,10 @@ around-text while playing, Lite speech chaining, shared settings store +
 default WPM 236 + shared Reader speaker, speed chip→slider, English
 strings, Read Full / Read Lite names, icon top buttons, menu-close tuck,
 system Back exits Lite, Read Full gear, shorter bubble labels);
+**round #4** — in progress on the same branch (speak-skip fix:
+utteranceId fencing + retry phrase once then step one phrase + one voice
+both ways; four styles Focus 1/2 + Basic 1/2 with word tap + long-press
+system menu; horizontal-drag scrub with process bar);
 spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or

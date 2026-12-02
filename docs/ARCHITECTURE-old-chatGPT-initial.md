@@ -592,11 +592,23 @@ composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
 restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
 28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
-Focus, around-text off, Reader speaker off. Lite panel theme: its current
-colors are the dark theme's; a light theme that follows light mode is a
-future maybe (Manh 2026-12-02) — not implemented, may never be done.
+Focus, around-text off, Reader speaker off. Lite panel theme: it already
+follows the app theme (System/Light/Dark) — the panel is wrapped in
+SeeLessTheme and uses MaterialTheme.colorScheme colors (Manh observed it
+live 2026-12-02); no separate light-theme work needed.
 Details + settled names →
 `docs/FEATURES/FAST_READ.md`.
+Round #4 (2026-12-02, branch `feature/lite-overlay-improvements`):
+four styles — Focus 1, Focus 2 (default), Basic 1, Basic 2 ("RSVP" stays
+the engine name; "Focus" is the display label). The centre gesture loop's
+horizontal swipe is scrub only (no sentence jump): the pointer steps with
+the finger (Focus ~1 word per 10px, Basic 1 line per 50dp, remainder
+carries over), the voice pauses during the drag, the control row shows
+the process bar, and release resumes only if it was playing. A failed
+phrase is retried once, then the player steps exactly one phrase (never
+a whole line); stale TTS callbacks are fenced by utteranceId. One voice
+works both ways: Speak starting pauses the reader
+(`SeeLessApp.pauseReaders()`).
 
 ⸻
 
