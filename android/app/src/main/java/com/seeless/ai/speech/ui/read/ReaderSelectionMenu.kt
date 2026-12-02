@@ -213,7 +213,9 @@ fun ReaderSelectionMenuHost(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned {
-                anchorPos = it.positionInRoot()
+                // positionInRoot() is a top-level extension (needs an import
+                // the file lacks); localToRoot(Offset.Zero) is its member-function form.
+                anchorPos = it.localToRoot(Offset.Zero)
                 anchorSize = it.size
             },
     ) {
