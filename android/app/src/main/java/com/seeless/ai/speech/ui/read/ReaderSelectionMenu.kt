@@ -150,10 +150,12 @@ class ReaderTextToolbar(
 }
 
 // Android wiring for the toolbar: intents + clipboard via a Context.
+// onHideLitePanel comes before getSelectedWord so the trailing lambda
+// still binds to getSelectedWord (Kotlin binds it to the last param).
 fun createReaderTextToolbar(
     context: Context,
-    getSelectedWord: () -> String?,
     onHideLitePanel: () -> Unit = {},
+    getSelectedWord: () -> String?,
 ): ReaderTextToolbar = ReaderTextToolbar(
     getSelectedWord = getSelectedWord,
     openUrl = { url -> openUrl(context, url) },
