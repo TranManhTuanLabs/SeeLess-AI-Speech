@@ -1,0 +1,168 @@
+# SeeLess AI Speech — build the debug APK and run unit tests on every
+# code push to main and feature branches, in ONE workflow (merged 2026-12-02:
+# the old separate Tests workflow is gone — one run number per commit, like
+# the Mac (test.yml) and Windows (build.yml) repos). Build first
+# (:app:assembleDebug), then unit tests (testDebugUnitTest); the artifact
+# and the main-only pre-release are only produced when BOTH are green, so a
+# red test never ships an APK. The artifact is the file Manh installs on the
+# phone for live testing. On main pushes, the same build also publishes
+# a public pre-release (tag v<version>-<Build run>) so the APK can be
+# downloaded straight, no GitHub login — like the Windows repo's build.yml.
+# Old preview releases are deleted first, so only the newest preview stays.
+# Tags ending in -saved are kept (same rule as before).
+name: Build
+
+on:
+  push:
+    branches: [main, 'feature/**']
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'marketing/**'
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'marketing/**'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# A newer push cancels the older run on the same branch — normal, not an error.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-debug:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 17 matches BUILD.md (Temurin) and app/build.gradle.kts (jvmTarget 17).
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # Default packages are "tools platform-tools"; "tools" no longer exists
+      # in Google's repository, so install nothing here — the sdkmanager
+      # step below installs the packages this project needs.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: ''
+
+      # Install exactly the packages BUILD.md requires (SDK 35 + build-tools 35).
+      - name: Install Android SDK packages
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      # gradlew lost its executable bit in the Drive ZIP + snapshot push
+      # (neither preserves file modes) — restore it on every run.
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      # Always use the wrapper, never a global Gradle install.
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace
+
+      # Unit tests run AFTER the build (build first, like Windows):
+      # a red test stops the job here, so no artifact is uploaded.
+      # Gradle reuses the classes compiled by assembleDebug above.
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --stacktrace
+
+      - name: Upload test reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-${{ github.run_number }}
+          path: android/**/build/test-results/testDebugUnitTest/*.xml
+          retention-days: 14
+
+      # Branch builds get a -branch suffix so Manh can tell them apart
+      # from main artifacts (SeeLess-Android-<run>).
+      - name: Set artifact name
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "ARTIFACT_NAME=SeeLess-Android-${{ github.run_number }}" >> "$GITHUB_ENV"
+          else
+            echo "ARTIFACT_NAME=SeeLess-Android-${{ github.run_number }}-branch" >> "$GITHUB_ENV"
+          fi
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30
+
+      # --- Public pre-release, main pushes only (Windows-style) ---
+      # The preview tag uses the Build run number, so preview N always
+      # matches Build run N (e.g. v0.9.12-66). Feature branches and PRs
+      # only get the artifact above, never a release.
+
+      # versionName is the single source of truth (app/build.gradle.kts);
+      # the tag uses its leading X.Y.Z only (0.9.12, not the full
+      # "-FreePlan-Stable-Release-OK" suffix).
+      - name: Read short version from versionName
+        if: github.ref == 'refs/heads/main'
+        id: version
+        run: |
+          VERSION=$(grep -m1 'versionName *=' app/build.gradle.kts | sed -E 's/.*versionName *= *"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "Could not parse short version from versionName: $VERSION" >&2
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      # Debug APK is debug-signed, so it installs directly (unlike the
+      # unsigned release APK from release.yml).
+      - name: Rename APK for the pre-release
+        if: github.ref == 'refs/heads/main'
+        run: cp app/build/outputs/apk/debug/app-debug.apk "SeeLess-AI-Speech-${{ github.run_number }}.apk"
+
+      # A re-run of the same Build run re-uploads the same APK to the
+      # existing release instead of failing (same as the Windows repo).
+      - name: Create preview release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}-${{ github.run_number }}"
+          APK="SeeLess-AI-Speech-${{ github.run_number }}.apk"
+          NOTES="Preview build from Build run ${{ github.run_number }} (commit ${{ github.sha }}). Debug-signed APK — installs directly, no unzip needed. Not a stable release.
+
+          ## What's new
+          $(git log -1 --pretty=%B | head -5)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists (re-run) — uploading asset to it"
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" --prerelease --title "SeeLess $TAG" --notes "$NOTES" "$APK"
+          fi
+
+      # Delete older preview releases, keeping only the newest. Tags ending
+      # in -saved never match the pattern, so they are kept.
+      - name: Delete older preview releases
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh release list --limit 100 --json tagName,isPrerelease,createdAt --jq '[.[] | select(.isPrerelease and (.tagName | test("^v[0-9.]+-[0-9]+$"))) ] | sort_by(.createdAt) | reverse | .[1:] | .[].tagName')
+          for tag in $tags; do
+            echo "Deleting old preview release $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done
