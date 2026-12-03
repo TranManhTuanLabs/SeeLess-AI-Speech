@@ -234,10 +234,12 @@ four. Default: **Focus 2**.
   apps use a system TextView, whose TextClassifier adds Translate + ⋮).
   The app now draws its own menu via a custom `TextToolbar`
   (`ReaderTextToolbar` + `ReaderSelectionMenuHost`, provided above
-  `ReaderContent` on each surface). Lite: 2 icon buttons (Translate +
-  Copy). Full: Translate (icon + "Translate"), Copy (icon + "Copy"), ⋮
-  opening Share + Search the web. No Select All anywhere (the app
-  already got the full text from the clipboard). Round C: the selection
+  `ReaderContent` on each surface). Both surfaces are icons only:
+  Translate, Copy, Select All icons + ⋮ opening Share + Search the
+  web (icon + text inside the dropdown). Select All was added
+  2026-12-03 (Manh: dragging a long passage is tedious — one tap
+  grabs it all; reverses the 00:00 "no Select All anywhere" call).
+  Round C: the selection
   itself is the reader's own — long-press + drag tracked in
   `WordSelectableText` (word-snapped, text captured while alive,
   highlight drawn per line); no `SelectionContainer`, no clipboard
