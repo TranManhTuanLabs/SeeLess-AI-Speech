@@ -177,6 +177,10 @@ class ReaderTextToolbar(
         onCutRequested: (() -> Unit)?,
         onSelectAllRequested: (() -> Unit)?,
     ) {
+        // Pause the moment the menu appears: the tap that set the word
+        // seeks while playing, so the voice would keep speaking under
+        // the menu (fires twice per selection; pause is idempotent).
+        onPauseReading()
         selectLog("showMenu rect=$rect copyCb=${onCopyRequested != null}")
         menuState = MenuState(rect, onCopyRequested)
         status = TextToolbarStatus.Shown
@@ -315,9 +319,10 @@ private const val TAG = "ReaderSelectionMenu"
 // logs + this tag once the cause is confirmed.
 // Log.d throws on the JVM (unit tests run there), so the diagnostic
 // logs go through runCatching — a test must never fail on a log line.
-private const val SELECT_LOG_TAG = "SeeLessSelect"
+// Internal, not private: ReaderContent logs to the same tag.
+internal const val SELECT_LOG_TAG = "SeeLessSelect"
 
-private fun selectLog(message: String) {
+internal fun selectLog(message: String) {
     runCatching { Log.d(SELECT_LOG_TAG, message) }
 }
 

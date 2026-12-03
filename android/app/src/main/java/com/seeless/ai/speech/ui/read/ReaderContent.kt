@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -116,6 +117,8 @@ fun ReaderContent(
     modifier: Modifier = Modifier,
     /** Centre tap in either style (e.g. dismiss the speed slider). */
     onCentreTap: (() -> Unit)? = null,
+    /** True while the selection menu is up: scrub must not resume the voice under it. */
+    isSelectionMenuShowing: () -> Boolean = { false },
 ) {
     val swipeThresholdPx = with(LocalDensity.current) { 48.dp.toPx() }
     // Scrub (Basic): one line per 50dp of horizontal drag (mac: 1 line/50pt).
@@ -143,6 +146,13 @@ fun ReaderContent(
     // and kill the drag.
     val isPlayingNow by rememberUpdatedState(uiState.isPlaying)
     val onCentreTapNow by rememberUpdatedState(onCentreTap)
+    val isSelectionMenuShowingNow by rememberUpdatedState(isSelectionMenuShowing)
+    // Temp diag: playing↔paused flips swap the rendered view (the
+    // selectable text leaves composition when playing starts) — a
+    // suspect for the selection dying while the menu stays up.
+    LaunchedEffect(uiState.isPlaying) {
+        selectLog("isPlaying=${uiState.isPlaying}")
+    }
     val gestureModifier = Modifier.pointerInput(uiState.style) {
         awaitPointerEventScope {
             while (true) {
@@ -247,6 +257,10 @@ fun ReaderContent(
                 }
                 if (scrubbing) {
                     viewModel.endScrub()
+                    // Scrub resumes if it was playing — not under an open
+                    // menu: the menu's own pause already fired, or fires
+                    // next (showMenu); either way the voice stays off.
+                    if (isSelectionMenuShowingNow()) viewModel.pause()
                 } else if (isTap) {
                     // Focus 2 paused shows tappable words (context/full
                     // text); the inner tap already selected the word, and
@@ -507,6 +521,12 @@ private fun WordSelectableText(
     textAlign: TextAlign = TextAlign.Start,
 ) {
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Temp diag: the selectable Text leaving composition (branch flip,
+    // playing↔paused switch) orphans the selection while the menu
+    // stays — the suspected death path.
+    DisposableEffect(Unit) {
+        onDispose { selectLog("WordSelectableText disposed") }
+    }
     SelectionContainer(modifier = modifier) {
         Text(
             text = text,

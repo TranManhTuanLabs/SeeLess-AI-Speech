@@ -1,5 +1,13 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Pause when the selection menu opens (2026-12-03)
+- **Fix:** every successful lookup played the voice along with it —
+  the tap before the long-press seeks while playing, so the voice
+  kept speaking under the menu. The menu now pauses the reader the
+  moment it appears (Lite + Full; pause keeps the position, Play
+  resumes from the selected spot). A scrub that ends while the menu
+  is showing also stays paused instead of resuming under it.
+
 ### Diagnostic logging for the drag-select race (2026-12-03, temporary)
 - **Temporary, remove after diagnosis:** `Log.d` lines under one tag
   `SeeLessSelect` (Termux: `logcat -s SeeLessSelect`) at the exact
@@ -13,6 +21,15 @@
   selection; no voice + no clipboard change + panel still opens =
   the stale tapped word fired instead. The log will show which
   branch each attempt takes.
+- **Round B (2026-12-03):** two more points — `WordSelectableText`
+  dispose (the selectable Text leaving composition) and `isPlaying`
+  flips (playing↔paused view switches). Live test on Build #115
+  showed the copy path failing 12/12 while the tapped-word path
+  worked 3/3: the selection is dead at tap time while the menu stays
+  visible, which matches Compose's `afterSelectableUnsubscribe`
+  path (unsubscribe orphans the subselection; the toolbar update
+  returns early without hiding). These logs pin down what unsubscribes
+  the Text between menu-show and tap.
 
 ### Translate: keep clipboard + silence reader (2026-12-03)
 - **Fix:** translating a selected word replaced the user's clipboard
