@@ -73,7 +73,7 @@ class SeeLessApp : Application() {
 
     // Read tab's reader pause (registered by ReadScreen; null until shown).
     var fullReaderPause: (() -> Unit)? = null
-    // Tab the main app should open on (Lite in-app button → Speak):
+    // Tab the main app should open on (Lite in-app button → Read):
     // set from the launch intent, consumed by the root pager once it
     // scrolls there.
     private val _requestedTabIndex = MutableStateFlow<Int?>(null)
@@ -242,8 +242,10 @@ class SeeLessApp : Application() {
             settingsStore = readerSettingsStore,
             onSpeechStarting = { playbackController.stop() },
             // Lite in-app button: open the main app straight to the
-            // Speak tab (Manh 2026-12-03); bubble + launcher stay as-is.
-            onOpenMainApp = { openMainApp(TAB_SPEAK) },
+            // Read tab (Manh 2026-12-03; corrected from Speak — the
+            // reading panel's natural destination is Read); bubble +
+            // launcher stay as-is.
+            onOpenMainApp = { openMainApp(TAB_READ) },
         )
         entitlementResolver = EntitlementResolver(
             DevTestEntitlementSource(
@@ -834,14 +836,14 @@ class SeeLessApp : Application() {
         const val EXTRA_OPEN_LITE_READER = "extra_open_lite_reader"
         /** Main-activity extra: open the app on a named tab. */
         const val EXTRA_OPEN_TAB = "extra_open_tab"
-        /** Tab name for the Speak tab (index 2 in SeeLessAppRoot's Tabs). */
-        const val TAB_SPEAK = "speak"
+        /** Tab name for the Read tab (index 1 in SeeLessAppRoot's Tabs). */
+        const val TAB_READ = "read"
 
         // Tab index for an open-tab request; null = no tab (open as-is).
-        // Only Speak is mapped for now — the Lite in-app button targets
+        // Only Read is mapped for now — the Lite in-app button targets
         // it; unknown names are ignored, never crash the open.
         fun openTabIndex(tab: String?): Int? = when (tab) {
-            TAB_SPEAK -> 2
+            TAB_READ -> 1
             else -> null
         }
     }

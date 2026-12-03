@@ -9,14 +9,15 @@ import org.junit.Test
 class SeeLessAppTest {
 
     @Test
-    fun openTabIndex_speakIsTabTwo() {
-        assertEquals(2, SeeLessApp.openTabIndex(SeeLessApp.TAB_SPEAK))
+    fun openTabIndex_readIsTabOne() {
+        assertEquals(1, SeeLessApp.openTabIndex(SeeLessApp.TAB_READ))
     }
 
     @Test
     fun openTabIndex_nullAndUnknownAreIgnored() {
         assertNull(SeeLessApp.openTabIndex(null))
         assertNull(SeeLessApp.openTabIndex("home"))
+        assertNull(SeeLessApp.openTabIndex("speak"))
         assertNull(SeeLessApp.openTabIndex("bogus"))
     }
 }

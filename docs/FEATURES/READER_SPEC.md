@@ -35,7 +35,7 @@ name; the display label is Focus.
 | Control | What it does | States / notes |
 |---|---|---|
 | **X (Close)** | `viewModel.stop()` (pause + back to word 0) + remove the panel | Always visible. The Smart Bubble stays. |
-| **Open main app** | Opens the main app straight to the Speak tab + closes Lite (`onOpenMainApp` → launch intent with `extra_open_tab=speak`, then `onClose`) | Left of the Settings gear (round #6). Same launch pattern as the sidebar's `onOpenMainApp` (`getLaunchIntentForPackage`, `NEW_TASK | REORDER_TO_FRONT`). |
+| **Open main app** | Opens the main app straight to the Read tab + closes Lite (`onOpenMainApp` → launch intent with `extra_open_tab=read`, then `onClose`) | Left of the Settings gear (round #6). Same launch pattern as the sidebar's `onOpenMainApp` (`getLaunchIntentForPackage`, `NEW_TASK | REORDER_TO_FRONT`). |
 | **Gear (Settings)** | Toggles the shared settings panel | While settings show, the reader content + control row are replaced entirely — the reader hides and is not interactable. Tap gear / back arrow again to return. |
 | **Position text** | Read-only "N / total" (`currentWordIndex + 1 / totalWords`) | Topbar, next to the title. |
 | **Drag handle (40×4dp pill, top centre)** | Visual only | The whole topbar row is the drag area (`detectDragGestures` → window `moveBy`); dragging anywhere else never moves the panel, so drag cannot fight reading gestures. |

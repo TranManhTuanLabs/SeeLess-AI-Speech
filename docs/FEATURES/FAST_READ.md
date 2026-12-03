@@ -27,7 +27,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   congratulations + confetti in the panel for ~3 s, then auto-hide Lite
   only, keep the Smart Bubble (round #6 — was an immediate hide). The
   topbar also has an open-main-app button left of the Settings gear
-  (round #6): it opens the main app straight to the Speak tab and closes Lite.
+  (round #6): it opens the main app straight to the Read tab and closes Lite.
 - **Gestures (middle of the screen) — continuous zoom, one shared
   pointer loop** (`ReaderContent.kt`, same on Lite + Full; full detail in
   `docs/FEATURES/READER_SPEC.md` §6): tap selects (Focus 1 centre tap:
