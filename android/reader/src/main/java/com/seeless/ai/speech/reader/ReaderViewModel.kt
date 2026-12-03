@@ -1,5 +1,6 @@
 package com.seeless.ai.speech.reader
 
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -8,6 +9,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+
+// Temporary diagnostic tag for the drag-select race (Dec 2026): one tag
+// so Termux filters one stream (logcat -s SeeLessSelect). Remove the
+// logs + this tag once the cause is confirmed.
+// Log.d throws on the JVM (unit tests run there), so the diagnostic
+// logs go through runCatching — a test must never fail on a log line.
+private const val SELECT_LOG_TAG = "SeeLessSelect"
+
+private fun selectLog(message: String) {
+    runCatching { Log.d(SELECT_LOG_TAG, message) }
+}
 
 /** Reading style: Focus (one chunk centred) or Basic (the full page).
  * Internal ids stay rsvp1/rsvp2 (RSVP is the engine name); the
@@ -363,6 +375,7 @@ class ReaderViewModel(
         if (_isScrubbing.value) return
         if (_document.value == null) return
         wasPlayingBeforeScrub = player.isPlaying.value
+        selectLog("beginScrub wasPlaying=$wasPlayingBeforeScrub word=${player.currentWordIndex.value}")
         clearSelection()
         _isScrubbing.value = true
         if (wasPlayingBeforeScrub) player.pause()
@@ -372,6 +385,7 @@ class ReaderViewModel(
     fun endScrub() {
         if (!_isScrubbing.value) return
         _isScrubbing.value = false
+        selectLog("endScrub wasPlaying=$wasPlayingBeforeScrub word=${player.currentWordIndex.value}")
         if (wasPlayingBeforeScrub && !player.isFinished.value) play()
     }
 

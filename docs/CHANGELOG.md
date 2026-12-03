@@ -1,5 +1,19 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Diagnostic logging for the drag-select race (2026-12-03, temporary)
+- **Temporary, remove after diagnosis:** `Log.d` lines under one tag
+  `SeeLessSelect` (Termux: `logcat -s SeeLessSelect`) at the exact
+  points that decide a Copy/Translate tap — menu shown (copy callback
+  present?), Copy tap (menu state?), `resolveText` (tapped word vs
+  copy-readback, clipboard length), Translate tap (resolved text,
+  panel opened?), and scrub start/end (was playing? word index).
+  The logs go through `runCatching` so unit tests (JVM, where
+  `Log.d` throws) never fail on a log line. Live test showed two
+  paths: voice + clipboard change = the copy-readback found the
+  selection; no voice + no clipboard change + panel still opens =
+  the stale tapped word fired instead. The log will show which
+  branch each attempt takes.
+
 ### Translate: keep clipboard + silence reader (2026-12-03)
 - **Fix:** translating a selected word replaced the user's clipboard
   with that word (the menu reads a drag selection via copy + read

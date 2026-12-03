@@ -177,6 +177,7 @@ class ReaderTextToolbar(
         onCutRequested: (() -> Unit)?,
         onSelectAllRequested: (() -> Unit)?,
     ) {
+        selectLog("showMenu rect=$rect copyCb=${onCopyRequested != null}")
         menuState = MenuState(rect, onCopyRequested)
         status = TextToolbarStatus.Shown
     }
@@ -192,30 +193,42 @@ class ReaderTextToolbar(
     // first, read the selection, then put the saved clip back —
     // translating a word used to replace the long text Lite reads.
     private fun resolveText(): String? {
-        getSelectedWord()?.let { return it }
+        getSelectedWord()?.let {
+            selectLog("resolveText tappedWord len=${it.length} text=${it.take(30)}")
+            return it
+        }
         val savedClip = getClipboardClip()
+        val hadMenuState = menuState != null
+        val hadCopyCb = menuState?.onCopyRequested != null
         menuState?.onCopyRequested?.invoke()
         val text = readClipboardText()?.takeIf { it.isNotBlank() }
+        selectLog("resolveText copyPath menuState=$hadMenuState copyCb=$hadCopyCb clipboardLen=${text?.length} text=${text?.take(30)}")
         savedClip?.let(setClipboardClip)
         return text
     }
 
     /** Copy the selection (system clipboard), then hide the menu. */
     fun copy() {
+        selectLog("copy menuState=${menuState != null} copyCb=${menuState?.onCopyRequested != null}")
         menuState?.onCopyRequested?.invoke()
         hide()
     }
 
     /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent), hide the menu, and (Lite only) hide the panel so the dialog-style panel is visible. */
     fun translate() {
-        val text = resolveText() ?: return
+        val text = resolveText() ?: run {
+            selectLog("translate resolveText=null, no panel")
+            return
+        }
         // Silence the reader BEFORE the Translate panel opens: the
         // panel is a separate activity, so stopping after the intent
         // lands too late and the word is spoken under it.
         onPauseReading()
         onHideLitePanel()
         hide()
-        if (!openTranslateApp(text)) openUrl(translateUrl(text))
+        val opened = openTranslateApp(text)
+        selectLog("translate len=${text.length} text=${text.take(30)} opened=$opened")
+        if (!opened) openUrl(translateUrl(text))
     }
 
     /** Share the selected text via the system sheet, then hide the menu. */
@@ -296,6 +309,17 @@ private fun readClipboardText(context: Context): String? {
 }
 
 private const val TAG = "ReaderSelectionMenu"
+
+// Temporary diagnostic tag for the drag-select race (Dec 2026): one tag
+// so Termux filters one stream (logcat -s SeeLessSelect). Remove the
+// logs + this tag once the cause is confirmed.
+// Log.d throws on the JVM (unit tests run there), so the diagnostic
+// logs go through runCatching — a test must never fail on a log line.
+private const val SELECT_LOG_TAG = "SeeLessSelect"
+
+private fun selectLog(message: String) {
+    runCatching { Log.d(SELECT_LOG_TAG, message) }
+}
 
 // Menu host: renders the toolbar's menu as a Popup above the selection.
 // Placed as a full-size sibling of the reader content; the selection rect
