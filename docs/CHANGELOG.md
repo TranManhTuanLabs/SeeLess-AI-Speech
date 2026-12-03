@@ -1,5 +1,10 @@
 ## Unreleased — branch `feature/dictionary-custom-tab`
 
+### Branch builds publish their own pre-release (2026-12-04)
+
+- **Feature (Manh 2026-12-04):** a green `feature/**` build now publishes its own pre-release on the Releases page — tag `v<version>-<Build run>-branch` (e.g. `v0.9.12-151-branch`), asset `SeeLess-AI-Speech-<run>-branch.apk` — so a branch build is a direct download, no more digging into the Actions run page. The tag carries no branch name (Manh: "-branch is enough, looking at CI tells you which branch"). A later build deletes only older previews of THAT branch (filtered by the branch each release targets — `target_commitish`), never main's, never another branch's, never `-saved`. Same pattern as the Mac and Windows repos. First live proof: Build #151 attempt 2 GREEN published `v0.9.12-151-branch` (attempt 1 failed on a Maven Central 429 at "Build debug APK" — infra, not code; re-ran the failed jobs).
+- **Change (Manh 2026-12-04):** workflow-only changes no longer trigger CI — `.github/workflows/**` is in `paths-ignore` (push + PR), same as the Mac repo. Editing a workflow file no longer burns a run; the next code push tests the new workflow.
+
 ### Tighter dictionary row, slimmer topbars, dictionary links in a card (2026-12-04)
 
 - **Fix (Manh's live test on Build #148):** the dictionary links sat too far apart — the row used 8dp between buttons and each button kept the 8dp default side padding, so ~24dp sat between two link names. Now 4dp between buttons + 4dp side padding inside each button (~12dp between names). Button height stays 36dp.
