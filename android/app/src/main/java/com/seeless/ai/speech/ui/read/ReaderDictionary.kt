@@ -1,27 +1,50 @@
 package com.seeless.ai.speech.ui.read
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.seeless.ai.speech.AppFeaturePreferences
 import com.seeless.ai.speech.SeeLessApp
+import java.net.HttpURLConnection
 import java.net.URI
+import java.net.URL
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 // Dictionary lookup links, copied from the Mac repo's built-in defaults
 // (TransPeek Sources/UI/PopupPanel/DictionaryLink.swift): the link
@@ -106,6 +129,56 @@ internal fun percentEncodeDictionary(value: String): String {
     return out.toString()
 }
 
+// Publisher host of the link template (Oxford/Cambridge/...), or null
+// when the template has no host — the favicon is keyed by domain.
+// Placeholders are swapped for a plain word first: a raw template is
+// not a valid URI ({word} is illegal in a URI), so it must not be
+// parsed as-is.
+internal fun DictionaryLink.domain(): String? =
+    runCatching {
+        URI(urlTemplate.replace("{word}", "x").replace("{text}", "x")).host
+    }.getOrNull()?.takeIf { it.isNotEmpty() }
+
+// Favicon URL for a link (Mac DictionaryBarView loads one per link):
+// Google's favicon service, keyed by the publisher DOMAIN only — the
+// user's lookup text is never sent to the service.
+internal fun DictionaryLink.faviconUrl(): String? =
+    domain()?.let { "https://www.google.com/s2/favicons?domain_url=$it&sz=32" }
+
+// In-memory favicon cache, keyed by publisher domain: one network
+// fetch per domain per process (Cambridge + Cambridge Vi share a host,
+// so one fetch serves both). Failures are remembered too, so a dead
+// icon does not retry on every selection.
+private val faviconCache = ConcurrentHashMap<String, ImageBitmap>()
+private val faviconFailedDomains = ConcurrentHashMap.newKeySet<String>()
+
+// Loads one link's favicon off the main thread, cached per domain.
+// Null on any failure — the caller shows the first-letter tile.
+internal suspend fun loadFaviconBitmap(link: DictionaryLink): ImageBitmap? {
+    val domain = link.domain() ?: return null
+    faviconCache[domain]?.let { return it }
+    if (domain in faviconFailedDomains) return null
+    val url = link.faviconUrl() ?: return null
+    val bitmap = withContext(Dispatchers.IO) { fetchBitmap(url) }?.asImageBitmap()
+    if (bitmap != null) faviconCache[domain] = bitmap else faviconFailedDomains += domain
+    return bitmap
+}
+
+// One favicon download (5 s timeouts; non-200 or a bad image -> null).
+// The network fetch is live-test only; the URL + fallback logic above
+// is unit-tested.
+private fun fetchBitmap(url: String): Bitmap? = runCatching {
+    val connection = URL(url).openConnection() as HttpURLConnection
+    try {
+        connection.connectTimeout = 5000
+        connection.readTimeout = 5000
+        if (connection.responseCode != HttpURLConnection.HTTP_OK) return null
+        BitmapFactory.decodeStream(connection.inputStream)
+    } finally {
+        connection.disconnect()
+    }
+}.getOrNull()
+
 // Open a dictionary URL: a Chrome Custom Tab when a Custom Tabs-capable
 // browser exists, otherwise the default browser (ACTION_VIEW). A Custom
 // Tab opens as its own screen over SeeLess with a Back button back to
@@ -131,6 +204,45 @@ internal fun openDictionaryLink(context: Context, url: String, openMode: String)
 
 private const val TAG = "ReaderDictionary"
 
+// One dictionary link's icon, Mac DictionaryBarView.linkIcon style:
+// the 16dp favicon once loaded, else the first-letter tile (the tile
+// shows immediately, so the row never waits on the network).
+@Composable
+private fun DictionaryLinkIcon(link: DictionaryLink) {
+    var favicon by remember(link) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(link) {
+        favicon = loadFaviconBitmap(link)
+    }
+    if (favicon != null) {
+        Image(
+            bitmap = favicon!!,
+            contentDescription = null,
+            modifier = Modifier
+                .size(16.dp)
+                .clip(RoundedCornerShape(3.dp)),
+            contentScale = ContentScale.Fit,
+        )
+    } else {
+        // First-letter tile (Mac fallback): initial in a faint rounded tile.
+        Box(
+            modifier = Modifier
+                .size(16.dp)
+                .background(
+                    MaterialTheme.colorScheme.secondary.copy(alpha = 0.15f),
+                    RoundedCornerShape(4.dp),
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = link.name.take(1).uppercase(Locale.ROOT),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
+    }
+}
+
 // Dictionary links row (Mac DictionaryBarView): one button per link,
 // horizontal scroll; the caller shows it only when there is a selected
 // word, and hides it while the celebration shows the share row.
@@ -146,7 +258,7 @@ fun DictionaryLinksRow(
         .featurePreferences.dictionaryOpenMode
     val links = remember(lookupText) {
         DictionaryLink.defaults.mapNotNull { link ->
-            link.urlFor(lookupText)?.let { link.name to it }
+            link.urlFor(lookupText)?.let { link to it }
         }
     }
     if (links.isEmpty()) return
@@ -156,13 +268,20 @@ fun DictionaryLinksRow(
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        links.forEach { (name, url) ->
+        links.forEach { (link, url) ->
             TextButton(onClick = { openDictionaryLink(context, url, openMode) }) {
-                Text(
-                    text = name,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary,
-                )
+                // Icon + label (Mac: 16dp icon, 4dp gap, link name).
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    DictionaryLinkIcon(link)
+                    Text(
+                        text = link.name,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
             }
         }
     }

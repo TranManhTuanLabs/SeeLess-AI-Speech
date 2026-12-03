@@ -98,4 +98,56 @@ class ReaderDictionaryTest {
             DictionaryLink.defaults[4].urlFor("hello world"),
         )
     }
+
+    @Test
+    fun faviconUrlUsesPublisherDomainOnly() {
+        // Only the publisher domain goes to the favicon service — never
+        // the user's lookup text (the URL is built from the template
+        // alone, with no text argument at all).
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain_url=www.oxfordlearnersdictionaries.com&sz=32",
+            DictionaryLink.defaults[0].faviconUrl(),
+        )
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain_url=dictionary.cambridge.org&sz=32",
+            DictionaryLink.defaults[1].faviconUrl(),
+        )
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain_url=www.google.com&sz=32",
+            DictionaryLink.defaults[2].faviconUrl(),
+        )
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain_url=youglish.com&sz=32",
+            DictionaryLink.defaults[3].faviconUrl(),
+        )
+        assertEquals(
+            "https://www.google.com/s2/favicons?domain_url=dictionary.cambridge.org&sz=32",
+            DictionaryLink.defaults[4].faviconUrl(),
+        )
+    }
+
+    @Test
+    fun sameHostLinksShareOneFaviconUrl() {
+        // Cambridge + Cambridge Vi share a host, so one cached fetch
+        // serves both.
+        assertEquals(
+            DictionaryLink.defaults[1].faviconUrl(),
+            DictionaryLink.defaults[4].faviconUrl(),
+        )
+        assertEquals(
+            "dictionary.cambridge.org",
+            DictionaryLink.defaults[1].domain(),
+        )
+    }
+
+    @Test
+    fun faviconUrlReturnsNullWithoutHost() {
+        assertNull(DictionaryLink("Bad", "not a url {word}").faviconUrl())
+        assertNull(DictionaryLink("Bad", "not a url {word}").domain())
+        // A template with a host still has a favicon, whatever its scheme.
+        assertEquals(
+            "example.com",
+            DictionaryLink("FTP", "ftp://example.com/{word}").domain(),
+        )
+    }
 }

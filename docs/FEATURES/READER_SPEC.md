@@ -280,7 +280,11 @@ four. Default: **Focus 2**.
   the celebration shows the social share row. The links are copied
   verbatim from the Mac repo's built-in defaults (`DictionaryLink.swift`)
   with `{word}` / `{text}` templates; tapping one opens a Chrome Custom
-  Tab (fallback: default browser). Settings has a "Mở từ điển bằng"
+  Tab (fallback: default browser). Each button shows the publisher's
+  favicon (16dp) + the link name, Mac `DictionaryBarView` style — favicon
+  loads async from Google's favicon service by domain only (the lookup
+  text is never sent); until it loads (or when it fails) the button shows
+  the first letter of the name in a faint rounded tile. Settings has a "Mở từ điển bằng"
   chooser (Custom Tab / WebView, default Custom Tab); WebView arrives
   in a separate commit 2. Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full
   (the Translate app opens empty in both — the web URL's `?text=` is a
