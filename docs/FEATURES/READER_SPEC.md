@@ -131,7 +131,7 @@ finish) in `uiState.elapsedSeconds`. Full shows the completion block
 share row, above the progress bar) + confetti over the whole tab
 (hand-drawn Canvas, 1 play). Lite shows congratulations + confetti +
 share row (same hand-drawn icons as Full) in the panel
-for ~5 s, then closes itself (`LaunchedEffect` → `onClose()`); the
+for ~6 s, then closes itself (`LaunchedEffect` → `onClose()`); the
 Smart Bubble stays. The congratulations line is a turmeric pill with
 white text on both surfaces (Manh 2026-12-03). The manager no longer hides on `finished` (the
 panel owns the delay). Replay / tap-after-finish / reload / stop reset
@@ -255,7 +255,7 @@ four. Default: **Focus 2**.
   Translate hides the panel again (Manh 2026-12-03, live test on
   Build #123 proved the dialog-style popup IS covered by the overlay
   panel — the 2026-12-03 "panel stays visible" try is reverted): the
-  hide only pauses, so the panel comes back by itself after 5 s at
+  hide only pauses, so the panel comes back by itself after 6 s at
   the same word, still paused, and Play resumes from there; a bubble
   tap with the same text resumes the paused panel, new text loads
   fresh. Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full

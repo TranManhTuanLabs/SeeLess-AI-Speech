@@ -1,5 +1,8 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Timers 5 s → 6 s (2026-12-03)
+- **Change (Manh):** both 5 s timers go to **6 s** — the Translate re-show delay (`RE_SHOW_DELAY_MS`, Lite comes back after translating) and the Lite celebration exit delay (panel stays after finishing so Share is tappable). The confetti burst itself stays ~3 s.
+
 ### Celebration: turmeric congratulations + Lite stays 5 s (2026-12-03)
 - **Fix (Manh's live test):** Lite hid ~3 s after finishing — too fast to tap Share. The panel now stays **5 s** (confetti burst is still ~3 s; the congratulations + share row stay 2 s longer). **Colors:** the congratulations line is now a **turmeric fill (`#D97706`) with white text on both surfaces** (Lite: was dark pill + yellow text; Full: was plain onSurface text with no background — now the same turmeric pill, to try on device).
 

@@ -66,7 +66,7 @@ fun CelebrationAnimation(modifier: Modifier = Modifier) {
     }
 }
 
-// One burst lasts ~3 s; the Lite panel exits after 5 s, so the share
+// One burst lasts ~3 s; the Lite panel exits after 6 s, so the share
 // row stays tappable after the burst ends.
 private const val BURST_MS = 3000
 private const val PARTICLE_COUNT = 110
@@ -183,7 +183,7 @@ private fun starPath(center: Offset, outer: Float, angleDeg: Float): Path {
 }
 
 // Lite finished read: congratulations + confetti + share row, filling
-// the panel (the panel exits ~5 s later, the bubble stays).
+// the panel (the panel exits ~6 s later, the bubble stays).
 @Composable
 fun CelebrationOverlay(
     wordCount: Int,

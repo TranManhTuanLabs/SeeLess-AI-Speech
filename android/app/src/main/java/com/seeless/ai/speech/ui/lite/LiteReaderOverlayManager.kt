@@ -69,7 +69,7 @@ class LiteReaderOverlayManager(
     private var panelLifecycleOwner: OverlayLifecycleOwner? = null
 
     // Translate-hide episode: the panel is hidden while the popup is
-    // open, then comes back by itself after 5 s. The flag scopes the
+    // open, then comes back by itself after 6 s. The flag scopes the
     // bubble same-text resume rule to this episode only.
     private var hiddenForTranslate = false
     private var hiddenGeneration = -1
@@ -214,7 +214,7 @@ class LiteReaderOverlayManager(
     }
 
     // Hide the panel while Translate opens (pause only — the position
-    // is kept), then bring it back by itself after 5 s at the same
+    // is kept), then bring it back by itself after 6 s at the same
     // word, still paused. Never stops: hide() is the one that resets
     // to word 0 (X button, finish, Back).
     fun hideTemporarily() {
@@ -290,8 +290,8 @@ class LiteReaderOverlayManager(
         // Translate re-show delay: 3 s returned while the popup was
         // still open, so a second lookup sent its text to a popup
         // already holding the old text (it does not take the new word).
-        // 5 s lets the user close Translate first, then the panel
-        // comes back just in time (Manh 2026-12-03).
-        private const val RE_SHOW_DELAY_MS = 5000L
+        // 6 s lets the user close Translate first, then the panel
+        // comes back just in time (Manh 2026-12-03; raised from 5 s).
+        private const val RE_SHOW_DELAY_MS = 6000L
     }
 }

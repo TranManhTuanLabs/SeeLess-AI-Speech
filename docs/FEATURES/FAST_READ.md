@@ -127,7 +127,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   (Manh 2026-12-03, live test on Build #123 proved the dialog-style
   popup IS covered by the overlay panel — the 2026-12-03 "panel stays
   visible" try is reverted): the hide only pauses, so the panel comes
-  back by itself after 5 s at the same word, still paused, and Play
+  back by itself after 6 s at the same word, still paused, and Play
   resumes from there; a bubble tap with the same text resumes the
   paused panel, new text loads fresh. Follow-up 2026-12-03: the
   text-loss bug is in BOTH Lite and Full (the Translate app opens empty
@@ -292,7 +292,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   / reload / stop) via an injectable clock (default
   `System.currentTimeMillis`). Full: completion block between the content
   and the controls + confetti overlaying the whole tab. Lite: overlay in
-  the panel + 5 s delayed exit (`LaunchedEffect` → `onClose()`); the
+  the panel + 6 s delayed exit (`LaunchedEffect` → `onClose()`); the
   manager no longer hides on `finished` (the panel owns the delay).
 - **Lite speech chaining (round #2 fix):** `WordPlayer` latches
   `speechActive` per play session (reset only on load/pause/finish and on
