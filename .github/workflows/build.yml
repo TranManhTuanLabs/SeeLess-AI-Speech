@@ -22,12 +22,14 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'marketing/**'
+      - '.github/workflows/**'
   pull_request:
     branches: [main]
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
       - 'marketing/**'
+      - '.github/workflows/**'
   workflow_dispatch:
 
 permissions:
