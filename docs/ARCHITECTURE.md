@@ -625,7 +625,52 @@ UI may preview shorter text; **spoken content is not truncated** by UI preview.
 - Usable requires successful engine init, not merely package installed  
 - Ranking / Auto selection via resolver  
 
+### 15.1 Settled design — Engines, two drivers, word-sync (Manh 2026-12-04)
+
+This is the app's speech architecture, following the Mac/SwiftRead direction
+(Mac: one `RSVPEngine` + word-sync highlight; SwiftRead: RSVP engine +
+word-level timing + cloud timepoints). Three layers, verified against the
+real code (`:reader`, `:providers-api`, `:providers-android`):
+
+**Engines — one abstraction, many engines.** `SpeechProvider`
+(`:providers-api`) is voice synthesis only, not an AI abstraction. Behind
+it: `:providers-android` (system Android TTS via
+`AndroidTtsSpeechProvider`, Google engine via
+`GoogleEngineTtsSpeechProvider`, discovered and ranked by
+`AndroidTtsEngineDiscovery` + resolver), `:providers-local`,
+`:providers-cloud`. Swapping engines never touches the reading code.
+
+**WordPlayer — one shared word pointer, two drivers.**
+`WordPlayer` (`:reader`, pure Kotlin, ported from TransPeek-Windows
+`IWordPlayer`, which follows the Mac design) keeps one shared
+`currentWordIndex` and two drivers behind it: a timer driver
+(`WordPlayerClock`, WPM clock — silent reading) and a speech driver
+(`WordPlayerSpeaker`, TTS). `ReaderViewModel` owns a
+`DefaultWordPlayer(scope, clock, speaker)`; Read Full and Read Lite share
+the same player design, each with its own ViewModel.
+
+**Word-sync — the voice drives the highlight.** The speech driver reports
+word timing as `rangeStarts` (`RangeStart`: utteranceId + char span inside
+the utterance). Chain: Android `TextToSpeech.onRangeStart` →
+`AndroidTtsSpeechProvider` forwards it to `SpeakListener.onRangeStart` →
+`SpeechProviderSpeaker` emits a `RangeStart` → `WordPlayer` advances
+`currentWordIndex` → the highlight follows the voice. `TokenIndexMap`
+maps char spans to word indices (ported from the Mac/Windows tokenize
+work; the char-span mapping is the Android `onRangeStart` addition). When
+an engine fires no ranges, the player falls back to the timer — never
+fabricate ranges or estimate word timing.
+
+**Auto-switch (open).** The contracts already carry one language tag per
+phrase (`WordPlayerInput.languageTag`,
+`WordPlayerSpeaker.speak(..., languageTag)`), so per-segment voice
+switching needs no contract change — only the segmenter that decides the
+language per word/segment is missing. Research scheduled 2026-12-07:
+read the Mac `LanguageSegmenter` + `speakSegmentsWithWordTracking`
+(branch `feature/auto-switch-highlight`) and assess Android feasibility
+(see `docs/TASK_QUEUE.md`, Monday batch).
+
 ---
+
 
 
 ### Voice Experiment (preference gate)
@@ -680,6 +725,13 @@ Exact ranking constants live in source tests (`EngineRankingTest` et al.).
 8. Open AI Speech  
 
 Do not reorder casually. Do not delete slots for incomplete features.
+
+Planned slot (deferred, not in the locked order yet): **"OCR Screen Translate"**
+— tap it in the Smart Sidebar / expand menu → the menu hides → the app
+captures the current screen itself, OCRs it, translates it, and overlays
+the translated text **in place, replacing the original text on screen at
+its own position**, exactly like Google Lens screen translate (Manh
+2026-12-04). Full spec → `docs/TASK_QUEUE.md` (`FEAT-OCR-SCREEN`).
 
 ---
 
@@ -850,6 +902,7 @@ Sandbox may report `PREBUILD=ENV_UNAVAILABLE`. That is not SOURCE failure.
 | Cloud TTS production | Documented foundation |
 | Play Billing | DEV entitlement only |
 | Full bilingual segmenter | Research |
+| OCR Screen Translate (Lens-style in-place overlay) | Deferred — spec in TASK_QUEUE (`FEAT-OCR-SCREEN`); capture → OCR → translate → overlay translated text at the original text position |
 | 8-minute auto-hide | Deleted 2026-12-01 (`IdleReadyTimeout` removed, not just disabled); re-enabling is a product decision |
 | Translate / Summarize | Menu slots, incomplete |
 
