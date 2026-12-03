@@ -150,6 +150,7 @@ fun LiteReaderPanel(
                             uiState = uiState,
                             modifier = Modifier.fillMaxSize(),
                             onCentreTap = { showSpeedSlider = false },
+                            isSelectionMenuShowing = { textToolbar.menuState != null },
                         )
                     }
                     ReaderSelectionMenuHost(

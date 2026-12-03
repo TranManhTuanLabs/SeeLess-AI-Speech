@@ -53,6 +53,10 @@ class LiteReaderOverlayManager(
         // overlay), so the panel must hide for it to be visible; the
         // bubble stays to reopen Lite.
         onHideLitePanel = { hide() },
+        // Pause (not stop) when the selection menu opens: the position
+        // is kept so Play resumes from the selected spot; translate()
+        // still stops + seeks to 0 at tap time.
+        onPauseReading = { viewModel.pause() },
     )
 
     private var panelView: View? = null

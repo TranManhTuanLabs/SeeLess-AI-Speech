@@ -64,6 +64,21 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
+    fun showMenu_pausesReading() {
+        var paused = false
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { null },
+            openUrl = {},
+            readClipboardText = { null },
+            shareText = {},
+            onPauseReading = { paused = true },
+        )
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        assertTrue(paused)
+    }
+
+    @Test
     fun copy_invokesCopyCallbackAndHides() {
         var copied = false
         val toolbar = toolbarWith(copy = { copied = true })

@@ -190,6 +190,7 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                             uiState = uiState,
                             modifier = Modifier.fillMaxSize(),
                             onCentreTap = { showSpeedSlider = false },
+                            isSelectionMenuShowing = { textToolbar.menuState != null },
                         )
                     }
                     ReaderSelectionMenuHost(
