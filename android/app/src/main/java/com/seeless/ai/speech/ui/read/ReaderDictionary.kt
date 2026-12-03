@@ -107,7 +107,45 @@ internal data class DictionaryLink(val name: String, val urlTemplate: String) {
     }
 }
 
-// Percent-encode a substituted value (Mac DictionaryLink.percentEncode):
+// One stored string holds the whole customized list: a "v1" header
+// line, then one link per line as name|urlTemplate. The header
+// matters: a stored empty list (the user deleted every link) must not
+// read back as "no customization" and silently restore the defaults.
+private const val DICT_LINKS_VERSION_HEADER = "v1"
+
+// Encode the effective list for storage (one field in preferences).
+internal fun encodeDictionaryLinks(links: List<DictionaryLink>): String =
+    (listOf(DICT_LINKS_VERSION_HEADER) + links.map { "${it.name}|${it.urlTemplate}" })
+        .joinToString("\n")
+
+// Decode a stored list, or null when there is no customization (null,
+// blank, or a string from before this field existed). Malformed lines
+// are skipped, so an older or hand-edited value cannot break the row.
+internal fun decodeDictionaryLinks(encoded: String?): List<DictionaryLink>? {
+    if (encoded.isNullOrBlank()) return null
+    val lines = encoded.lines()
+    if (lines.firstOrNull() != DICT_LINKS_VERSION_HEADER) return null
+    return lines.drop(1).mapNotNull { line ->
+        val sep = line.indexOf('|')
+        if (sep <= 0) null
+        else DictionaryLink(line.substring(0, sep), line.substring(sep + 1))
+    }
+}
+
+// The links the row shows: the stored customization when one exists,
+// otherwise the 5 built-in defaults.
+internal fun effectiveDictionaryLinks(stored: String?): List<DictionaryLink> =
+    decodeDictionaryLinks(stored) ?: DictionaryLink.defaults
+
+// A custom link is addable only when the name survives storage (no
+// blank, no separator/newline) and the template actually builds a URL
+// (same guards as urlFor() — probed with a dummy word).
+internal fun isValidCustomDictionaryLink(name: String, urlTemplate: String): Boolean {
+    if (name.isBlank()) return false
+    if (name.contains('|') || name.contains('\n') || name.contains('\r')) return false
+    if (urlTemplate.isBlank()) return false
+    return DictionaryLink(name, urlTemplate).urlFor("test") != null
+}
 // only RFC 3986 unreserved characters pass through; everything else
 // (including spaces) is %XX-encoded, which is valid in path segments
 // and query values alike. Stricter than Mac's version (which leaves
@@ -207,9 +245,10 @@ private const val TAG = "ReaderDictionary"
 
 // One dictionary link's icon, Mac DictionaryBarView.linkIcon style:
 // the 16dp favicon once loaded, else the first-letter tile (the tile
-// shows immediately, so the row never waits on the network).
+// shows immediately, so the row never waits on the network). Internal
+// so the Settings list reuses the same icon + label as the row.
 @Composable
-private fun DictionaryLinkIcon(link: DictionaryLink) {
+internal fun DictionaryLinkIcon(link: DictionaryLink) {
     var favicon by remember(link) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(link) {
         favicon = loadFaviconBitmap(link)
@@ -254,11 +293,13 @@ fun DictionaryLinksRow(
 ) {
     // Context + open mode first, then the early return: the remember
     // count must be the same on every composition, hidden or shown.
+    // The row shows the effective list: the stored customization when
+    // one exists, otherwise the 5 built-in defaults.
     val context = LocalContext.current
-    val openMode = (context.applicationContext as SeeLessApp)
-        .featurePreferences.dictionaryOpenMode
+    val prefs = (context.applicationContext as SeeLessApp).featurePreferences
+    val openMode = prefs.dictionaryOpenMode
     val links = remember(lookupText) {
-        DictionaryLink.defaults.mapNotNull { link ->
+        effectiveDictionaryLinks(prefs.dictionaryLinksOverride).mapNotNull { link ->
             link.urlFor(lookupText)?.let { link to it }
         }
     }

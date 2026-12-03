@@ -136,6 +136,9 @@ fun LiteReaderPanel(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
+                    // Lite hides the dictionary-links section: the panel
+                    // is too small for a link list (Full only).
+                    showDictionaryLinkCustomization = false,
                 )
             } else {
                 // Selection menu (custom toolbar): the overlay window has

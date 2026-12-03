@@ -11,12 +11,17 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,13 +57,16 @@ internal fun contextSizeOptionIndex(ratio: Float): Int {
 // Reader settings (shared by Lite panel + Read tab): speed, font size,
 // chunk size, style, sound, around-text. Shown instead of the reader —
 // never alongside it. One component, one settings set; the two surfaces
-// only lay it out differently if needed.
+// only lay it out differently if needed. The dictionary-links section
+// is Full-only (showDictionaryLinkCustomization): Lite's Settings
+// hides it — the panel is too small for a link list.
 @Composable
 fun ReaderSettingsPanel(
     viewModel: ReaderViewModel,
     uiState: ReaderUiState,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    showDictionaryLinkCustomization: Boolean = false,
 ) {
     var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
     var sliderFont by remember { mutableStateOf(uiState.fontSizeSp) }
@@ -73,6 +81,45 @@ fun ReaderSettingsPanel(
     val setDictMode: (String) -> Unit = { mode ->
         app.featurePreferences.dictionaryOpenMode = mode
         dictMode = mode
+    }
+    // Dictionary links customization (Full only): the effective list,
+    // kept in state so add/delete/reset refresh the list at once;
+    // every change writes through to preferences.
+    var dictLinks by remember {
+        mutableStateOf(effectiveDictionaryLinks(app.featurePreferences.dictionaryLinksOverride))
+    }
+    var newLinkName by remember { mutableStateOf("") }
+    var newLinkTemplate by remember { mutableStateOf("") }
+    var addLinkError by remember { mutableStateOf<String?>(null) }
+    val saveDictLinks: (List<DictionaryLink>) -> Unit = { updated ->
+        app.featurePreferences.dictionaryLinksOverride = encodeDictionaryLinks(updated)
+        dictLinks = updated
+    }
+    val deleteDictLink: (Int) -> Unit = { index ->
+        if (index in dictLinks.indices) {
+            saveDictLinks(dictLinks.filterIndexed { i, _ -> i != index })
+        }
+    }
+    val addDictLink: () -> Unit = {
+        val name = newLinkName.trim()
+        val template = newLinkTemplate.trim()
+        addLinkError = when {
+            name.isBlank() -> "Enter a name for the link."
+            name.contains('|') || name.contains('\n') || name.contains('\r') ->
+                "The name cannot contain | or a line break."
+            !isValidCustomDictionaryLink(name, template) ->
+                "Enter a link with {word} or {text} (http or https)."
+            else -> null
+        }
+        if (addLinkError == null) {
+            saveDictLinks(dictLinks + DictionaryLink(name, template))
+            newLinkName = ""
+            newLinkTemplate = ""
+        }
+    }
+    val resetDictLinks: () -> Unit = {
+        app.featurePreferences.resetDictionaryLinks()
+        dictLinks = DictionaryLink.defaults
     }
     LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
     LaunchedEffect(uiState.fontSizeSp) { sliderFont = uiState.fontSizeSp }
@@ -301,6 +348,78 @@ fun ReaderSettingsPanel(
                 onClick = { setDictMode(AppFeaturePreferences.DICT_WEBVIEW) },
                 label = { Text("WebView") },
             )
+        }
+        // Dictionary links (Full only): delete any link, add custom
+        // ones, reset to the 5 defaults. No editing — a wrong link is
+        // deleted and re-added (Manh: people learning another language
+        // remove the English links they do not use).
+        if (showDictionaryLinkCustomization) {
+            Text(
+                text = "Dictionary links",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            dictLinks.forEachIndexed { index, link ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Icon + name, same style as the dictionary row.
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        DictionaryLinkIcon(link)
+                        Text(
+                            text = link.name,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                    IconButton(onClick = { deleteDictLink(index) }) {
+                        Icon(
+                            Icons.Filled.Delete,
+                            contentDescription = "Delete ${link.name}",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            }
+            // Add a custom link: name + URL template with {word} / {text}.
+            OutlinedTextField(
+                value = newLinkName,
+                onValueChange = { newLinkName = it; addLinkError = null },
+                label = { Text("Name") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = newLinkTemplate,
+                onValueChange = { newLinkTemplate = it; addLinkError = null },
+                label = { Text("Link (URL with {word} or {text})") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (addLinkError != null) {
+                Text(
+                    text = addLinkError!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Button(onClick = addDictLink) {
+                    Text("Add link")
+                }
+                TextButton(onClick = resetDictLinks) {
+                    Text("Reset to defaults")
+                }
+            }
         }
     }
 }

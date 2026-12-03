@@ -112,6 +112,24 @@ class AppFeaturePreferences(context: Context) {
         get() = prefs.getString(KEY_DICT_MODE, DICT_CUSTOM_TAB) ?: DICT_CUSTOM_TAB
         set(value) = prefs.edit().putString(KEY_DICT_MODE, value).apply()
 
+    /**
+     * Dictionary links customization: the encoded effective list (see
+     * encodeDictionaryLinks in ReaderDictionary.kt), or null = the 5
+     * built-in defaults. One field holds the whole customization
+     * (custom links added + built-ins deleted); Reset clears it.
+     */
+    var dictionaryLinksOverride: String?
+        get() = prefs.getString(KEY_DICT_LINKS, null)?.takeIf { it.isNotBlank() }
+        set(value) {
+            if (value.isNullOrBlank()) prefs.edit().remove(KEY_DICT_LINKS).apply()
+            else prefs.edit().putString(KEY_DICT_LINKS, value).apply()
+        }
+
+    /** Forget all dictionary link customization: back to the 5 defaults. */
+    fun resetDictionaryLinks() {
+        prefs.edit().remove(KEY_DICT_LINKS).apply()
+    }
+
     /** 0.01f .. 1.0f UI volume preference (Android TTS may not honor fully). */
     var speechVolume: Float
         get() = prefs.getFloat(KEY_VOLUME, 1.0f)
@@ -233,6 +251,7 @@ class AppFeaturePreferences(context: Context) {
         private const val KEY_DEV_PAID_ON = "dev_paid_features_enabled"
         private const val KEY_DEV_PLAN = "dev_test_plan"
         private const val KEY_DICT_MODE = "dictionary_open_mode"
+        private const val KEY_DICT_LINKS = "dictionary_links_override"
         const val DICT_CUSTOM_TAB = "custom_tab"
         const val DICT_WEBVIEW = "webview"
         const val MODE_AUTO = "auto"

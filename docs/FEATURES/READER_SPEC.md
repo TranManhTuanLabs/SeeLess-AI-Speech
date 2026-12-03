@@ -287,7 +287,14 @@ four. Default: **Focus 2**.
   text is never sent); until it loads (or when it fails) the button shows
   the first letter of the name in a faint rounded tile. Settings has a "Mở từ điển bằng"
   chooser (Custom Tab / WebView, default Custom Tab); WebView arrives
-  in a separate commit 2. Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full
+  in a separate commit 2. Customization (2026-12-04, Manh): Settings has
+  a "Dictionary links" section, Full only (Lite's Settings hides it) —
+  any link (built-in or custom) can be deleted, none can be edited; a
+  custom link is added by name + URL template with the same
+  {word}/{text} placeholders; Reset restores the 5 defaults. The
+  effective list (defaults minus deleted plus customs) is stored in one
+  AppFeaturePreferences field and read by the row on every selection;
+  an empty effective list shows no row. Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full
   (the Translate app opens empty in both — the web URL's `?text=` is a
   browser-SPA parameter the app does not read; see the research report
   `research_notes/google-translate-floating-panel-triggers-20261202-2235`).

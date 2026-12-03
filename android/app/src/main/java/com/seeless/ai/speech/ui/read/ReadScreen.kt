@@ -181,6 +181,8 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
+                    // Full only: the dictionary-links section lives here.
+                    showDictionaryLinkCustomization = true,
                 )
             } else {
                 // Selection menu host: the custom toolbar's menu floats above

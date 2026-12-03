@@ -1,7 +1,9 @@
 package com.seeless.ai.speech.ui.read
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // URL building for the dictionary links (Mac DictionaryLinkTests port):
@@ -149,5 +151,101 @@ class ReaderDictionaryTest {
             "example.com",
             DictionaryLink("FTP", "ftp://example.com/{word}").domain(),
         )
+    }
+
+    @Test
+    fun effectiveLinksAreDefaultsWithoutCustomization() {
+        // No stored string, a blank one, or one from before this field
+        // existed: the row shows the 5 built-in defaults.
+        assertEquals(DictionaryLink.defaults, effectiveDictionaryLinks(null))
+        assertEquals(DictionaryLink.defaults, effectiveDictionaryLinks(""))
+        assertEquals(DictionaryLink.defaults, effectiveDictionaryLinks("not a stored list"))
+    }
+
+    @Test
+    fun encodeDecodeRoundTripKeepsCustomLinksAndOrder() {
+        val custom = DictionaryLink.defaults + DictionaryLink(
+            "Wiktionary",
+            "https://en.wiktionary.org/wiki/{word}",
+        )
+        val stored = encodeDictionaryLinks(custom)
+        assertEquals(custom, decodeDictionaryLinks(stored))
+        assertEquals(custom, effectiveDictionaryLinks(stored))
+    }
+
+    @Test
+    fun deletedBuiltInStaysDeleted() {
+        val kept = DictionaryLink.defaults.filter { it.name != "Oxford" }
+        val stored = encodeDictionaryLinks(kept)
+        assertEquals(4, effectiveDictionaryLinks(stored).size)
+        assertEquals(kept, effectiveDictionaryLinks(stored))
+        assertFalse(effectiveDictionaryLinks(stored).any { it.name == "Oxford" })
+    }
+
+    @Test
+    fun deletingEveryLinkLeavesAnEmptyRow() {
+        // The v1 header distinguishes "deleted everything" from "no
+        // customization" — the row must stay empty, not restore defaults.
+        assertEquals(
+            emptyList<DictionaryLink>(),
+            effectiveDictionaryLinks(encodeDictionaryLinks(emptyList())),
+        )
+    }
+
+    @Test
+    fun resetRestoresTheFiveDefaults() {
+        // Reset clears the stored string, so the effective list is the
+        // defaults again (same as no customization at all).
+        assertEquals(DictionaryLink.defaults, effectiveDictionaryLinks(null))
+    }
+
+    @Test
+    fun customLinkBuildsUrlsLikeBuiltIns() {
+        val wiktionary = DictionaryLink(
+            "Wiktionary",
+            "https://en.wiktionary.org/wiki/{word}",
+        )
+        assertEquals(
+            "https://en.wiktionary.org/wiki/hello",
+            wiktionary.urlFor("hello world"),
+        )
+        val search = DictionaryLink(
+            "Search",
+            "https://example.com/search?q={text}",
+        )
+        assertEquals(
+            "https://example.com/search?q=hello%20world",
+            search.urlFor("hello world"),
+        )
+    }
+
+    @Test
+    fun customLinkValidation() {
+        assertTrue(
+            isValidCustomDictionaryLink(
+                "Wiktionary",
+                "https://en.wiktionary.org/wiki/{word}",
+            ),
+        )
+        assertTrue(
+            isValidCustomDictionaryLink(
+                "Search",
+                "https://example.com/search?q={text}",
+            ),
+        )
+        // Blank name, separator/newline in the name (it would break the
+        // stored line), no placeholder, or a non-http(s) URL: rejected.
+        assertFalse(isValidCustomDictionaryLink("", "https://example.com/{word}"))
+        assertFalse(isValidCustomDictionaryLink("Bad|Name", "https://example.com/{word}"))
+        assertFalse(isValidCustomDictionaryLink("Bad\nName", "https://example.com/{word}"))
+        assertFalse(
+            isValidCustomDictionaryLink(
+                "No placeholder",
+                "https://example.com/definition",
+            ),
+        )
+        assertFalse(isValidCustomDictionaryLink("FTP", "ftp://example.com/{word}"))
+        assertFalse(isValidCustomDictionaryLink("Bad", "not a url {word}"))
+        assertFalse(isValidCustomDictionaryLink("Blank", ""))
     }
 }
