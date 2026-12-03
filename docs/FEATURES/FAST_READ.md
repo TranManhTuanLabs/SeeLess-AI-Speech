@@ -127,7 +127,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   (Manh 2026-12-03, live test on Build #123 proved the dialog-style
   popup IS covered by the overlay panel — the 2026-12-03 "panel stays
   visible" try is reverted): the hide only pauses, so the panel comes
-  back by itself after 3 s at the same word, still paused, and Play
+  back by itself after 5 s at the same word, still paused, and Play
   resumes from there; a bubble tap with the same text resumes the
   paused panel, new text loads fresh. Follow-up 2026-12-03: the
   text-loss bug is in BOTH Lite and Full (the Translate app opens empty

@@ -1,5 +1,8 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Re-show delay 3 s → 5 s (2026-12-03)
+- **Fix (Manh's live test):** with the 3 s timer the panel came back while the Google Translate popup was still open — translating a second word then sent the new text to a popup already holding the old text, and it did not take the new word. The delay is now **5 s**, so the user closes Translate first and the panel comes back just in time. If he stays in Translate longer than 5 s, the panel still returns while it is open (timer only, no close detection — the trampoline route was already rejected). Supersedes the 3 s in the "Hide Lite panel" section below.
+
 ### Version advances per build (2026-12-03)
 - **Fix (Manh's live test):** at install time the app still showed the old version — `versionCode` (40) and `versionName` ("0.9.12-FreePlan-Stable-Release-OK") were static, so every CI build looked like the same version to the installer and app info. Now one CI build = one newer version: `versionCode` is the GitHub run number (127, 128, … — only grows, so upgrades always apply) and `versionName` is "0.9.12 (Build N)" — the same string the app already shows in Settings/Home. Local builds stay versionCode 40 / "0.9.12 (Build local)". The in-app display logic is unchanged (`SHORT_VERSION` is still "0.9.12" from the base name).
 - **PR-time note (do not lose):** main's workflow step "Read short version" greps `versionName =` for a quoted X.Y.Z — the `versionName` line is computed now, so when this branch syncs/merges to main that step must grep `appVersionName` instead, or its guard fails and no pre-release publishes.
