@@ -52,7 +52,8 @@ import kotlin.math.roundToInt
 // startActionMode always returns null), and Compose's toolbar has only
 // Copy/Select All, no Translate. So the app draws its own menu via a
 // custom TextToolbar, provided above the reader content on each surface.
-enum class ReaderMenuVariant { Lite, Full }
+// The row is the same on both surfaces (Translate, Copy, Select All, ⋮),
+// so there is no variant split anymore.
 
 // Word the user tapped (play starts there); null when nothing is tapped.
 internal fun selectedWordText(selectedWordIndex: Int?, words: List<String>): String? =
@@ -319,7 +320,6 @@ private const val TAG = "ReaderSelectionMenu"
 @Composable
 fun ReaderSelectionMenuHost(
     toolbar: ReaderTextToolbar,
-    variant: ReaderMenuVariant,
     modifier: Modifier = Modifier,
 ) {
     // Hooks first, then the early return: the remember count must be the
@@ -362,19 +362,16 @@ fun ReaderSelectionMenuHost(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    // Both variants: icons only, no text labels (Manh
-                    // 2026-12-03). Lite adds Select All; Full is the same
-                    // row without it.
+                    // Icons only, no text labels (Manh 2026-12-03) —
+                    // the same row on Lite + Full, Select All included.
                     IconButton(onClick = { toolbar.translate() }) {
                         Icon(Icons.Filled.Language, contentDescription = "Translate")
                     }
                     IconButton(onClick = { toolbar.copy() }) {
                         Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
                     }
-                    if (variant == ReaderMenuVariant.Lite) {
-                        IconButton(onClick = { toolbar.selectAll() }) {
-                            Icon(Icons.Filled.SelectAll, contentDescription = "Select all")
-                        }
+                    IconButton(onClick = { toolbar.selectAll() }) {
+                        Icon(Icons.Filled.SelectAll, contentDescription = "Select all")
                     }
                     MenuOverflow(toolbar)
                 }

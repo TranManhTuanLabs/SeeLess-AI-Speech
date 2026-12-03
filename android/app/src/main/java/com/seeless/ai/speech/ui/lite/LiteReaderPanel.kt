@@ -41,7 +41,6 @@ import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.ui.read.CelebrationOverlay
 import com.seeless.ai.speech.ui.read.ReaderContent
 import com.seeless.ai.speech.ui.read.ReaderControls
-import com.seeless.ai.speech.ui.read.ReaderMenuVariant
 import com.seeless.ai.speech.ui.read.ReaderSelectionMenuHost
 import com.seeless.ai.speech.ui.read.ReaderSettingsPanel
 import com.seeless.ai.speech.ui.read.ReaderTextToolbar
@@ -153,10 +152,7 @@ fun LiteReaderPanel(
                             isSelectionMenuShowing = { textToolbar.menuState != null },
                         )
                     }
-                    ReaderSelectionMenuHost(
-                        toolbar = textToolbar,
-                        variant = ReaderMenuVariant.Lite,
-                    )
+                    ReaderSelectionMenuHost(toolbar = textToolbar)
                     // Finished read: congratulations + confetti + share
                     // row, then exit after ~3 s; the bubble stays.
                     val elapsedSeconds = uiState.elapsedSeconds

@@ -35,7 +35,7 @@ name; the display label is Focus.
 | Control | What it does | States / notes |
 |---|---|---|
 | **X (Close)** | `viewModel.stop()` (pause + back to word 0) + remove the panel | Always visible. The Smart Bubble stays. |
-| **Open main app** | Opens the main app + closes Lite (`onOpenMainApp` → launch intent, then `onClose`) | Left of the Settings gear (round #6). Same launch pattern as the sidebar's `onOpenMainApp` (`getLaunchIntentForPackage`, `NEW_TASK | REORDER_TO_FRONT`). |
+| **Open main app** | Opens the main app straight to the Speak tab + closes Lite (`onOpenMainApp` → launch intent with `extra_open_tab=speak`, then `onClose`) | Left of the Settings gear (round #6). Same launch pattern as the sidebar's `onOpenMainApp` (`getLaunchIntentForPackage`, `NEW_TASK | REORDER_TO_FRONT`). |
 | **Gear (Settings)** | Toggles the shared settings panel | While settings show, the reader content + control row are replaced entirely — the reader hides and is not interactable. Tap gear / back arrow again to return. |
 | **Position text** | Read-only "N / total" (`currentWordIndex + 1 / totalWords`) | Topbar, next to the title. |
 | **Drag handle (40×4dp pill, top centre)** | Visual only | The whole topbar row is the drag area (`detectDragGestures` → window `moveBy`); dragging anywhere else never moves the panel, so drag cannot fight reading gestures. |
@@ -152,9 +152,8 @@ highlight + orange bar at its left start) and play starts from its first
 word. Basic 2: tap a word → it is selected (highlighted) and play starts
 from it; long-press + drag selects a passage and opens the app's own
 selection menu (round #6 custom `TextToolbar` — menu row icons only in
-both; Lite: Translate + Copy + Select All icons + ⋮ → Share / Search
-the web (icon + text); Full: Translate + Copy icons + ⋮ → Share /
-Search the web; round C own selection tracking — the text is captured
+both; Translate + Copy + Select All icons + ⋮ → Share / Search
+the web (icon + text) on both surfaces; round C own selection tracking — the text is captured
 while the selection is alive, no `SelectionContainer`, no clipboard
 readback).
 Focus 1: tap the centre → the current line is selected the same way.

@@ -73,6 +73,21 @@ class SeeLessApp : Application() {
 
     // Read tab's reader pause (registered by ReadScreen; null until shown).
     var fullReaderPause: (() -> Unit)? = null
+    // Tab the main app should open on (Lite in-app button → Speak):
+    // set from the launch intent, consumed by the root pager once it
+    // scrolls there.
+    private val _requestedTabIndex = MutableStateFlow<Int?>(null)
+    val requestedTabIndex: StateFlow<Int?> = _requestedTabIndex.asStateFlow()
+
+    /** Queue a tab switch (no-op for unknown names). */
+    fun requestOpenTab(tab: String?) {
+        openTabIndex(tab)?.let { _requestedTabIndex.value = it }
+    }
+
+    /** Clear the queued tab switch after the pager has scrolled to it. */
+    fun consumeOpenTabRequest() {
+        _requestedTabIndex.value = null
+    }
     lateinit var entitlementResolver: EntitlementResolver
     private lateinit var sidebarOverlay: SmartSidebarOverlayManager
         private set
@@ -226,7 +241,9 @@ class SeeLessApp : Application() {
             scope = appScope,
             settingsStore = readerSettingsStore,
             onSpeechStarting = { playbackController.stop() },
-            onOpenMainApp = { openMainApp() },
+            // Lite in-app button: open the main app straight to the
+            // Speak tab (Manh 2026-12-03); bubble + launcher stay as-is.
+            onOpenMainApp = { openMainApp(TAB_SPEAK) },
         )
         entitlementResolver = EntitlementResolver(
             DevTestEntitlementSource(
@@ -308,11 +325,14 @@ class SeeLessApp : Application() {
     }
 
     // Open the main app (bubble menu + Lite topbar): bring the launch
-    // Activity to the front, never force a new task.
-    private fun openMainApp() {
+    // Activity to the front, never force a new task. `tab` names a tab
+    // to open on (Lite in-app button → Speak); null opens as-is
+    // (launcher, bubble menu).
+    private fun openMainApp(tab: String? = null) {
         runCatching {
             val launch = packageManager.getLaunchIntentForPackage(packageName)
                 ?: android.content.Intent(this, MainActivity::class.java)
+            if (tab != null) launch.putExtra(EXTRA_OPEN_TAB, tab)
             launch.addFlags(
                 android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
                     android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
@@ -812,5 +832,17 @@ class SeeLessApp : Application() {
         private const val TAG = "SeeLessApp"
         /** Capture-activity extra: open Lite with the text instead of Speaking. */
         const val EXTRA_OPEN_LITE_READER = "extra_open_lite_reader"
+        /** Main-activity extra: open the app on a named tab. */
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+        /** Tab name for the Speak tab (index 2 in SeeLessAppRoot's Tabs). */
+        const val TAB_SPEAK = "speak"
+
+        // Tab index for an open-tab request; null = no tab (open as-is).
+        // Only Speak is mapped for now — the Lite in-app button targets
+        // it; unknown names are ignored, never crash the open.
+        fun openTabIndex(tab: String?): Int? = when (tab) {
+            TAB_SPEAK -> 2
+            else -> null
+        }
     }
 }

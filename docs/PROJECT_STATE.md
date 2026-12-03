@@ -32,8 +32,8 @@ on `adeae36`);
 **round #6** — in progress on the same branch ("Focus font size" +
 "Context size" slider, Mac % of focus, default 40%; showContext default
 on; Focus 1 paused keeps the focus line centred while scrubbing; Lite
-topbar open-main-app button; custom selection menus — icons only in
-both; Lite adds Select All, ⋮ → Share / Search the web (icon + text)
+topbar open-main-app button (opens the main app straight to the Speak tab); custom selection menus — icons only in
+both, Select All in both, ⋮ → Share / Search the web (icon + text)
 in both — the system menu never appears: overlay window has no DecorView,
 Compose's toolbar has no Translate; celebration on finish — Full:
 congratulations + hand-drawn Canvas confetti + 6-platform share row, Lite:

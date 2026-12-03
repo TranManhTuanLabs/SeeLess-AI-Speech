@@ -194,10 +194,7 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                             isSelectionMenuShowing = { textToolbar.menuState != null },
                         )
                     }
-                    ReaderSelectionMenuHost(
-                        toolbar = textToolbar,
-                        variant = ReaderMenuVariant.Full,
-                    )
+                    ReaderSelectionMenuHost(toolbar = textToolbar)
                 }
                 // Finished read: congratulations + share, above the bar.
                 if (showCelebration && elapsedSeconds != null) {

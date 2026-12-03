@@ -34,6 +34,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -44,9 +46,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.seeless.ai.speech.SeeLessApp
 import com.seeless.ai.speech.ui.home.HomeScreen
 import com.seeless.ai.speech.ui.plan.PlanScreen
 import com.seeless.ai.speech.ui.read.ReadScreen
@@ -80,6 +84,16 @@ private val Tabs = listOf(
 fun SeeLessAppRoot() {
     val pagerState = rememberPagerState(pageCount = { Tabs.size })
     val scope = rememberCoroutineScope()
+    // Tab request from the launch intent (Lite in-app button → Speak):
+    // scroll the pager there once, then clear the request.
+    val app = LocalContext.current.applicationContext as SeeLessApp
+    val requestedTab by app.requestedTabIndex.collectAsState()
+    LaunchedEffect(requestedTab) {
+        requestedTab?.let {
+            pagerState.animateScrollToPage(it)
+            app.consumeOpenTabRequest()
+        }
+    }
     var showPlan by remember { mutableStateOf(false) }
     val page = pagerState.currentPage.coerceIn(0, Tabs.lastIndex)
     val rootBg = MaterialTheme.colorScheme.background

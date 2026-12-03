@@ -158,6 +158,24 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
+    fun selectAll_fullToolbarWiring_usesFullText() {
+        // Full wires the toolbar exactly like ReadScreen does
+        // (getFullText = words joined); the toolbar is shared by both
+        // surfaces, so this also covers Full's Select All button.
+        val words = listOf("hello", "world", "foo")
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "stale" },
+            openUrl = {},
+            shareText = {},
+            getFullText = { words.joinToString(" ") },
+        )
+        toolbar.showSelectionMenu(rect, "hello")
+        toolbar.selectAll()
+        assertEquals("hello world foo", toolbar.selectedText)
+        assertEquals(1, toolbar.selectAllRequests)
+    }
+
+    @Test
     fun copy_writesCapturedTextAndHides() {
         var copied: String? = null
         val toolbar = ReaderTextToolbar(

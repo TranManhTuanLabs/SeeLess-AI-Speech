@@ -1,5 +1,9 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Select All in Full + Lite in-app button opens Speak tab (2026-12-03)
+- **Change (Manh's live-test feedback on Build #123):** Select All is now in the Full menu too (was Lite only) — the same row (Translate, Copy, Select All, ⋮) on both surfaces; the `ReaderMenuVariant` split is gone (the host no longer takes a variant). Full's toolbar already had `getFullText` wired and both surfaces share `ReaderContent`'s `WordSelectableText`, so the whole-passage highlight works in Full with no extra plumbing. The highlight part is live-test only (unit tests cover the toolbar text only).
+- **Change:** the Lite topbar in-app button now opens the main app straight to the **Speak** tab (was: brings the app to front on the Home tab). The open intent carries an `extra_open_tab` extra ("speak"); `MainActivity` forwards it to a `requestedTabIndex` flow in `SeeLessApp`, and the root pager scrolls to it (handled in `onCreate` and `onNewIntent`, so it works whether the app was closed or already open). Bubble menu + launcher opens are unchanged (no extra).
+
 ### Icon-only selection menu with Select All (2026-12-03)
 - **Change (Manh's decision):** the selection menu row is icons only,
   no text labels, on both surfaces. Lite gains Select All + ⋮ (was
