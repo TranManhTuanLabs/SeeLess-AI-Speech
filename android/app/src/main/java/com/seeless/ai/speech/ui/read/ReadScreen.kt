@@ -58,6 +58,9 @@ fun ReadScreen(showTopTitle: Boolean = true) {
             // Pause the reader before the Translate panel opens, so
             // the voice does not keep speaking under it.
             onPauseReading = { viewModel.pause() },
+            // Full passage text for Select All (menu button): one tap
+            // selects the whole passage being read.
+            getFullText = { viewModel.uiState.value.words.joinToString(" ") },
         ) {
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)

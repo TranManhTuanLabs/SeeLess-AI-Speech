@@ -9,19 +9,16 @@ import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.util.Log
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -30,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,7 +36,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.TextToolbar
@@ -157,6 +152,9 @@ class ReaderTextToolbar(
     // intent only — no selection readback, so the clipboard Lite reads
     // from is never overwritten by a selection read).
     private val copyText: (String) -> Unit = {},
+    // Full passage text (words joined) for Select All: the menu button
+    // sets the whole passage as the selection in one tap.
+    private val getFullText: () -> String? = { null },
 ) : TextToolbar {
 
     // Menu state: the selection rect (root-view coords — the same rect
@@ -169,6 +167,12 @@ class ReaderTextToolbar(
     // Text captured by the reader's own selection, alive at menu time.
     // Null when the menu came from a stray showMenu call (no selection).
     var selectedText: String? = null
+        private set
+
+    // Select All requests (counter): the reader content watches it and
+    // highlights the whole passage; the count, not a flag, so a second
+    // tap after the menu reopened still fires.
+    var selectAllRequests by mutableStateOf(0)
         private set
 
     override var status: TextToolbarStatus = TextToolbarStatus.Hidden
@@ -218,6 +222,14 @@ class ReaderTextToolbar(
         hide()
     }
 
+    /** Select the whole passage: the menu stays where it is (it is already showing), the resolved text becomes the full text, and the reader content highlights the passage from the counter below. */
+    fun selectAll() {
+        getFullText()?.takeIf { it.isNotBlank() }?.let {
+            selectedText = it
+            selectAllRequests++
+        }
+    }
+
     /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent) and hide the menu; the Lite panel stays visible so reading continues after the popup closes. */
     fun translate() {
         val text = resolveText() ?: run {
@@ -248,9 +260,12 @@ class ReaderTextToolbar(
 }
 
 // Android wiring for the toolbar: intents + clipboard via a Context.
+// getFullText comes before getSelectedWord so the trailing lambda still
+// binds to getSelectedWord (Kotlin binds it to the last param).
 fun createReaderTextToolbar(
     context: Context,
     onPauseReading: () -> Unit = {},
+    getFullText: () -> String? = { null },
     getSelectedWord: () -> String?,
 ): ReaderTextToolbar = ReaderTextToolbar(
     getSelectedWord = getSelectedWord,
@@ -258,6 +273,7 @@ fun createReaderTextToolbar(
     shareText = { text -> shareText(context, text) },
     openTranslateApp = { text -> openTranslateApp(context, text) },
     onPauseReading = onPauseReading,
+    getFullText = getFullText,
     copyText = { text ->
         runCatching {
             clipboardManager(context)?.setPrimaryClip(
@@ -311,7 +327,6 @@ fun ReaderSelectionMenuHost(
     var anchorPos by remember { mutableStateOf(Offset.Zero) }
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
     var menuSize by remember { mutableStateOf(IntSize.Zero) }
-    var showOverflow by remember { mutableStateOf(false) }
     val density = LocalDensity.current
     val state = toolbar.menuState ?: return
     Box(
@@ -347,66 +362,54 @@ fun ReaderSelectionMenuHost(
                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // Both variants: icons only, no text labels (Manh
+                    // 2026-12-03). Lite adds Select All; Full is the same
+                    // row without it.
+                    IconButton(onClick = { toolbar.translate() }) {
+                        Icon(Icons.Filled.Language, contentDescription = "Translate")
+                    }
+                    IconButton(onClick = { toolbar.copy() }) {
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
+                    }
                     if (variant == ReaderMenuVariant.Lite) {
-                        // Lite: two icon buttons only.
-                        IconButton(onClick = { toolbar.translate() }) {
-                            Icon(Icons.Filled.Language, contentDescription = "Translate")
-                        }
-                        IconButton(onClick = { toolbar.copy() }) {
-                            Icon(Icons.Filled.ContentCopy, contentDescription = "Copy")
-                        }
-                    } else {
-                        // Full: Translate + Copy (icon + text) + overflow.
-                        MenuTextButton(
-                            icon = Icons.Filled.Language,
-                            text = "Translate",
-                            onClick = { toolbar.translate() },
-                        )
-                        MenuTextButton(
-                            icon = Icons.Filled.ContentCopy,
-                            text = "Copy",
-                            onClick = { toolbar.copy() },
-                        )
-                        Box {
-                            IconButton(onClick = { showOverflow = true }) {
-                                Icon(Icons.Filled.MoreVert, contentDescription = "More options")
-                            }
-                            DropdownMenu(
-                                expanded = showOverflow,
-                                onDismissRequest = { showOverflow = false },
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text("Share") },
-                                    leadingIcon = {
-                                        Icon(Icons.Filled.Share, contentDescription = null)
-                                    },
-                                    onClick = { showOverflow = false; toolbar.share() },
-                                )
-                                DropdownMenuItem(
-                                    text = { Text("Search the web") },
-                                    leadingIcon = {
-                                        Icon(Icons.Filled.Search, contentDescription = null)
-                                    },
-                                    onClick = { showOverflow = false; toolbar.searchWeb() },
-                                )
-                            }
+                        IconButton(onClick = { toolbar.selectAll() }) {
+                            Icon(Icons.Filled.SelectAll, contentDescription = "Select all")
                         }
                     }
+                    MenuOverflow(toolbar)
                 }
             }
         }
     }
 }
 
-// Menu button with icon + text (Full variant).
+// Overflow (⋮) shared by Lite + Full: the menu row is icons only, but
+// the dropdown keeps icon + text (Manh 2026-12-03).
 @Composable
-private fun MenuTextButton(icon: ImageVector, text: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        contentPadding = PaddingValues(horizontal = 8.dp),
-    ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(4.dp))
-        Text(text)
+private fun MenuOverflow(toolbar: ReaderTextToolbar) {
+    var showOverflow by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { showOverflow = true }) {
+            Icon(Icons.Filled.MoreVert, contentDescription = "More options")
+        }
+        DropdownMenu(
+            expanded = showOverflow,
+            onDismissRequest = { showOverflow = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text("Share") },
+                leadingIcon = {
+                    Icon(Icons.Filled.Share, contentDescription = null)
+                },
+                onClick = { showOverflow = false; toolbar.share() },
+            )
+            DropdownMenuItem(
+                text = { Text("Search the web") },
+                leadingIcon = {
+                    Icon(Icons.Filled.Search, contentDescription = null)
+                },
+                onClick = { showOverflow = false; toolbar.searchWeb() },
+            )
+        }
     }
 }

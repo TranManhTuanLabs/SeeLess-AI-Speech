@@ -114,10 +114,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   `ViewRootImpl.startActionModeForChild()` always returns null; and
   Compose's `AndroidTextToolbar.showMenu` only wires Copy/Paste/Cut/
   Select All and never receives the selected text, so it cannot add
-  Translate. Lite menu: 2 icon buttons (Translate + Copy). Full menu:
-  Translate (icon + "Translate"), Copy (icon + "Copy"), ⋮ opening Share
-  + Search the web. No Select All anywhere (redundant — the app already
-  got the full text from the clipboard). Translate opens Google
+  Translate. Lite menu: icons only — Translate, Copy, Select All, ⋮
+  opening Share + Search the web (icon + text). Full menu: icons only
+  — Translate, Copy, ⋮ opening Share + Search the web. Select All
+  (Lite only) selects the whole passage in one tap. Translate opens Google
   Translate's floating panel with the selected text (tapped word, else
   copy → read the clipboard → open panel, target Vietnamese) — an
   `ACTION_PROCESS_TEXT` intent (`EXTRA_PROCESS_TEXT` + readonly) whose
@@ -317,7 +317,9 @@ Settled names (use these everywhere — code, docs, UI):
 | **Speed / WPM** | Words per minute, 50–2000, default **236**. One shared value for Lite + Full; chip at the left end of the control row swaps the row for a slider (live number, commit on release). |
 | **Font size** | 14–72sp. Pinch (both styles, playing + paused) and continuous vertical swipe while playing (same scaling path, 25px ≈ 1sp); paused Focus 1 swipe on the centred chunk also resizes (round #5); other paused swipes scroll. **Context size** (round #6): around-text size as a % of the focus size, Mac options 25/30/35/40/50/60/75/100, default 40% — replaces focus−8sp. |
 | **Around-text** | "Show surrounding text" toggle: paused Focus 2 shows ±150 words around the slide, paused Focus 1 the whole document (round #5); playing Focus shows ≤20 words above/below the chunk, 3 lines each side. Size = focus × ratio (round #6); the toggle defaults to ON (round #6, was off). |
-| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the app's own menu (round #6: custom `TextToolbar` — Translate + Copy in Lite; Translate + Copy + ⋮ → Share / Search the web in Full; no Select All). Round #5's detector fix was at the wrong layer — the system menu never appears (no DecorView in the overlay window; Compose's toolbar has no Translate). |
+| **Tap to select** | Tap a line (Basic 1) or the centre (Focus 1) selects it — highlight + orange bar, play starts from its first word. Tap a word (Basic 2, Focus 2 paused) selects it — play starts from it; long-press opens the app's own menu (round #6: custom `TextToolbar` —
+icons only in both; Lite adds Select All; ⋮ → Share / Search the web
+with icon + text in both). Round #5's detector fix was at the wrong layer — the system menu never appears (no DecorView in the overlay window; Compose's toolbar has no Translate). |
 | **Completion** | Reading finishes → Full: congratulations + confetti (hand-drawn Canvas, 1 play) + share row above the progress bar; Lite: congratulations + confetti + share row in the panel ~3 s, then auto-hide (bubble stays). Share row is hand-drawn icons (Mac design): bold letter in a 28dp circle per platform. Real word count + elapsed seconds (ViewModel clock from first play to finish). |
 | **Scrub** | Horizontal drag (all styles, playing or paused): the pointer steps with the finger (Focus ~1 word per 10px, Basic 1 line per 50dp; drag right = forward — reversed round #5, was drag left), voice pauses during the drag, the control row shows the process bar, release resumes only if it was playing. |
 | **Reader speaker** | One shared on/off for Reader across Lite + Full; NOT Speak's speaker. Default OFF, in-memory only. Style switch never changes it and auto-play never forces it on (round #3). Full spec: `docs/FEATURES/READER_SPEC.md` §4. |

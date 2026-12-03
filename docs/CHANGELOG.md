@@ -1,5 +1,23 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Icon-only selection menu with Select All (2026-12-03)
+- **Change (Manh's decision):** the selection menu row is icons only,
+  no text labels, on both surfaces. Lite gains Select All + ⋮ (was
+  Translate + Copy icons only); Full drops the "Translate"/"Copy" text
+  labels (was icon + text buttons). The ⋮ dropdown keeps icon + text
+  (Share, Search the web) in both, now one shared `MenuOverflow`
+  composable — no duplicate.
+- **Feature:** Select All (Lite only) selects the whole passage in one
+  tap: the toolbar takes the full text (words joined, plumbed from the
+  ViewModel) and raises a counter the reader content watches to
+  highlight the passage (each mounted text highlights its own span, so
+  Basic 2 lines cover it together). Translate/Copy/Share/Search then
+  use the full text via the existing resolve path. Reverses the
+  2026-12-03 00:00 "no Select All anywhere" call — with own-selection
+  there are no system handles, so dragging a long passage was the only
+  way to grab it all. The highlight part is live-test only (unit tests
+  cover the toolbar text only).
+
 ### Lite panel stays visible while translating (2026-12-03)
 - **Change (Manh's decision, reverses 2026-12-03 05:08):** tapping
   Translate no longer hides the Lite panel — the panel stays visible

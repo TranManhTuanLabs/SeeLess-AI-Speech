@@ -546,6 +546,15 @@ private fun WordSelectableText(
     LaunchedEffect(toolbar?.menuState) {
         if (toolbar?.menuState == null) selection = null
     }
+    // Select All (menu button): the toolbar raises a counter; highlight
+    // the whole text in this view. Each mounted text highlights its own
+    // span, so Basic 2 lines cover the full passage together.
+    val selectAllRequests = toolbar?.selectAllRequests ?: 0
+    LaunchedEffect(selectAllRequests) {
+        if (selectAllRequests > 0 && wordRanges.isNotEmpty()) {
+            selection = selectionRangeForWords(0, wordRanges.lastIndex, wordRanges)
+        }
+    }
     Text(
         text = text,
         fontSize = fontSizeSp.sp,

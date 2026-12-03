@@ -151,10 +151,12 @@ Summarize + Speak (placeholder) → Hide sidebar → Open AI Speech.
 highlight + orange bar at its left start) and play starts from its first
 word. Basic 2: tap a word → it is selected (highlighted) and play starts
 from it; long-press + drag selects a passage and opens the app's own
-selection menu (round #6 custom `TextToolbar` — Lite: Translate + Copy
-icons; Full: Translate + Copy + ⋮ → Share / Search the web; no Select
-All; round C own selection tracking — the text is captured while the
-selection is alive, no `SelectionContainer`, no clipboard readback).
+selection menu (round #6 custom `TextToolbar` — menu row icons only in
+both; Lite: Translate + Copy + Select All icons + ⋮ → Share / Search
+the web (icon + text); Full: Translate + Copy icons + ⋮ → Share /
+Search the web; round C own selection tracking — the text is captured
+while the selection is alive, no `SelectionContainer`, no clipboard
+readback).
 Focus 1: tap the centre → the current line is selected the same way.
 Focus 2 (paused): tap a word → it is selected and play starts from it;
 long-press + drag selects a passage and opens the app's own menu. Play,

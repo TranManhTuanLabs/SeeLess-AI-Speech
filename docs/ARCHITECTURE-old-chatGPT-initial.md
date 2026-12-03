@@ -2335,9 +2335,11 @@ the Settings gear. The selection menu is now the app's own: the system
 menu never appears (the overlay window has no DecorView, so the
 floating ActionMode is never created; Compose's toolbar has only
 Copy/Select All, no Translate) — a custom `TextToolbar`
-(`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: Lite
-Translate + Copy icons, Full Translate + Copy + ⋮ → Share / Search the
-web, no Select All. Round C (2026-12-03): the selection itself is now
+(`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: menu row
+icons only in both — Lite Translate + Copy + Select All icons + ⋮ →
+Share / Search the web (icon + text), Full Translate + Copy icons + ⋮
+→ Share / Search the web. Select All (Lite only) selects the whole
+passage in one tap. Round C (2026-12-03): the selection itself is now
 the reader's own — long-press + drag tracked in `WordSelectableText`
 (word-snapped, text captured while alive, highlight drawn per line);
 no `SelectionContainer`, no clipboard readback (the Compose

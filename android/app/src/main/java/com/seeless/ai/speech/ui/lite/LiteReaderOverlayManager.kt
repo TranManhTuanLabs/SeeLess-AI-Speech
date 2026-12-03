@@ -48,6 +48,9 @@ class LiteReaderOverlayManager(
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)
         },
+        // Full passage text for Select All (menu button): one tap
+        // selects the whole passage being read.
+        getFullText = { viewModel.uiState.value.words.joinToString(" ") },
         // The panel stays visible while the Translate popup is open
         // (Manh 2026-12-03: live-test whether the dialog-style popup is
         // covered by the overlay); only the reader pauses, so Play

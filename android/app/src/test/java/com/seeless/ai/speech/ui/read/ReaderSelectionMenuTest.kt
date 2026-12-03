@@ -92,6 +92,72 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
+    fun selectAll_setsFullTextAndKeepsMenuShowing() {
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "stale" },
+            openUrl = {},
+            shareText = {},
+            getFullText = { "hello world foo" },
+        )
+        toolbar.showSelectionMenu(rect, "hello")
+        toolbar.selectAll()
+        assertEquals("hello world foo", toolbar.selectedText)
+        assertEquals(rect, toolbar.menuState?.rect)
+        assertEquals(1, toolbar.selectAllRequests)
+    }
+
+    @Test
+    fun selectAll_thenCopyAndTranslateUseFullText() {
+        var copied: String? = null
+        var opened: String? = null
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "stale" },
+            openUrl = { opened = it },
+            shareText = {},
+            copyText = { copied = it },
+            getFullText = { "hello world foo" },
+        )
+        toolbar.showSelectionMenu(rect, "hello")
+        toolbar.selectAll()
+        toolbar.copy()
+        assertEquals("hello world foo", copied)
+        // Copy hides the menu; reopen it, select all again, translate.
+        toolbar.showSelectionMenu(rect, "hello")
+        toolbar.selectAll()
+        toolbar.translate()
+        assertEquals(translateUrl("hello world foo"), opened)
+    }
+
+    @Test
+    fun selectAll_noFullTextKeepsCapturedText() {
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "stale" },
+            openUrl = {},
+            shareText = {},
+            getFullText = { null },
+        )
+        toolbar.showSelectionMenu(rect, "hello")
+        toolbar.selectAll()
+        assertEquals("hello", toolbar.selectedText)
+        assertEquals(0, toolbar.selectAllRequests)
+    }
+
+    @Test
+    fun selectAll_afterTappedWordOnlyMenuSetsFullText() {
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "hello" },
+            openUrl = {},
+            shareText = {},
+            getFullText = { "hello world foo" },
+        )
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.selectAll()
+        assertEquals("hello world foo", toolbar.selectedText)
+        assertEquals(1, toolbar.selectAllRequests)
+    }
+
+    @Test
     fun copy_writesCapturedTextAndHides() {
         var copied: String? = null
         val toolbar = ReaderTextToolbar(

@@ -32,9 +32,9 @@ on `adeae36`);
 **round #6** — in progress on the same branch ("Focus font size" +
 "Context size" slider, Mac % of focus, default 40%; showContext default
 on; Focus 1 paused keeps the focus line centred while scrubbing; Lite
-topbar open-main-app button; custom selection menus — Lite Translate +
-Copy, Full Translate + Copy + ⋮ → Share / Search the web, no Select
-All — the system menu never appears: overlay window has no DecorView,
+topbar open-main-app button; custom selection menus — icons only in
+both; Lite adds Select All, ⋮ → Share / Search the web (icon + text)
+in both — the system menu never appears: overlay window has no DecorView,
 Compose's toolbar has no Translate; celebration on finish — Full:
 congratulations + hand-drawn Canvas confetti + 6-platform share row, Lite:
 congratulations + confetti ~3 s then exit, real word count + elapsed
