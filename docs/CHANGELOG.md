@@ -1,5 +1,18 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Lite panel stays visible while translating (2026-12-03)
+- **Change (Manh's decision, reverses 2026-12-03 05:08):** tapping
+  Translate no longer hides the Lite panel — the panel stays visible
+  while Google Translate's popup is open, so closing the popup returns
+  to the reading position instead of restarting from word 0 (the hide
+  reset to word 0, which broke the reading flow). The reader still
+  pauses before the popup opens (no voice under it); Play resumes from
+  the same word. The `onHideLitePanel` plumbing is removed (toolbar,
+  Lite + Full wiring, tests). Live test must confirm whether the
+  dialog-style PROCESS_TEXT popup is covered by the overlay panel —
+  if it is, this reverses again (option B: hide but remember the
+  position).
+
 ### Own text selection (round C, 2026-12-03)
 - **Fix:** the drag-select Copy/Translate path failed 18/18 on device
   (Build #115: 12/12, Build #117: 6/6) — the copy-readback found

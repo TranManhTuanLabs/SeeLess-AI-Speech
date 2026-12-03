@@ -48,14 +48,12 @@ class LiteReaderOverlayManager(
             val state = viewModel.uiState.value
             selectedWordText(state.selectedWordIndex, state.words)
         },
-        // Translate hides the panel (stop + exit, like X): the PROCESS_TEXT
-        // panel is a dialog-style activity (a normal app window, UNDER the
-        // overlay), so the panel must hide for it to be visible; the
-        // bubble stays to reopen Lite.
-        onHideLitePanel = { hide() },
+        // The panel stays visible while the Translate popup is open
+        // (Manh 2026-12-03: live-test whether the dialog-style popup is
+        // covered by the overlay); only the reader pauses, so Play
+        // resumes from the same word after the popup closes.
         // Pause (not stop) when the selection menu opens: the position
-        // is kept so Play resumes from the selected spot; translate()
-        // still stops + seeks to 0 at tap time.
+        // is kept so Play resumes from the selected spot.
         onPauseReading = { viewModel.pause() },
     )
 

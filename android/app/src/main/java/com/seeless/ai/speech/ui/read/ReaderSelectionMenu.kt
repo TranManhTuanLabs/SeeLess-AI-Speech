@@ -146,13 +146,12 @@ class ReaderTextToolbar(
     // Translate app opener: true when the Translate panel opened, false
     // when the app is absent (web URL fallback).
     private val openTranslateApp: (String) -> Boolean = { false },
-    // Lite only: hide the overlay panel when opening Translate — the
-    // PROCESS_TEXT panel is a dialog-style activity (a normal app window,
-    // UNDER the overlay), so the panel must hide for it to be visible.
-    private val onHideLitePanel: () -> Unit = {},
-    // Pause the reader before Translate opens (Full: the tab has no
-    // panel to hide; Lite's hide already stops it). Without it the
-    // voice keeps speaking under the Translate panel.
+    // Pause the reader before Translate opens (pause only — the position
+    // is kept, so Play resumes from the same word after the popup
+    // closes). Without it the voice keeps speaking under the Translate
+    // panel. The Lite panel itself stays visible while the popup is
+    // open (Manh 2026-12-03: live-test whether the popup is covered by
+    // the panel — it is a dialog-style activity under the overlay).
     private val onPauseReading: () -> Unit = {},
     // Copy writes the captured text straight to the clipboard (user
     // intent only — no selection readback, so the clipboard Lite reads
@@ -219,7 +218,7 @@ class ReaderTextToolbar(
         hide()
     }
 
-    /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent), hide the menu, and (Lite only) hide the panel so the dialog-style panel is visible. */
+    /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent) and hide the menu; the Lite panel stays visible so reading continues after the popup closes. */
     fun translate() {
         val text = resolveText() ?: run {
             return
@@ -228,7 +227,6 @@ class ReaderTextToolbar(
         // panel is a separate activity, so stopping after the intent
         // lands too late and the word is spoken under it.
         onPauseReading()
-        onHideLitePanel()
         hide()
         val opened = openTranslateApp(text)
         if (!opened) openUrl(translateUrl(text))
@@ -250,11 +248,8 @@ class ReaderTextToolbar(
 }
 
 // Android wiring for the toolbar: intents + clipboard via a Context.
-// onHideLitePanel comes before getSelectedWord so the trailing lambda
-// still binds to getSelectedWord (Kotlin binds it to the last param).
 fun createReaderTextToolbar(
     context: Context,
-    onHideLitePanel: () -> Unit = {},
     onPauseReading: () -> Unit = {},
     getSelectedWord: () -> String?,
 ): ReaderTextToolbar = ReaderTextToolbar(
@@ -262,7 +257,6 @@ fun createReaderTextToolbar(
     openUrl = { url -> openUrl(context, url) },
     shareText = { text -> shareText(context, text) },
     openTranslateApp = { text -> openTranslateApp(context, text) },
-    onHideLitePanel = onHideLitePanel,
     onPauseReading = onPauseReading,
     copyText = { text ->
         runCatching {
