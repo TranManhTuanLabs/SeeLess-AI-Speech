@@ -50,7 +50,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { null },
             openUrl = {},
-            readClipboardText = { null },
             shareText = {},
         )
         assertNull(toolbar.menuState)
@@ -69,7 +68,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { null },
             openUrl = {},
-            readClipboardText = { null },
             shareText = {},
             onPauseReading = { paused = true },
         )
@@ -79,14 +77,48 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
-    fun copy_invokesCopyCallbackAndHides() {
-        var copied = false
-        val toolbar = toolbarWith(copy = { copied = true })
-        toolbar.showMenu(rect, onCopyRequested = { copied = true },
-            onPasteRequested = null, onCutRequested = null, onSelectAllRequested = null)
+    fun showSelectionMenu_pausesReadingAndKeepsText() {
+        var paused = false
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { null },
+            openUrl = {},
+            shareText = {},
+            onPauseReading = { paused = true },
+        )
+        toolbar.showSelectionMenu(rect, "hello world")
+        assertTrue(paused)
+        assertEquals(rect, toolbar.menuState?.rect)
+        assertEquals("hello world", toolbar.selectedText)
+    }
+
+    @Test
+    fun copy_writesCapturedTextAndHides() {
+        var copied: String? = null
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { null },
+            openUrl = {},
+            shareText = {},
+            copyText = { copied = it },
+        )
+        toolbar.showSelectionMenu(rect, "hello world")
         toolbar.copy()
-        assertTrue(copied)
+        assertEquals("hello world", copied)
         assertNull(toolbar.menuState)
+        assertNull(toolbar.selectedText)
+    }
+
+    @Test
+    fun copy_prefersCapturedTextOverTappedWord() {
+        var copied: String? = null
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "stale" },
+            openUrl = {},
+            shareText = {},
+            copyText = { copied = it },
+        )
+        toolbar.showSelectionMenu(rect, "hello world")
+        toolbar.copy()
+        assertEquals("hello world", copied)
     }
 
     @Test
@@ -95,7 +127,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
-            readClipboardText = { "clipboard" },
             shareText = {},
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
@@ -106,19 +137,29 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
-    fun translate_fallsBackToClipboardForDragSelection() {
+    fun translate_usesCapturedSelectionText() {
         var opened: String? = null
-        var copied = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { null },
             openUrl = { opened = it },
-            readClipboardText = { "hello world" },
             shareText = {},
         )
-        toolbar.showMenu(rect, onCopyRequested = { copied = true },
-            onPasteRequested = null, onCutRequested = null, onSelectAllRequested = null)
+        toolbar.showSelectionMenu(rect, "hello world")
         toolbar.translate()
-        assertTrue(copied)
+        assertEquals(translateUrl("hello world"), opened)
+        assertNull(toolbar.menuState)
+    }
+
+    @Test
+    fun translate_capturedSelectionBeatsTappedWord() {
+        var opened: String? = null
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "stale" },
+            openUrl = { opened = it },
+            shareText = {},
+        )
+        toolbar.showSelectionMenu(rect, "hello world")
+        toolbar.translate()
         assertEquals(translateUrl("hello world"), opened)
     }
 
@@ -129,7 +170,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
-            readClipboardText = { null },
             shareText = { shared = it },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
@@ -150,7 +190,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
-            readClipboardText = { null },
             shareText = {},
             openTranslateApp = { appText = it; true },
             onHideLitePanel = { hidden = true },
@@ -172,7 +211,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
-            readClipboardText = { null },
             shareText = {},
             openTranslateApp = { appCalled = true; false },
             onHideLitePanel = { hidden = true },
@@ -194,7 +232,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { null },
             openUrl = { opened = it },
-            readClipboardText = { null },
             shareText = {},
             openTranslateApp = { appCalled = true; true },
             onHideLitePanel = { hidden = true },
@@ -214,7 +251,6 @@ class ReaderSelectionMenuTest {
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = {},
-            readClipboardText = { null },
             shareText = {},
             openTranslateApp = { appCalled = true; true },
             onHideLitePanel = { hidden = true },
@@ -231,11 +267,4 @@ class ReaderSelectionMenuTest {
         assertFalse(appCalled)
         assertFalse(hidden)
     }
-
-    private fun toolbarWith(copy: () -> Unit) = ReaderTextToolbar(
-        getSelectedWord = { null },
-        openUrl = {},
-        readClipboardText = { null },
-        shareText = {},
-    )
 }

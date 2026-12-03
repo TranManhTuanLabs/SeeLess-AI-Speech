@@ -135,10 +135,13 @@ internal fun webSearchUrl(text: String): String =
 // TextToolbar that shows the app's own menu instead of the system one.
 // The Android wiring (intents + clipboard) is injected as lambdas, so the
 // action wiring is unit-testable without a Context.
+// The selected text is captured by the reader's own selection tracking
+// (round C) and handed over in showSelectionMenu — never read back
+// through Compose's copy callback: that readback died 18/18 on device
+// (the selection was dead at tap time while the menu stayed up).
 class ReaderTextToolbar(
     private val getSelectedWord: () -> String?,
     private val openUrl: (String) -> Unit,
-    private val readClipboardText: () -> String?,
     private val shareText: (String) -> Unit,
     // Translate app opener: true when the Translate panel opened, false
     // when the app is absent (web URL fallback).
@@ -151,24 +154,37 @@ class ReaderTextToolbar(
     // panel to hide; Lite's hide already stops it). Without it the
     // voice keeps speaking under the Translate panel.
     private val onPauseReading: () -> Unit = {},
-    // Clipboard save/restore around the copy-readback below (the
-    // selection must not eat the text Lite was reading).
-    private val getClipboardClip: () -> ClipData? = { null },
-    private val setClipboardClip: (ClipData?) -> Unit = {},
+    // Copy writes the captured text straight to the clipboard (user
+    // intent only — no selection readback, so the clipboard Lite reads
+    // from is never overwritten by a selection read).
+    private val copyText: (String) -> Unit = {},
 ) : TextToolbar {
 
     // Menu state: the selection rect (root-view coords — the same rect
-    // that positions the system menu) + the copy callback; null = hidden.
-    data class MenuState(
-        val rect: Rect,
-        val onCopyRequested: (() -> Unit)?,
-    )
+    // that positions the system menu); null = hidden.
+    data class MenuState(val rect: Rect)
 
     var menuState by mutableStateOf<MenuState?>(null)
         private set
 
+    // Text captured by the reader's own selection, alive at menu time.
+    // Null when the menu came from a stray showMenu call (no selection).
+    var selectedText: String? = null
+        private set
+
     override var status: TextToolbarStatus = TextToolbarStatus.Hidden
         private set
+
+    // Show the menu for an own-selection (rect in root-view coords).
+    fun showSelectionMenu(rect: Rect, text: String) {
+        // Pause the moment the menu appears: the tap that set the word
+        // seeks while playing, so the voice would keep speaking under
+        // the menu.
+        onPauseReading()
+        selectedText = text
+        menuState = MenuState(rect)
+        status = TextToolbarStatus.Shown
+    }
 
     override fun showMenu(
         rect: Rect,
@@ -177,51 +193,35 @@ class ReaderTextToolbar(
         onCutRequested: (() -> Unit)?,
         onSelectAllRequested: (() -> Unit)?,
     ) {
-        // Pause the moment the menu appears: the tap that set the word
-        // seeks while playing, so the voice would keep speaking under
-        // the menu (fires twice per selection; pause is idempotent).
+        // Dead path since the app owns selection now (no SelectionContainer
+        // left to call it): show the menu with no captured text, so a
+        // stray call degrades to the tapped-word path instead of crashing.
         onPauseReading()
-        selectLog("showMenu rect=$rect copyCb=${onCopyRequested != null}")
-        menuState = MenuState(rect, onCopyRequested)
+        selectedText = null
+        menuState = MenuState(rect)
         status = TextToolbarStatus.Shown
     }
 
     override fun hide() {
         menuState = null
+        selectedText = null
         status = TextToolbarStatus.Hidden
     }
 
-    // Text for Translate/Share/Search: the tapped word first; a drag
-    // selection (no tap) is copied to the clipboard and read back.
-    // The copy must not eat the user's clipboard: save the clip
-    // first, read the selection, then put the saved clip back —
-    // translating a word used to replace the long text Lite reads.
-    private fun resolveText(): String? {
-        getSelectedWord()?.let {
-            selectLog("resolveText tappedWord len=${it.length} text=${it.take(30)}")
-            return it
-        }
-        val savedClip = getClipboardClip()
-        val hadMenuState = menuState != null
-        val hadCopyCb = menuState?.onCopyRequested != null
-        menuState?.onCopyRequested?.invoke()
-        val text = readClipboardText()?.takeIf { it.isNotBlank() }
-        selectLog("resolveText copyPath menuState=$hadMenuState copyCb=$hadCopyCb clipboardLen=${text?.length} text=${text?.take(30)}")
-        savedClip?.let(setClipboardClip)
-        return text
-    }
+    // Text for Translate/Copy/Share/Search: the drag selection first
+    // (captured while alive), then the tapped word; null when neither.
+    private fun resolveText(): String? =
+        selectedText?.takeIf { it.isNotBlank() } ?: getSelectedWord()
 
     /** Copy the selection (system clipboard), then hide the menu. */
     fun copy() {
-        selectLog("copy menuState=${menuState != null} copyCb=${menuState?.onCopyRequested != null}")
-        menuState?.onCopyRequested?.invoke()
+        resolveText()?.let { copyText(it) }
         hide()
     }
 
     /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent), hide the menu, and (Lite only) hide the panel so the dialog-style panel is visible. */
     fun translate() {
         val text = resolveText() ?: run {
-            selectLog("translate resolveText=null, no panel")
             return
         }
         // Silence the reader BEFORE the Translate panel opens: the
@@ -231,7 +231,6 @@ class ReaderTextToolbar(
         onHideLitePanel()
         hide()
         val opened = openTranslateApp(text)
-        selectLog("translate len=${text.length} text=${text.take(30)} opened=$opened")
         if (!opened) openUrl(translateUrl(text))
     }
 
@@ -261,17 +260,15 @@ fun createReaderTextToolbar(
 ): ReaderTextToolbar = ReaderTextToolbar(
     getSelectedWord = getSelectedWord,
     openUrl = { url -> openUrl(context, url) },
-    readClipboardText = { readClipboardText(context) },
     shareText = { text -> shareText(context, text) },
     openTranslateApp = { text -> openTranslateApp(context, text) },
     onHideLitePanel = onHideLitePanel,
     onPauseReading = onPauseReading,
-    getClipboardClip = {
-        runCatching { clipboardManager(context)?.primaryClip }.getOrNull()
-    },
-    setClipboardClip = { clip ->
-        clip?.let {
-            runCatching { clipboardManager(context)?.setPrimaryClip(it) }
+    copyText = { text ->
+        runCatching {
+            clipboardManager(context)?.setPrimaryClip(
+                ClipData.newPlainText("SeeLess", text),
+            )
         }
     },
 )
@@ -303,28 +300,7 @@ private fun shareText(context: Context, text: String) {
 private fun clipboardManager(context: Context): ClipboardManager? =
     context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
 
-private fun readClipboardText(context: Context): String? {
-    val clipboard =
-        context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            ?: return null
-    val clip = clipboard.primaryClip ?: return null
-    if (clip.itemCount == 0) return null
-    return clip.getItemAt(0)?.text?.toString()
-}
-
 private const val TAG = "ReaderSelectionMenu"
-
-// Temporary diagnostic tag for the drag-select race (Dec 2026): one tag
-// so Termux filters one stream (logcat -s SeeLessSelect). Remove the
-// logs + this tag once the cause is confirmed.
-// Log.d throws on the JVM (unit tests run there), so the diagnostic
-// logs go through runCatching — a test must never fail on a log line.
-// Internal, not private: ReaderContent logs to the same tag.
-internal const val SELECT_LOG_TAG = "SeeLessSelect"
-
-internal fun selectLog(message: String) {
-    runCatching { Log.d(SELECT_LOG_TAG, message) }
-}
 
 // Menu host: renders the toolbar's menu as a Popup above the selection.
 // Placed as a full-size sibling of the reader content; the selection rect
