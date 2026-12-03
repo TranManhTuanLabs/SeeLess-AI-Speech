@@ -6,6 +6,8 @@
 
 Executable work only. Status of product reality → `PROJECT_STATE.md`. History → `CHANGELOG.md`.
 
+> **PR-time — version workflow (2026-12-03):** `versionName` in `app/build.gradle.kts` is computed now ("0.9.12 (Build N)"), so when this branch syncs/merges to main, main's workflow step "Read short version" must grep `appVersionName` instead of `versionName =` (its sed needs a quoted X.Y.Z) — otherwise its guard fails and no pre-release publishes.
+
 ---
 
 ## Open — Fast Read (RSVP) — merged to main (PR #1, `7b3c9dd`); improvements on branch `feature/lite-overlay-improvements`

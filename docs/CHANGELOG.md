@@ -1,5 +1,9 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Version advances per build (2026-12-03)
+- **Fix (Manh's live test):** at install time the app still showed the old version — `versionCode` (40) and `versionName` ("0.9.12-FreePlan-Stable-Release-OK") were static, so every CI build looked like the same version to the installer and app info. Now one CI build = one newer version: `versionCode` is the GitHub run number (127, 128, … — only grows, so upgrades always apply) and `versionName` is "0.9.12 (Build N)" — the same string the app already shows in Settings/Home. Local builds stay versionCode 40 / "0.9.12 (Build local)". The in-app display logic is unchanged (`SHORT_VERSION` is still "0.9.12" from the base name).
+- **PR-time note (do not lose):** main's workflow step "Read short version" greps `versionName =` for a quoted X.Y.Z — the `versionName` line is computed now, so when this branch syncs/merges to main that step must grep `appVersionName` instead, or its guard fails and no pre-release publishes.
+
 ### Lite in-app button opens Read tab (2026-12-03)
 - **Correction (Manh's live test on Build #124):** he had asked for the Speak tab at 10:43 but meant **Read** — from the Lite reading panel the natural destination is the Read tab, not Speak. The Lite topbar in-app button now opens the main app straight to the **Read** tab (`extra_open_tab=read`, pager index 1); `TAB_SPEAK` is gone (was only used by this button) and "speak" is now an unknown name (ignored, never crashes the open). The bubble menu's open-app row stays plain (no tab). The actual tab switch on device is live-test only.
 
