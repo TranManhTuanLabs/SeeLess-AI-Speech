@@ -292,7 +292,7 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   / reload / stop) via an injectable clock (default
   `System.currentTimeMillis`). Full: completion block between the content
   and the controls + confetti overlaying the whole tab. Lite: overlay in
-  the panel + 3 s delayed exit (`LaunchedEffect` → `onClose()`); the
+  the panel + 5 s delayed exit (`LaunchedEffect` → `onClose()`); the
   manager no longer hides on `finished` (the panel owns the delay).
 - **Lite speech chaining (round #2 fix):** `WordPlayer` latches
   `speechActive` per play session (reset only on load/pause/finish and on

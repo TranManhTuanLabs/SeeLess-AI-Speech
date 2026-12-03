@@ -1,5 +1,8 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Celebration: turmeric congratulations + Lite stays 5 s (2026-12-03)
+- **Fix (Manh's live test):** Lite hid ~3 s after finishing — too fast to tap Share. The panel now stays **5 s** (confetti burst is still ~3 s; the congratulations + share row stay 2 s longer). **Colors:** the congratulations line is now a **turmeric fill (`#D97706`) with white text on both surfaces** (Lite: was dark pill + yellow text; Full: was plain onSurface text with no background — now the same turmeric pill, to try on device).
+
 ### Re-show delay 3 s → 5 s (2026-12-03)
 - **Fix (Manh's live test):** with the 3 s timer the panel came back while the Google Translate popup was still open — translating a second word then sent the new text to a popup already holding the old text, and it did not take the new word. The delay is now **5 s**, so the user closes Translate first and the panel comes back just in time. If he stays in Translate longer than 5 s, the panel still returns while it is open (timer only, no close detection — the trampoline route was already rejected). Supersedes the 3 s in the "Hide Lite panel" section below.
 

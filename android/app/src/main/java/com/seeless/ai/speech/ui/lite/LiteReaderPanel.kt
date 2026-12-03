@@ -154,7 +154,8 @@ fun LiteReaderPanel(
                     }
                     ReaderSelectionMenuHost(toolbar = textToolbar)
                     // Finished read: congratulations + confetti + share
-                    // row, then exit after ~3 s; the bubble stays.
+                    // row, then exit after ~5 s (was 3 s: too fast to
+                    // tap Share); the bubble stays.
                     val elapsedSeconds = uiState.elapsedSeconds
                     if (uiState.isFinished && elapsedSeconds != null) {
                         CelebrationOverlay(
@@ -163,7 +164,7 @@ fun LiteReaderPanel(
                             modifier = Modifier.fillMaxSize(),
                         )
                         LaunchedEffect(Unit) {
-                            delay(3000)
+                            delay(5000)
                             onClose()
                         }
                     }

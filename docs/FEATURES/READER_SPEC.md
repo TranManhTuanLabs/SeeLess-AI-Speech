@@ -131,8 +131,9 @@ finish) in `uiState.elapsedSeconds`. Full shows the completion block
 share row, above the progress bar) + confetti over the whole tab
 (hand-drawn Canvas, 1 play). Lite shows congratulations + confetti +
 share row (same hand-drawn icons as Full) in the panel
-for ~3 s, then closes itself (`LaunchedEffect` → `onClose()`); the
-Smart Bubble stays. The manager no longer hides on `finished` (the
+for ~5 s, then closes itself (`LaunchedEffect` → `onClose()`); the
+Smart Bubble stays. The congratulations line is a turmeric pill with
+white text on both surfaces (Manh 2026-12-03). The manager no longer hides on `finished` (the
 panel owns the delay). Replay / tap-after-finish / reload / stop reset
 the elapsed time, so the celebration hides.
 

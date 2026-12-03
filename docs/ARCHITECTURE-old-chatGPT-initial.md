@@ -2347,7 +2347,8 @@ while the menu stayed up, and the Text never left composition).
 Celebration on finish: Full shows the
 congratulations line + hand-drawn Canvas party-popper confetti + a 6-platform
 share row above the progress bar; Lite shows congratulations + confetti
-for ~3 s, then exits (bubble stays). Real word count + elapsed time
+for ~5 s, then exits (bubble stays). The congratulations line is a
+turmeric pill with white text on both surfaces (Manh 2026-12-03). Real word count + elapsed time
 come from `ReaderViewModel` (wall-clock from first play to
 `player.finished`); the text/URLs are pure functions in
 `ReaderCelebration.kt` (Mac formats, SeeLess name + repo link).

@@ -66,7 +66,8 @@ fun CelebrationAnimation(modifier: Modifier = Modifier) {
     }
 }
 
-// One burst lasts ~3 s, matching the Lite panel's exit delay.
+// One burst lasts ~3 s; the Lite panel exits after 5 s, so the share
+// row stays tappable after the burst ends.
 private const val BURST_MS = 3000
 private const val PARTICLE_COUNT = 110
 
@@ -90,6 +91,12 @@ private data class ConfettiParticle(
 )
 
 private val GOLD = Color(0xFFFFD54F)
+
+// Turmeric fill for the congratulations line (both surfaces) + white
+// text (Manh 2026-12-03): the dark pill + yellow text was hard to tell
+// from the reader text behind the confetti; the share row needs the
+// line to stand out while the user finds Share.
+private val TURMERIC = Color(0xFFD97706)
 
 private val CONFETTI_COLORS = listOf(
     Color(0xFFE53935),
@@ -176,7 +183,7 @@ private fun starPath(center: Offset, outer: Float, angleDeg: Float): Path {
 }
 
 // Lite finished read: congratulations + confetti + share row, filling
-// the panel (the panel exits ~3 s later, the bubble stays).
+// the panel (the panel exits ~5 s later, the bubble stays).
 @Composable
 fun CelebrationOverlay(
     wordCount: Int,
@@ -192,18 +199,18 @@ fun CelebrationOverlay(
                 .align(Alignment.BottomCenter),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Dark pill + yellow text: the line must not blend with the
-            // focus/around text colors behind the confetti.
+            // Turmeric pill + white text: the congratulations line
+            // must stand out from the reader text behind the confetti.
             Box(
                 modifier = Modifier
-                    .background(Color(0xFF222222), RoundedCornerShape(8.dp))
+                    .background(TURMERIC, RoundedCornerShape(8.dp))
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = completionText(wordCount, elapsedSeconds),
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color(0xFFFFD54F),
+                    color = Color.White,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -219,17 +226,26 @@ fun CompletionBlock(
     elapsedSeconds: Long,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = completionText(wordCount, elapsedSeconds),
-            style = MaterialTheme.typography.titleMedium,
-            // Explicit onSurface: Full's Read screen has no Surface
-            // ancestor, so the ambient content color is black and the
-            // line vanished into the dark theme background.
-            color = MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Turmeric highlight + white text, same pill as Lite (Manh
+        // 2026-12-03, to try on device): the plain onSurface line
+        // blended into the reader text.
+        Box(
+            modifier = Modifier
+                .background(TURMERIC, RoundedCornerShape(8.dp))
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = completionText(wordCount, elapsedSeconds),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color.White,
+                textAlign = TextAlign.Center,
+            )
+        }
         ShareRow(text = shareText(wordCount, elapsedSeconds))
     }
 }
