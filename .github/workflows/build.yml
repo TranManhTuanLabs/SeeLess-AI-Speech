@@ -3,13 +3,16 @@
 # the old separate Tests workflow is gone — one run number per commit, like
 # the Mac (test.yml) and Windows (build.yml) repos). Build first
 # (:app:assembleDebug), then unit tests (testDebugUnitTest); the artifact
-# and the main-only pre-release are only produced when BOTH are green, so a
+# and the pre-releases are only produced when BOTH are green, so a
 # red test never ships an APK. The artifact is the file Manh installs on the
 # phone for live testing. On main pushes, the same build also publishes
 # a public pre-release (tag v<version>-<Build run>) so the APK can be
 # downloaded straight, no GitHub login — like the Windows repo's build.yml.
-# Old preview releases are deleted first, so only the newest preview stays.
-# Tags ending in -saved are kept (same rule as before).
+# Feature-branch pushes publish their own pre-release too
+# (tag v<version>-<Build run>-branch). Old preview releases are deleted
+# first, so only the newest preview stays — per branch, so one branch
+# never deletes another branch's preview. Tags ending in -saved are kept
+# (same rule as before).
 name: Build
 
 on:
@@ -124,16 +127,18 @@ jobs:
           path: android/${{ env.APK_NAME }}
           retention-days: 30
 
-      # --- Public pre-release, main pushes only (Windows-style) ---
+      # --- Public pre-release (Windows-style) ---
       # The preview tag uses the Build run number, so preview N always
-      # matches Build run N (e.g. v0.9.12-66). Feature branches and PRs
+      # matches Build run N (e.g. v0.9.12-66 on main). Feature-branch
+      # pushes get their own pre-release below (tag ...-branch); PRs
       # only get the artifact above, never a release.
 
       # versionName is the single source of truth (app/build.gradle.kts);
       # the tag uses its leading X.Y.Z only (0.9.12, not the full
       # "-FreePlan-Stable-Release-OK" suffix).
+      # Runs on main AND feature branches — the branch pre-release steps
+      # below need the same version output.
       - name: Read short version from appVersionName
-        if: github.ref == 'refs/heads/main'
         id: version
         run: |
           VERSION=$(grep -m1 'appVersionName *=' app/build.gradle.kts | sed -E 's/.*appVersionName *= *"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
@@ -180,5 +185,55 @@ jobs:
           tags=$(gh release list --limit 100 --json tagName,isPrerelease,createdAt --jq '[.[] | select(.isPrerelease and (.tagName | test("^v[0-9.]+-[0-9]+$"))) ] | sort_by(.createdAt) | reverse | .[1:] | .[].tagName')
           for tag in $tags; do
             echo "Deleting old preview release $tag"
+            gh release delete "$tag" --yes --cleanup-tag
+          done
+
+      # --- Branch pre-release (2026-12-04) ---
+      # Feature-branch pushes get their own public pre-release, same as
+      # main but tagged v<version>-<Build run>-branch, so the APK is on
+      # the Releases page without digging into the Actions run. The tag
+      # carries no branch name (Manh: "-branch is enough"), so the
+      # cleanup below filters by the branch the release targets
+      # (target_commitish) — a build only ever deletes older previews of
+      # its own branch, never another branch's, never main's, never -saved.
+      # --target is required: gh release create would otherwise target
+      # the default branch (main) instead of this branch.
+      - name: Rename APK for the branch pre-release
+        if: startsWith(github.ref, 'refs/heads/feature/')
+        run: cp app/build/outputs/apk/debug/app-debug.apk "SeeLess-AI-Speech-${{ github.run_number }}-branch.apk"
+
+      # A re-run of the same Build run re-uploads the same APK to the
+      # existing release instead of failing (same as the main step above).
+      - name: Create branch preview release
+        if: startsWith(github.ref, 'refs/heads/feature/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.version.outputs.version }}-${{ github.run_number }}-branch"
+          APK="SeeLess-AI-Speech-${{ github.run_number }}-branch.apk"
+          NOTES="Preview build from Build run ${{ github.run_number }} (branch ${{ github.ref_name }}, commit ${{ github.sha }}). Debug-signed APK — installs directly, no unzip needed. Not a stable release.
+
+          ## What's new
+          $(git log -1 --pretty=%B | head -5)"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release $TAG already exists (re-run) — uploading asset to it"
+            gh release upload "$TAG" "$APK" --clobber
+          else
+            gh release create "$TAG" --target "${{ github.ref_name }}" --prerelease --title "SeeLess $TAG" --notes "$NOTES" "$APK"
+          fi
+
+      # Delete older branch preview releases of THIS branch only, keeping
+      # the newest. Tags ending in -saved never match the pattern, so they
+      # are kept. Uses the releases API (not gh release list) because the
+      # target branch (target_commitish) is needed for the filter.
+      - name: Delete older branch preview releases
+        if: startsWith(github.ref, 'refs/heads/feature/')
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tags=$(gh api "repos/${{ github.repository }}/releases?per_page=100" | jq -r --arg branch "${{ github.ref_name }}" '[.[] | select(.prerelease and (.tag_name | test("^v[0-9.]+-[0-9]+-branch$")) and (.target_commitish == $branch))] | sort_by(.created_at) | reverse | .[1:] | .[].tag_name')
+          for tag in $tags; do
+            echo "Deleting old branch preview release $tag"
             gh release delete "$tag" --yes --cleanup-tag
           done
