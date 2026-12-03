@@ -58,6 +58,9 @@ fun ReadScreen(showTopTitle: Boolean = true) {
             // Pause the reader before the Translate panel opens, so
             // the voice does not keep speaking under it.
             onPauseReading = { viewModel.pause() },
+            // No panel to hide in Full: the Translate popup opens over
+            // the app itself, so this stays a no-op.
+            onHideLitePanel = {},
             // Full passage text for Select All (menu button): one tap
             // selects the whole passage being read.
             getFullText = { viewModel.uiState.value.words.joinToString(" ") },

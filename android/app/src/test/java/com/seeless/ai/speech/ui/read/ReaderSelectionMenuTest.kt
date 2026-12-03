@@ -267,38 +267,64 @@ class ReaderSelectionMenuTest {
     }
 
     @Test
-    fun translate_opensTranslateAppAndHidesOnlyTheMenu() {
+    fun translate_opensTranslateAppAndHidesPanel() {
         var appText: String? = null
         var opened: String? = null
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
             shareText = {},
             openTranslateApp = { appText = it; true },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.translate()
         assertEquals("hello", appText)
         assertNull(opened)
+        assertTrue(hidden)
         assertNull(toolbar.menuState)
     }
 
     @Test
-    fun translate_fallsBackToWebUrlAndHidesOnlyTheMenu() {
+    fun translate_hidesPanelAfterPausing() {
+        // Order matters: pause first (silence), then hide the panel,
+        // then open Translate — hiding after the intent lands would
+        // leave the voice speaking under the popup.
+        val order = mutableListOf<String>()
+        val toolbar = ReaderTextToolbar(
+            getSelectedWord = { "hello" },
+            openUrl = {},
+            shareText = {},
+            openTranslateApp = { order += "open"; true },
+            onPauseReading = { order += "pause" },
+            onHideLitePanel = { order += "hide" },
+        )
+        toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
+            onCutRequested = null, onSelectAllRequested = null)
+        toolbar.translate()
+        assertEquals(listOf("pause", "hide", "open"), order)
+    }
+
+    @Test
+    fun translate_fallsBackToWebUrlAndHidesPanel() {
         var appCalled = false
         var opened: String? = null
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { "hello" },
             openUrl = { opened = it },
             shareText = {},
             openTranslateApp = { appCalled = true; false },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.translate()
         assertTrue(appCalled)
         assertEquals(translateUrl("hello"), opened)
+        assertTrue(hidden)
         assertNull(toolbar.menuState)
     }
 
@@ -306,16 +332,19 @@ class ReaderSelectionMenuTest {
     fun translate_noText_opensNothing() {
         var appCalled = false
         var opened: String? = null
+        var hidden = false
         val toolbar = ReaderTextToolbar(
             getSelectedWord = { null },
             openUrl = { opened = it },
             shareText = {},
             openTranslateApp = { appCalled = true; true },
+            onHideLitePanel = { hidden = true },
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
         toolbar.translate()
         assertFalse(appCalled)
+        assertFalse(hidden)
         assertNull(opened)
     }
 

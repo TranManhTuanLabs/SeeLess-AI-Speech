@@ -154,6 +154,15 @@ class ReaderViewModel(
     private var wasPlayingBeforeScrub = false
 
     private var rawText: String = ""
+
+    // Passage currently loaded (for the bubble same-text resume rule).
+    val currentText: String get() = rawText
+
+    // Load counter: the Lite re-show timer captures it at hide time and
+    // skips a stale re-show when a newer passage has been loaded since.
+    var textGeneration: Int = 0
+        private set
+
     private var languageTag: String? = null
 
     /** Fires when speech starts (one-voice hook: stop other playback first). */
@@ -257,6 +266,7 @@ class ReaderViewModel(
 
     fun loadText(text: String, languageTag: String?) {
         rawText = text
+        textGeneration++
         this.languageTag = languageTag
         _selectedLine.value = null
         _selectedWord.value = null

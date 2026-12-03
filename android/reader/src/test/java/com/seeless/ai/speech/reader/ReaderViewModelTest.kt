@@ -90,4 +90,20 @@ class ReaderViewModelTest {
         runCurrent()
         assertEquals(null, vm.uiState.value.elapsedSeconds)
     }
+
+    @Test
+    fun `loadText exposes current text and bumps generation`() = runTest {
+        // The Lite re-show timer + bubble same-text rule read these:
+        // generation guards a stale re-show, currentText decides
+        // whether a bubble tap resumes the paused passage or reloads.
+        val vm = ReaderViewModel(backgroundScope, SilentSpeaker())
+        assertEquals("", vm.currentText)
+        assertEquals(0, vm.textGeneration)
+        vm.loadText("one two", null)
+        assertEquals("one two", vm.currentText)
+        assertEquals(1, vm.textGeneration)
+        vm.loadText("three four", null)
+        assertEquals("three four", vm.currentText)
+        assertEquals(2, vm.textGeneration)
+    }
 }

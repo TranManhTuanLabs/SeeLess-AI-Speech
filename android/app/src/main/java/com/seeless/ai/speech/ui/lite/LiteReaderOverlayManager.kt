@@ -17,8 +17,11 @@ import com.seeless.ai.speech.ui.read.createReaderTextToolbar
 import com.seeless.ai.speech.ui.read.selectedWordText
 import com.seeless.ai.speech.ui.theme.SeeLessTheme
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 
 // Lite reader overlay: a centred floating panel over other apps, hosted in
 // a WindowManager overlay window (no Activity, so the app under it never
@@ -51,10 +54,11 @@ class LiteReaderOverlayManager(
         // Full passage text for Select All (menu button): one tap
         // selects the whole passage being read.
         getFullText = { viewModel.uiState.value.words.joinToString(" ") },
-        // The panel stays visible while the Translate popup is open
-        // (Manh 2026-12-03: live-test whether the dialog-style popup is
-        // covered by the overlay); only the reader pauses, so Play
-        // resumes from the same word after the popup closes.
+        // Hide the panel while Translate opens: the popup is a normal
+        // app window, so the overlay panel covers it (live test
+        // 2026-12-03 — keeping the panel visible failed). The hide
+        // only pauses, so the panel comes back at the same word.
+        onHideLitePanel = { hideTemporarily() },
         // Pause (not stop) when the selection menu opens: the position
         // is kept so Play resumes from the selected spot.
         onPauseReading = { viewModel.pause() },
@@ -63,6 +67,13 @@ class LiteReaderOverlayManager(
     private var panelView: View? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var panelLifecycleOwner: OverlayLifecycleOwner? = null
+
+    // Translate-hide episode: the panel is hidden while the popup is
+    // open, then comes back by itself after 3 s. The flag scopes the
+    // bubble same-text resume rule to this episode only.
+    private var hiddenForTranslate = false
+    private var hiddenGeneration = -1
+    private var reShowJob: Job? = null
 
     val isVisible: Boolean get() = panelView != null
 
@@ -75,18 +86,38 @@ class LiteReaderOverlayManager(
 
     /** Open the panel with [text] (no-op without overlay permission). */
     fun show(text: String, languageTag: String?, autoPlay: Boolean = false) {
+        // A fresh bubble tap supersedes the pending Translate re-show.
+        cancelReShow()
         if (!OverlayPermission.canDrawOverlays(context)) {
             Log.w(TAG, "show blocked: no overlay permission")
             return
         }
         if (text.isBlank()) return
         if (panelView != null) {
+            hiddenForTranslate = false
             viewModel.loadText(text, languageTag)
             // Panel already open: reload then read aloud when asked.
             if (autoPlay) startReadingAloud()
             return
         }
+        if (hiddenForTranslate && text == viewModel.currentText) {
+            // Same passage the reader paused on for Translate: resume
+            // it at the paused word instead of reloading from word 0.
+            // A new clipboard text takes the normal load path below.
+            hiddenForTranslate = false
+            if (addPanelView() && autoPlay) startReadingAloud()
+            return
+        }
+        hiddenForTranslate = false
         viewModel.loadText(text, languageTag)
+        if (addPanelView() && autoPlay) startReadingAloud()
+    }
+
+    // Attach the panel view for the ViewModel's current passage (no
+    // reload): show() uses it for a fresh passage, the Translate
+    // re-show timer for the paused one. False when the window could
+    // not be added.
+    private fun addPanelView(): Boolean {
         val (screenWidth, screenHeight) = screenSize()
         val params = WindowManager.LayoutParams(
             (screenWidth * 0.92).toInt(),
@@ -132,7 +163,7 @@ class LiteReaderOverlayManager(
         } catch (t: Throwable) {
             Log.w(TAG, "addView failed: ${t.message}")
             owner.onDestroy()
-            return
+            return false
         }
         panelView = view
         layoutParams = params
@@ -141,8 +172,7 @@ class LiteReaderOverlayManager(
         owner.onResume()
         // Take focus so the Back key listener above receives key events.
         view.requestFocus()
-        // Bubble tap in Fast Read mode: read aloud at once, like Speak.
-        if (autoPlay) startReadingAloud()
+        return true
     }
 
     // ViewTree* classes exist at runtime but the Kotlin compiler cannot see
@@ -176,8 +206,46 @@ class LiteReaderOverlayManager(
 
     /** Stop reading and remove the panel (bubble stays). */
     fun hide() {
-        val view = panelView ?: return
+        cancelReShow()
+        hiddenForTranslate = false
+        if (panelView == null) return
         viewModel.stop()
+        detachPanelView()
+    }
+
+    // Hide the panel while Translate opens (pause only — the position
+    // is kept), then bring it back by itself after 3 s at the same
+    // word, still paused. Never stops: hide() is the one that resets
+    // to word 0 (X button, finish, Back).
+    fun hideTemporarily() {
+        if (panelView == null) return
+        cancelReShow()
+        viewModel.pause()
+        detachPanelView()
+        hiddenForTranslate = true
+        hiddenGeneration = viewModel.textGeneration
+        reShowJob = scope.launch {
+            delay(RE_SHOW_DELAY_MS)
+            // Only the paused passage comes back: a newer load (bubble
+            // tap with new text) clears the flag and cancels this job.
+            if (hiddenForTranslate && viewModel.textGeneration == hiddenGeneration) {
+                hiddenForTranslate = false
+                addPanelView()
+            }
+        }
+    }
+
+    // Drop the pending Translate re-show (fresh bubble tap, full hide,
+    // or a new temp-hide restarting the timer).
+    private fun cancelReShow() {
+        reShowJob?.cancel()
+        reShowJob = null
+    }
+
+    // Remove the panel view and tear its lifecycle owner down (the
+    // ViewModel state — words, position, elapsed — is untouched).
+    private fun detachPanelView() {
+        val view = panelView ?: return
         try {
             windowManager.removeView(view)
         } catch (_: Throwable) {
@@ -218,5 +286,10 @@ class LiteReaderOverlayManager(
 
     companion object {
         private const val TAG = "SeeLessLiteReader"
+
+        // Translate re-show delay: the popup shows the translation
+        // instantly, so 3 s covers a quick glance before the panel
+        // comes back by itself at the paused word (Manh 2026-12-03).
+        private const val RE_SHOW_DELAY_MS = 3000L
     }
 }

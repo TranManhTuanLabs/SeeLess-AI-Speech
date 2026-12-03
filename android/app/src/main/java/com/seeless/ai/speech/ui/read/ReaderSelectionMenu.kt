@@ -145,10 +145,12 @@ class ReaderTextToolbar(
     // Pause the reader before Translate opens (pause only — the position
     // is kept, so Play resumes from the same word after the popup
     // closes). Without it the voice keeps speaking under the Translate
-    // panel. The Lite panel itself stays visible while the popup is
-    // open (Manh 2026-12-03: live-test whether the popup is covered by
-    // the panel — it is a dialog-style activity under the overlay).
+    // panel.
     private val onPauseReading: () -> Unit = {},
+    // Hide the Lite panel before Translate opens: the popup is a normal
+    // app-window activity, so the overlay panel covers it (live test
+    // 2026-12-03). Full wires a no-op — it has no panel to hide.
+    private val onHideLitePanel: () -> Unit = {},
     // Copy writes the captured text straight to the clipboard (user
     // intent only — no selection readback, so the clipboard Lite reads
     // from is never overwritten by a selection read).
@@ -231,7 +233,7 @@ class ReaderTextToolbar(
         }
     }
 
-    /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent) and hide the menu; the Lite panel stays visible so reading continues after the popup closes. */
+    /** Open Google Translate's floating panel with the selected text (web URL fallback when the app is absent) and hide the menu; in Lite the panel hides too (it would cover the popup) and comes back by itself after ~3 s at the same word. */
     fun translate() {
         val text = resolveText() ?: run {
             return
@@ -240,6 +242,10 @@ class ReaderTextToolbar(
         // panel is a separate activity, so stopping after the intent
         // lands too late and the word is spoken under it.
         onPauseReading()
+        // Hide the Lite panel first (pause only, position kept): the
+        // popup is a normal app window UNDER the overlay, so a visible
+        // panel covers it (live test 2026-12-03).
+        onHideLitePanel()
         hide()
         val opened = openTranslateApp(text)
         if (!opened) openUrl(translateUrl(text))
@@ -266,6 +272,7 @@ class ReaderTextToolbar(
 fun createReaderTextToolbar(
     context: Context,
     onPauseReading: () -> Unit = {},
+    onHideLitePanel: () -> Unit = {},
     getFullText: () -> String? = { null },
     getSelectedWord: () -> String?,
 ): ReaderTextToolbar = ReaderTextToolbar(
@@ -274,6 +281,7 @@ fun createReaderTextToolbar(
     shareText = { text -> shareText(context, text) },
     openTranslateApp = { text -> openTranslateApp(context, text) },
     onPauseReading = onPauseReading,
+    onHideLitePanel = onHideLitePanel,
     getFullText = getFullText,
     copyText = { text ->
         runCatching {

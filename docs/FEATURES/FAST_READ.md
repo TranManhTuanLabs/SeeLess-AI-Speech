@@ -123,13 +123,13 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   activity is resolved at runtime via `queryIntentActivities` (the
   `com.google.android.apps.translate` entry, pinned with
   `setClassName`, so no app chooser); when the Translate app is absent,
-  the web URL opens instead. In Lite, Translate no longer hides the
-  panel (Manh 2026-12-03, reverses 05:08): the panel stays visible
-  while the popup is open, so closing it returns to the reading
-  position instead of restarting from word 0; the reader only pauses,
-  Play resumes from the same word. Live test must confirm whether the
-  dialog-style PROCESS_TEXT panel (a normal app window, UNDER the
-  overlay) is covered by the panel. Follow-up 2026-12-03: the
+  the web URL opens instead. In Lite, Translate hides the panel again
+  (Manh 2026-12-03, live test on Build #123 proved the dialog-style
+  popup IS covered by the overlay panel — the 2026-12-03 "panel stays
+  visible" try is reverted): the hide only pauses, so the panel comes
+  back by itself after 3 s at the same word, still paused, and Play
+  resumes from there; a bubble tap with the same text resumes the
+  paused panel, new text loads fresh. Follow-up 2026-12-03: the
   text-loss bug is in BOTH Lite and Full (the Translate app opens empty
   in both — the web URL's `?text=` is a browser-SPA parameter the app
   does not read; see the research report
