@@ -1,5 +1,9 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Baseline: Build #131 (2026-12-03)
+- **Decision (Manh):** the Build #131 state is the NEW stable baseline (branch `feature/lite-overlay-improvements` at `a6303537` + docs `b6bd8a49`; supersedes the 2026-12-02 baseline main `a92b9d5` / build 62). Status: CI running, live test pending — confirmed once green + live-tested.
+- **Rules (Manh):** every new feature on top of the baseline is recorded in full in the docs in the same round; later work (dictionary, WebView, …) goes on a NEW branch off the baseline.
+
 ### Spec: Translate hide/show limitation + panel UI frozen (2026-12-03)
 - **Spec (Manh):** READER_SPEC, FAST_READ, ARCHITECTURE (both files) and PROJECT_STATE now record WHY the panel must hide on Translate and return by timer: the Lite overlay sits above normal windows while the Translate popup is a dialog-themed normal Activity that opens under it; no close signal exists, so the 6 s timer + bubble tap is the only return path (6 s is a heuristic, not a guarantee).
 - **Decision (Manh):** panel UI is FROZEN as it is now (Build #131 state) — update it again only when a new feature is added.

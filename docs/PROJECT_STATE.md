@@ -71,8 +71,10 @@ device-tested yet.
 
 | Field | Value |
 |-------|--------|
-| **versionName** | `0.9.12-FreePlan-Stable-Release-OK` |
-| **versionCode** | `40` |
+| **versionName** | `0.9.12 (Build N)` — computed per CI build from `GITHUB_RUN_NUMBER` (local builds: `0.9.12 (Build local)`) |
+| **versionCode** | `GITHUB_RUN_NUMBER` per CI build (local builds: `40`) |
+| **Baseline** | **Build #131 state** — branch `feature/lite-overlay-improvements` at `a6303537` (+ docs `b6bd8a49`): all round #6 + follow-up work, both 5 s timers at 6 s, panel UI frozen. Supersedes the 2026-12-02 baseline (main `a92b9d5` / build 62). |
+| **Baseline status** | CI running (check ~12:50, 2026-12-03); live test pending — the baseline is CONFIRMED once Build #131 is green + Manh live-tests it. |
 | **Role** | Stable **product source** baseline for release preparation |
 | **UX/UI color baseline** | **HomeUX-PureDark** (extends Homecolors.zip; do not overwrite Homecolors) |
 | **Google Play published** | **NO** |
@@ -88,6 +90,8 @@ device-tested yet.
 | DEVICE_TEST | NOT_STARTED at docs checkpoint |
 
 Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
+
+**Baseline rules (Manh 2026-12-03):** (1) every new feature added on top of the baseline is recorded in full in the docs (CHANGELOG + spec docs) in the same round; (2) later work — dictionary, WebView, … — goes on a NEW branch off the baseline, not on `feature/lite-overlay-improvements`. The dictionary Custom Tab commit (`44d30e4`, parked on local branch `dict-custom-tab`) moves to the new branch after the #131 `-saved` preview.
 
 ---
 
