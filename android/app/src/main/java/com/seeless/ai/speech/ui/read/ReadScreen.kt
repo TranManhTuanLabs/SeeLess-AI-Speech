@@ -102,13 +102,13 @@ fun ReadScreen(showTopTitle: Boolean = true) {
 
     // Confetti overlays the whole tab when a read finishes (play once).
     Box(modifier = Modifier.fillMaxSize()) {
-        // Slim top padding so the topbar takes less reading space;
-        // bottom + horizontal padding and the gaps stay as they are.
+        // Slim top chrome, same numbers as Lite (Manh 2026-12-04):
+        // top 8 -> 4dp, topbar-to-reading gap 12 -> 8dp.
         Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
             // Topbar: title (when shown) + reload + open Lite + settings gear.
             // The icon row is always shown: the tab hides only the headline.

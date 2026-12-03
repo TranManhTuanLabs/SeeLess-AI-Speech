@@ -116,11 +116,13 @@ fun SeeLessAppRoot() {
                 shadowElevation = 0.dp,
                 color = rootBg,
             ) {
+                // Slim top bar (Manh 2026-12-04): less height above the
+                // reading area — row vertical 4 -> 2dp, pill vertical 6 -> 4dp.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -137,7 +139,7 @@ fun SeeLessAppRoot() {
                             .background(MaterialTheme.colorScheme.primary)
                             .border(1.dp, MaterialTheme.colorScheme.primary, pillShape)
                             .clickable { showPlan = true }
-                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(

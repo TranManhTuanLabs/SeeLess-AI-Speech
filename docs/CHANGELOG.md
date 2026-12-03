@@ -1,5 +1,12 @@
 ## Unreleased — branch `feature/dictionary-custom-tab`
 
+### Tighter dictionary row, slimmer topbars, dictionary links in a card (2026-12-04)
+
+- **Fix (Manh's live test on Build #148):** the dictionary links sat too far apart — the row used 8dp between buttons and each button kept the 8dp default side padding, so ~24dp sat between two link names. Now 4dp between buttons + 4dp side padding inside each button (~12dp between names). Button height stays 36dp.
+- **Fix (Lite topbar, Manh 2026-12-04):** still too tall — the drag-handle top padding goes 4→2dp and the title row vertical padding 2→1dp, so the topbar goes 60→56dp. The 48dp icon buttons are untouched.
+- **Fix (Full topbar, same numbers as Lite, Manh 2026-12-04):** the app top bar (shared by all tabs) goes slimmer — row vertical padding 4→2dp and the FREE PLAN pill vertical padding 6→4dp; the Read tab column top padding goes 8→4dp and the topbar-to-reading gap 12→8dp. Live-test: the top chrome takes less reading space on both surfaces.
+- **Change (Settings dictionary links, Manh 2026-12-04):** the section no longer sprawls open across Settings — it is a card, collapsed by default ("Dictionary links (5)" + chevron), tap the header to expand. Each input has a description below it (Mac-style small text) instead of relying on the placeholder: name → "The name shown on the dictionary row."; link → "Use {word} for the selected word, {text} for the whole selection. Only http(s) addresses work." Live-test: Full → Settings → tap "Dictionary links" to expand, add a link and read the descriptions; Lite's Settings still shows no section.
+
 ### Speech architecture recorded as the settled design (2026-12-04)
 
 - **Architecture (Manh 2026-12-04):** the speech design is now written down as the app's architecture in `docs/ARCHITECTURE.md` §15.1 (mirrored in `docs/ARCHITECTURE-old-chatGPT-initial.md`): one `SpeechProvider` abstraction with many engines behind it (system Android TTS, Google engine, local, cloud), a `WordPlayer` with one shared word pointer and two drivers (WPM timer / TTS speech), and word-sync — the voice drives the highlight via Android `TextToSpeech.onRangeStart` → `RangeStart` → `currentWordIndex`. No code changed; the spec records what the code already does (ported from TransPeek-Windows `IWordPlayer`, following the Mac/SwiftRead direction). Auto-switch (per-word language segmenter) stays open research, scheduled 2026-12-07.

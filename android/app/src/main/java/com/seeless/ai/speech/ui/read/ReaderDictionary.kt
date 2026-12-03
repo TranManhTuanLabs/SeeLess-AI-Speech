@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -308,7 +309,10 @@ fun DictionaryLinksRow(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        // Tight gaps (Manh 2026-12-04): the links sat too far apart —
+        // 4dp between buttons + 4dp side padding inside each button
+        // (was 8dp + 8dp).
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         links.forEach { (link, url) ->
             // Short buttons (36dp, not the 48dp button default): the row
@@ -316,6 +320,7 @@ fun DictionaryLinksRow(
             TextButton(
                 onClick = { openDictionaryLink(context, url, openMode) },
                 modifier = Modifier.height(36.dp),
+                contentPadding = PaddingValues(horizontal = 4.dp),
             ) {
                 // Icon + label (Mac: 16dp icon, 4dp gap, link name).
                 Row(

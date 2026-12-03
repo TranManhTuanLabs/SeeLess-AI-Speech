@@ -12,7 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,7 +34,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -92,6 +94,9 @@ fun ReaderSettingsPanel(
     var newLinkName by remember { mutableStateOf("") }
     var newLinkTemplate by remember { mutableStateOf("") }
     var addLinkError by remember { mutableStateOf<String?>(null) }
+    // Card collapsed by default (Manh 2026-12-04): the open list +
+    // add form took the whole Settings; tap the header to expand.
+    var dictLinksExpanded by remember { mutableStateOf(false) }
     val saveDictLinks: (List<DictionaryLink>) -> Unit = { updated ->
         app.featurePreferences.dictionaryLinksOverride = encodeDictionaryLinks(updated)
         dictLinks = updated
@@ -355,70 +360,107 @@ fun ReaderSettingsPanel(
         // deleted and re-added (Manh: people learning another language
         // remove the English links they do not use).
         if (showDictionaryLinkCustomization) {
-            Text(
-                text = "Dictionary links",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            dictLinks.forEachIndexed { index, link ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    // Icon + name, same style as the dictionary row.
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    // Card header: tap to expand / collapse the list.
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(role = Role.Button) {
+                                dictLinksExpanded = !dictLinksExpanded
+                            },
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.weight(1f),
                     ) {
-                        DictionaryLinkIcon(link)
                         Text(
-                            text = link.name,
+                            text = "Dictionary links (${dictLinks.size})",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f),
                         )
-                    }
-                    IconButton(onClick = { deleteDictLink(index) }) {
                         Icon(
-                            Icons.Filled.Delete,
-                            contentDescription = "Delete ${link.name}",
-                            tint = MaterialTheme.colorScheme.onSurface,
+                            if (dictLinksExpanded) Icons.Filled.ExpandLess
+                            else Icons.Filled.ExpandMore,
+                            contentDescription = if (dictLinksExpanded) "Collapse" else "Expand",
                         )
                     }
-                }
-            }
-            // Add a custom link: name + URL template with {word} / {text}.
-            OutlinedTextField(
-                value = newLinkName,
-                onValueChange = { newLinkName = it; addLinkError = null },
-                label = { Text("Name") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                value = newLinkTemplate,
-                onValueChange = { newLinkTemplate = it; addLinkError = null },
-                label = { Text("Link (URL with {word} or {text})") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            if (addLinkError != null) {
-                Text(
-                    text = addLinkError!!,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Button(onClick = addDictLink) {
-                    Text("Add link")
-                }
-                TextButton(onClick = resetDictLinks) {
-                    Text("Reset to defaults")
+                    if (dictLinksExpanded) {
+                        dictLinks.forEachIndexed { index, link ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                // Icon + name, same style as the dictionary row.
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    DictionaryLinkIcon(link)
+                                    Text(
+                                        text = link.name,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                IconButton(onClick = { deleteDictLink(index) }) {
+                                    Icon(
+                                        Icons.Filled.Delete,
+                                        contentDescription = "Delete ${link.name}",
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                            }
+                        }
+                        // Add a custom link: name + URL template with
+                        // {word} / {text}. Each field has a description
+                        // below it (Mac-style): a placeholder alone does
+                        // not explain what to type.
+                        OutlinedTextField(
+                            value = newLinkName,
+                            onValueChange = { newLinkName = it; addLinkError = null },
+                            label = { Text("Name") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "The name shown on the dictionary row.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        OutlinedTextField(
+                            value = newLinkTemplate,
+                            onValueChange = { newLinkTemplate = it; addLinkError = null },
+                            label = { Text("Link (URL with {word} or {text})") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Text(
+                            text = "Use {word} for the selected word, {text} for the whole selection. Only http(s) addresses work.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                        if (addLinkError != null) {
+                            Text(
+                                text = addLinkError!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Button(onClick = addDictLink) {
+                                Text("Add link")
+                            }
+                            TextButton(onClick = resetDictLinks) {
+                                Text("Reset to defaults")
+                            }
+                        }
+                    }
                 }
             }
         }
