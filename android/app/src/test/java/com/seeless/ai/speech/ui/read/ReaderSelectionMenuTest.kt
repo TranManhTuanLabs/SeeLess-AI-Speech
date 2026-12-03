@@ -303,6 +303,9 @@ class ReaderSelectionMenuTest {
         )
         toolbar.showMenu(rect, onCopyRequested = {}, onPasteRequested = null,
             onCutRequested = null, onSelectAllRequested = null)
+        // showMenu pauses too (menu open): clear it, so the assertion
+        // below covers only the translate-time calls.
+        order.clear()
         toolbar.translate()
         assertEquals(listOf("pause", "hide", "open"), order)
     }
