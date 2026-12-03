@@ -272,7 +272,17 @@ four. Default: **Focus 2**.
   the user stays in Translate longer than 6 s, the panel still returns
   while the popup is open, and translating a second word then sends
   the new text to a popup still holding the old text (Translate does
-  not take the new word). Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full
+  not take the new word). Dictionary links (2026-12-03, Manh): a row of Oxford /
+  Cambridge / Google / YouGlish / Cambridge Vi appears when the user
+  selects text, in both Full (next to the share area) and Lite (above
+  the controls); lookup word = the selected word (drag selection first,
+  else the tapped word; multi-word → first word). The row hides while
+  the celebration shows the social share row. The links are copied
+  verbatim from the Mac repo's built-in defaults (`DictionaryLink.swift`)
+  with `{word}` / `{text}` templates; tapping one opens a Chrome Custom
+  Tab (fallback: default browser). Settings has a "Mở từ điển bằng"
+  chooser (Custom Tab / WebView, default Custom Tab); WebView arrives
+  in a separate commit 2. Follow-up 2026-12-03: the text-loss bug is in BOTH Lite and Full
   (the Translate app opens empty in both — the web URL's `?text=` is a
   browser-SPA parameter the app does not read; see the research report
   `research_notes/google-translate-floating-panel-triggers-20261202-2235`).

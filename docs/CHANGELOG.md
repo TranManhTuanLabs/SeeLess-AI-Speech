@@ -1,7 +1,10 @@
-## Unreleased — branch `feature/lite-overlay-improvements`
+## Unreleased — branch `feature/dictionary-custom-tab`
+
+### Dictionary links open in Custom Tab (2026-12-03)
+- **Feature (Manh's decision, try both paths):** a dictionary links row (Oxford, Cambridge, Google, YouGlish, Cambridge Vi) appears when the user selects text, in both Full (Read tab, next to the share area) and Lite (panel, above the controls). Lookup word = the user's selected word (drag selection first, else the tapped word); a multi-word selection looks up its first word. The row hides while the celebration shows the social share row, so the two never overlap. The links are copied verbatim from the Mac repo's built-in defaults (`TransPeek Sources/UI/PopupPanel/DictionaryLink.swift` — Manh: the structure already existed there, just copy it over), including the `{word}` (first word, lowercased) / `{text}` (whole selection) templates and RFC 3986 percent-encoding. Tapping a link opens a Chrome Custom Tab (`androidx.browser:browser:1.10.0`, `CustomTabsIntent.launchUrl`, pinned to a Custom Tabs-capable browser via `CustomTabsClient.getPackageName`); when no such browser exists it falls back to the default browser (ACTION_VIEW). Settings has a "Mở từ điển bằng" chooser (Custom Tab / WebView, persisted in `AppFeaturePreferences`, default Custom Tab) — **choosing WebView still opens the browser in this commit; the embedded WebView screen arrives in a separate commit 2 (own commit, easy to revert).** URL building has unit tests (one per publisher, incl. multi-word → first word, café → caf%C3%A9); opening a Custom Tab is live-test only.
 
 ### Baseline: Build #131 (2026-12-03)
-- **Decision (Manh):** the Build #131 state is the NEW stable baseline (branch `feature/lite-overlay-improvements` at `a6303537` + docs `b6bd8a49`; supersedes the 2026-12-02 baseline main `a92b9d5` / build 62). Status: CI running, live test pending — confirmed once green + live-tested.
+- **Decision (Manh):** the Build #131 state is the NEW stable baseline (branch `feature/lite-overlay-improvements` at `a6303537` + docs `b6bd8a49`; supersedes the 2026-12-02 baseline main `a92b9d5` / build 62). Status: Build #131 GREEN (run 47044751590); `-saved` `v0.9.12-131-saved` published — live test pending.
 - **Rules (Manh):** every new feature on top of the baseline is recorded in full in the docs in the same round; later work (dictionary, WebView, …) goes on a NEW branch off the baseline.
 
 ### Spec: Translate hide/show limitation + panel UI frozen (2026-12-03)

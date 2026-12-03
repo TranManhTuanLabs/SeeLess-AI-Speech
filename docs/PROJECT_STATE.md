@@ -45,6 +45,17 @@ dispose theory, so the reader owns selection now (long-press + drag
 tracked in `WordSelectableText`, text captured while alive; no
 `SelectionContainer`, no clipboard readback); the temporary
 `SeeLessSelect` logs are removed.
+**Dictionary links, commit 1 (Custom Tab, 2026-12-03)** — same branch:
+a row of Oxford / Cambridge / Google / YouGlish / Cambridge Vi (copied
+verbatim from the Mac repo's `DictionaryLink.swift` defaults) appears
+when the user selects text, in Full (next to the share area) and Lite
+(above the controls); lookup word = the selected word, multi-word →
+first word; hidden while the celebration shows. Tapping a link opens a
+Chrome Custom Tab (`androidx.browser:browser:1.10.0`, fallback default
+browser); Settings has a "Mở từ điển bằng" chooser (Custom Tab /
+WebView, persisted, default Custom Tab) — WebView is a separate
+commit 2. URL building is unit-tested; opening a Custom Tab is
+live-test only.
 CI on the first round #6 push (head `56e5a35`) went red — Tests #81 +
 Build #82, both at the compile step: the injectable wall-clock param
 was named `clock`, colliding with the existing `CoroutineTicker`

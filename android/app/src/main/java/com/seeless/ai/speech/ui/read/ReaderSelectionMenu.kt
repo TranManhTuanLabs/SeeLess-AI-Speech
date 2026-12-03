@@ -169,7 +169,9 @@ class ReaderTextToolbar(
 
     // Text captured by the reader's own selection, alive at menu time.
     // Null when the menu came from a stray showMenu call (no selection).
-    var selectedText: String? = null
+    // Mutable state (not a plain var): the dictionary links row reads
+    // it during composition and must recompose when a selection lands.
+    var selectedText by mutableStateOf<String?>(null)
         private set
 
     // Select All requests (counter): the reader content watches it and
@@ -214,10 +216,14 @@ class ReaderTextToolbar(
         status = TextToolbarStatus.Hidden
     }
 
+    // Lookup text for the dictionary links: the drag selection first,
+    // then the tapped word; null when neither is set.
+    fun lookupText(): String? =
+        selectedText?.takeIf { it.isNotBlank() } ?: getSelectedWord()
+
     // Text for Translate/Copy/Share/Search: the drag selection first
     // (captured while alive), then the tapped word; null when neither.
-    private fun resolveText(): String? =
-        selectedText?.takeIf { it.isNotBlank() } ?: getSelectedWord()
+    private fun resolveText(): String? = lookupText()
 
     /** Copy the selection (system clipboard), then hide the menu. */
     fun copy() {

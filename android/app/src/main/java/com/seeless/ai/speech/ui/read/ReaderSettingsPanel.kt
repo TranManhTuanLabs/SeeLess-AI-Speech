@@ -25,7 +25,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.seeless.ai.speech.AppFeaturePreferences
+import com.seeless.ai.speech.SeeLessApp
 import com.seeless.ai.speech.reader.ReaderStyle
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
@@ -61,6 +64,14 @@ fun ReaderSettingsPanel(
         mutableStateOf(contextSizeOptionIndex(uiState.contextSizeRatio).toFloat())
     }
     var sliderChunk by remember { mutableStateOf(uiState.chunkSize.toFloat()) }
+    // Dictionary open mode (persisted SharedPreferences, not the
+    // in-memory reader store): Custom Tab now, WebView in commit 2.
+    val app = LocalContext.current.applicationContext as SeeLessApp
+    var dictMode by remember { mutableStateOf(app.featurePreferences.dictionaryOpenMode) }
+    val setDictMode: (String) -> Unit = { mode ->
+        app.featurePreferences.dictionaryOpenMode = mode
+        dictMode = mode
+    }
     LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
     LaunchedEffect(uiState.fontSizeSp) { sliderFont = uiState.fontSizeSp }
     LaunchedEffect(uiState.contextSizeRatio) {
@@ -262,6 +273,28 @@ fun ReaderSettingsPanel(
             Switch(
                 checked = uiState.showContext,
                 onCheckedChange = { viewModel.setShowContext(it) },
+            )
+        }
+        // Dictionary open mode: Custom Tab now; choosing WebView falls
+        // back to the browser until commit 2 wires the embedded screen.
+        Text(
+            text = "Mở từ điển bằng",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = dictMode == AppFeaturePreferences.DICT_CUSTOM_TAB,
+                onClick = { setDictMode(AppFeaturePreferences.DICT_CUSTOM_TAB) },
+                label = { Text("Custom Tab") },
+            )
+            FilterChip(
+                selected = dictMode == AppFeaturePreferences.DICT_WEBVIEW,
+                onClick = { setDictMode(AppFeaturePreferences.DICT_WEBVIEW) },
+                label = { Text("WebView") },
             )
         }
     }

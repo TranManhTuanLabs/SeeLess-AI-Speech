@@ -98,6 +98,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.android)
     implementation(libs.androidx.savedstate)
     implementation(libs.androidx.activity.compose)
+    // Chrome Custom Tab for the dictionary links (no WebView in commit 1).
+    implementation(libs.androidx.browser)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)

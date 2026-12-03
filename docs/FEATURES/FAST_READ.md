@@ -153,6 +153,19 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   extras, textfairy) — replaced before live test by the runtime-resolved
   approach above, per Manh's decision: no hard-coded class, no
   `ACTION_TRANSLATE`, no internal extras.
+- **Dictionary links** (2026-12-03, Manh — try both paths, commit 1 is
+  Custom Tab): a row of Oxford / Cambridge / Google / YouGlish /
+  Cambridge Vi appears when the user selects text, in both Full (Read
+  tab, next to the share area) and Lite (panel, above the controls);
+  lookup word = the selected word (drag selection first, else the tapped
+  word; multi-word → first word). Hidden while the celebration shows the
+  social share row. Links copied verbatim from the Mac repo's built-in
+  defaults (`DictionaryLink.swift`); tapping one opens a Chrome Custom
+  Tab (`CustomTabsIntent.launchUrl`, pinned via `CustomTabsClient.getPackageName`),
+  fallback default browser. Settings has a "Mở từ điển bằng" chooser
+  (Custom Tab / WebView, persisted, default Custom Tab); WebView arrives
+  in a separate commit 2. URL building is unit-tested; opening a Custom
+  Tab is live-test only.
 - **Celebration on finish** (round #6, Mac §14.5): when a read finishes,
   Full shows "Congratulations! You just read X words in Y minutes, Z
   seconds!" + birthday party-popper confetti 🎉🎊 shooting up + a share

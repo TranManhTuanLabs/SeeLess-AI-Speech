@@ -16,6 +16,11 @@
             <action android:name="android.intent.action.PROCESS_TEXT" />
             <data android:mimeType="text/plain" />
         </intent>
+        <!-- Custom Tab check: getPackageName queries for Custom Tabs
+             browsers (Android 11+ package visibility). -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
         <package android:name="com.google.android.tts" />
         <package android:name="dev.ahmedmohamed.hayaitts" />
         <package android:name="com.k2fsa.sherpa.onnx.tts.engine" />

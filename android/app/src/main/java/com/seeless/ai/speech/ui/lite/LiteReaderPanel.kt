@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
 import com.seeless.ai.speech.ui.read.CelebrationOverlay
+import com.seeless.ai.speech.ui.read.DictionaryLinksRow
 import com.seeless.ai.speech.ui.read.ReaderContent
 import com.seeless.ai.speech.ui.read.ReaderControls
 import com.seeless.ai.speech.ui.read.ReaderSelectionMenuHost
@@ -168,6 +169,12 @@ fun LiteReaderPanel(
                             onClose()
                         }
                     }
+                }
+                // Dictionary links: show for the selected word (hidden
+                // while the celebration shows, so the two never overlap).
+                val lookupText = textToolbar.lookupText()
+                if (lookupText != null && !uiState.isFinished) {
+                    DictionaryLinksRow(lookupText = lookupText)
                 }
                 ReaderControls(
                     viewModel = viewModel,

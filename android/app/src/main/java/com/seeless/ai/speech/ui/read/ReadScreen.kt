@@ -199,6 +199,13 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     }
                     ReaderSelectionMenuHost(toolbar = textToolbar)
                 }
+                // Dictionary links: show for the selected word (hidden
+                // while the celebration shows the social share row, so
+                // the two never overlap).
+                val lookupText = textToolbar.lookupText()
+                if (lookupText != null && !showCelebration) {
+                    DictionaryLinksRow(lookupText = lookupText)
+                }
                 // Finished read: congratulations + share, above the bar.
                 if (showCelebration && elapsedSeconds != null) {
                     CompletionBlock(
