@@ -1,5 +1,6 @@
 package com.seeless.ai.speech.ui.read
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +13,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
@@ -26,6 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.seeless.ai.speech.AppFeaturePreferences
 import com.seeless.ai.speech.SeeLessApp
@@ -86,20 +88,23 @@ fun ReaderSettingsPanel(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // Header: back to reading.
+        // Header: the whole row is the back button (icon + title).
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .clickable(role = Role.Button, onClick = onBack)
+                .semantics { contentDescription = "Back to reading" },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                // Explicit tint: the Read tab has no Surface ancestor, so
-                // the default icon color would stay black in dark mode.
-                Icon(
-                    Icons.Filled.ArrowBack,
-                    contentDescription = "Back to reading",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
+            // Plain icon (no IconButton): the row itself is the tap target.
+            // Explicit tint: the Read tab has no Surface ancestor.
+            Icon(
+                Icons.Filled.ArrowBack,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
             Text(
                 text = "Reading settings",
                 style = MaterialTheme.typography.titleMedium,

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -269,7 +270,12 @@ fun DictionaryLinksRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         links.forEach { (link, url) ->
-            TextButton(onClick = { openDictionaryLink(context, url, openMode) }) {
+            // Short buttons (36dp, not the 48dp button default): the row
+            // stays slim so the reading area keeps its space.
+            TextButton(
+                onClick = { openDictionaryLink(context, url, openMode) },
+                modifier = Modifier.height(36.dp),
+            ) {
                 // Icon + label (Mac: 16dp icon, 4dp gap, link name).
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
