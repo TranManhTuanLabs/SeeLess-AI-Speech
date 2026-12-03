@@ -170,18 +170,22 @@ fun LiteReaderPanel(
                         }
                     }
                 }
-                // Dictionary links: show for the selected word (hidden
-                // while the celebration shows, so the two never overlap).
-                val lookupText = textToolbar.lookupText()
-                if (lookupText != null && !uiState.isFinished) {
-                    DictionaryLinksRow(lookupText = lookupText)
+                // Bottom bar: the dictionary row lives with the controls,
+                // never up in the reading area.
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // Dictionary links: show for the selected word (hidden
+                    // while the celebration shows, so the two never overlap).
+                    val lookupText = textToolbar.lookupText()
+                    if (lookupText != null && !uiState.isFinished) {
+                        DictionaryLinksRow(lookupText = lookupText)
+                    }
+                    ReaderControls(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        showSpeedSlider = showSpeedSlider,
+                        onShowSpeedSliderChange = { showSpeedSlider = it },
+                    )
                 }
-                ReaderControls(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    showSpeedSlider = showSpeedSlider,
-                    onShowSpeedSliderChange = { showSpeedSlider = it },
-                )
             }
         }
     }

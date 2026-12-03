@@ -275,8 +275,8 @@ four. Default: **Focus 2**.
   the new text to a popup still holding the old text (Translate does
   not take the new word). Dictionary links (2026-12-03, Manh): a row of Oxford /
   Cambridge / Google / YouGlish / Cambridge Vi appears when the user
-  selects text, in both Full (next to the share area) and Lite (above
-  the controls); lookup word = the selected word (drag selection first,
+  selects text, in both Full and Lite, directly above the controls
+  (part of the bottom bar); lookup word = the selected word (drag selection first,
   else the tapped word; multi-word → first word). The row hides while
   the celebration shows the social share row. The links are copied
   verbatim from the Mac repo's built-in defaults (`DictionaryLink.swift`)

@@ -199,13 +199,6 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     }
                     ReaderSelectionMenuHost(toolbar = textToolbar)
                 }
-                // Dictionary links: show for the selected word (hidden
-                // while the celebration shows the social share row, so
-                // the two never overlap).
-                val lookupText = textToolbar.lookupText()
-                if (lookupText != null && !showCelebration) {
-                    DictionaryLinksRow(lookupText = lookupText)
-                }
                 // Finished read: congratulations + share, above the bar.
                 if (showCelebration && elapsedSeconds != null) {
                     CompletionBlock(
@@ -213,12 +206,26 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                         elapsedSeconds = elapsedSeconds,
                     )
                 }
-                ReaderControls(
-                    viewModel = viewModel,
-                    uiState = uiState,
-                    showSpeedSlider = showSpeedSlider,
-                    onShowSpeedSliderChange = { showSpeedSlider = it },
-                )
+                // Bottom bar: the dictionary row lives with the controls,
+                // never up in the reading area.
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    // Dictionary links: show for the selected word (hidden
+                    // while the celebration shows the social share row, so
+                    // the two never overlap).
+                    val lookupText = textToolbar.lookupText()
+                    if (lookupText != null && !showCelebration) {
+                        DictionaryLinksRow(lookupText = lookupText)
+                    }
+                    ReaderControls(
+                        viewModel = viewModel,
+                        uiState = uiState,
+                        showSpeedSlider = showSpeedSlider,
+                        onShowSpeedSliderChange = { showSpeedSlider = it },
+                    )
+                }
             }
         }
         if (showCelebration) {
