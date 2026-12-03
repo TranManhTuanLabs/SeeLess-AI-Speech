@@ -5,6 +5,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- INTERNET is a normal permission (auto-granted at install, no
+         prompt): the dictionary favicon loader fetches from Google's
+         favicon service over HTTPS — without this every fetch fails
+         and every link falls back to the first-letter tile. -->
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <queries>
         <intent>

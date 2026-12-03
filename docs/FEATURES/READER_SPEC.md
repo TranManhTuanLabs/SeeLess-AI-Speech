@@ -128,9 +128,10 @@ polling would work — both need user opt-in, not implemented).
 `ReaderViewModel` freezes the elapsed wall-clock seconds (first play →
 finish) in `uiState.elapsedSeconds`. Full shows the completion block
 ("Congratulations! You just read X words in Y minutes, Z seconds!" +
-share row, above the progress bar) + confetti over the whole tab
+share row, directly above the controls) + confetti over the whole tab
 (hand-drawn Canvas, 1 play). Lite shows congratulations + confetti +
-share row (same hand-drawn icons as Full) in the panel
+share row (same hand-drawn icons as Full), anchored to the bottom of
+the panel directly above the controls, in the panel
 for ~6 s, then closes itself (`LaunchedEffect` → `onClose()`); the
 Smart Bubble stays. The congratulations line is a turmeric pill with
 white text on both surfaces (Manh 2026-12-03). The manager no longer hides on `finished` (the

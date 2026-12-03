@@ -219,7 +219,8 @@ fun CelebrationOverlay(
     }
 }
 
-// Congratulations line + share row, above the progress bar (Mac §14.5).
+// Congratulations line + share row, directly above the controls
+// (no progress bar on Android — the old Mac §14.5 phrase was wrong).
 @Composable
 fun CompletionBlock(
     wordCount: Int,
