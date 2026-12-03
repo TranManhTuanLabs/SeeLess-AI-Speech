@@ -133,6 +133,7 @@ Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
 - OEM/Android may not deliver `OnPrimaryClipChanged` while SeeLess is background
 - Overlay coordinate space: use maximum/real metrics (DockRestore)
 - Without `FLAG_LAYOUT_NO_LIMITS`, half-retract uses **width shrink**, not negative X
+- Translate popup is a dialog-themed normal Activity: it opens UNDER the `TYPE_APPLICATION_OVERLAY` Lite panel, so Translate must hide the panel; the panel returns only by timer (6 s) + bubble tap — Android gives no signal for when the user closes the popup (trampoline rejected as fragile across Android versions/OEMs). The 6 s is a heuristic, not a guarantee (see READER_SPEC).
 
 ## Architecture locks (do not regress)
 
@@ -142,6 +143,7 @@ Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
 - Experiment OFF clears manual voice selection
 - Provider apps own voice management
 - Source-first: conflicts → update docs, not silent source “to match old docs”
+- Panel UI frozen as of 2026-12-03 (Build #131 state, Manh): no further UI tweaks — update only when a new feature is added.
 
 ## Next phase
 

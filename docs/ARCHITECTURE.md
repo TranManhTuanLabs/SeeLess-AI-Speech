@@ -364,7 +364,13 @@ Copy/Select All, no Translate) — a custom `TextToolbar`
 (`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: menu row
 icons only in both — Translate + Copy + Select All icons + ⋮ →
 Share / Search the web (icon + text) on both surfaces. Select All
-selects the whole passage in one tap. Round C (2026-12-03): the selection itself is now
+selects the whole passage in one tap. The same layering forces
+Translate to hide the panel: the Translate popup is a dialog-themed
+normal Activity, so it opens under the overlay and can never float
+above it — the panel hides on Translate and returns only by the 6 s
+timer + bubble tap (Android gives no signal for when the user closes
+the popup; a trampoline to detect the close was rejected as fragile
+across Android versions/OEMs). Round C (2026-12-03): the selection itself is now
 the reader's own — long-press + drag tracked in `WordSelectableText`
 (word-snapped, text captured while alive, highlight drawn per line);
 no `SelectionContainer`, no clipboard readback (the Compose

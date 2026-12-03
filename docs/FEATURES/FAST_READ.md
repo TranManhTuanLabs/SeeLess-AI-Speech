@@ -129,7 +129,21 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   visible" try is reverted): the hide only pauses, so the panel comes
   back by itself after 6 s at the same word, still paused, and Play
   resumes from there; a bubble tap with the same text resumes the
-  paused panel, new text loads fresh. Follow-up 2026-12-03: the
+  paused panel, new text loads fresh. Why the hide + timer is forced
+  (technical limitation, Manh 2026-12-03): the Lite panel is a
+  `TYPE_APPLICATION_OVERLAY` window, which always sits above normal app
+  windows, while the Translate popup is a dialog-themed normal Activity
+  — so it opens UNDER the panel and can never float above it. That is
+  why Translate must hide the panel instead of leaving it visible, and
+  why the panel can only come back by timer + bubble tap: Android gives
+  no reliable signal for when the user closes the Translate popup
+  (detecting the close with a trampoline activity was considered and
+  rejected — fragile across Android versions and OEMs). The 6 s is a
+  heuristic, not a guarantee: it covers a quick lookup + closing
+  Translate first; if the user stays in Translate longer than 6 s, the
+  panel still returns while the popup is open, and translating a second
+  word then sends the new text to a popup still holding the old text
+  (Translate does not take the new word). Follow-up 2026-12-03: the
   text-loss bug is in BOTH Lite and Full (the Translate app opens empty
   in both — the web URL's `?text=` is a browser-SPA parameter the app
   does not read; see the research report

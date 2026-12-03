@@ -1,5 +1,9 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Spec: Translate hide/show limitation + panel UI frozen (2026-12-03)
+- **Spec (Manh):** READER_SPEC, FAST_READ, ARCHITECTURE (both files) and PROJECT_STATE now record WHY the panel must hide on Translate and return by timer: the Lite overlay sits above normal windows while the Translate popup is a dialog-themed normal Activity that opens under it; no close signal exists, so the 6 s timer + bubble tap is the only return path (6 s is a heuristic, not a guarantee).
+- **Decision (Manh):** panel UI is FROZEN as it is now (Build #131 state) — update it again only when a new feature is added.
+
 ### Timers 5 s → 6 s (2026-12-03)
 - **Change (Manh):** both 5 s timers go to **6 s** — the Translate re-show delay (`RE_SHOW_DELAY_MS`, Lite comes back after translating) and the Lite celebration exit delay (panel stays after finishing so Share is tappable). The confetti burst itself stays ~3 s.
 
