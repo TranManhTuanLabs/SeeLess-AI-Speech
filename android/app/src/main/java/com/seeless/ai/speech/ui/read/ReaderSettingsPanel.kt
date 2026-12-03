@@ -25,10 +25,27 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.seeless.ai.speech.AppFeaturePreferences
+import com.seeless.ai.speech.SeeLessApp
 import com.seeless.ai.speech.reader.ReaderStyle
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
+import kotlin.math.abs
+
+// Context size options, as a percent of the focus font size (Mac
+// RSVPView.swift: the top bar's "Context size" picker, default 40%).
+internal val CONTEXT_SIZE_OPTIONS = listOf(25, 30, 35, 40, 50, 60, 75, 100)
+
+// Index of the option nearest to a ratio (a stored ratio from an older
+// build snaps to the closest Mac option).
+internal fun contextSizeOptionIndex(ratio: Float): Int {
+    val percent = ratio * 100f
+    return CONTEXT_SIZE_OPTIONS.indices.minByOrNull {
+        abs(CONTEXT_SIZE_OPTIONS[it] - percent)
+    } ?: 3
+}
 
 // Reader settings (shared by Lite panel + Read tab): speed, font size,
 // chunk size, style, sound, around-text. Shown instead of the reader —
@@ -43,9 +60,23 @@ fun ReaderSettingsPanel(
 ) {
     var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
     var sliderFont by remember { mutableStateOf(uiState.fontSizeSp) }
+    var sliderContext by remember {
+        mutableStateOf(contextSizeOptionIndex(uiState.contextSizeRatio).toFloat())
+    }
     var sliderChunk by remember { mutableStateOf(uiState.chunkSize.toFloat()) }
+    // Dictionary open mode (persisted SharedPreferences, not the
+    // in-memory reader store): Custom Tab now, WebView in commit 2.
+    val app = LocalContext.current.applicationContext as SeeLessApp
+    var dictMode by remember { mutableStateOf(app.featurePreferences.dictionaryOpenMode) }
+    val setDictMode: (String) -> Unit = { mode ->
+        app.featurePreferences.dictionaryOpenMode = mode
+        dictMode = mode
+    }
     LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
     LaunchedEffect(uiState.fontSizeSp) { sliderFont = uiState.fontSizeSp }
+    LaunchedEffect(uiState.contextSizeRatio) {
+        sliderContext = contextSizeOptionIndex(uiState.contextSizeRatio).toFloat()
+    }
     LaunchedEffect(uiState.chunkSize) { sliderChunk = uiState.chunkSize.toFloat() }
 
     Column(
@@ -101,13 +132,13 @@ fun ReaderSettingsPanel(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        // Font size slider.
+        // Focus font size slider.
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Font size",
+                text = "Focus font size",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(end = 8.dp),
@@ -121,6 +152,36 @@ fun ReaderSettingsPanel(
             )
             Text(
                 text = "${sliderFont.toInt()}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
+        // Context size slider (around-text size as % of the focus size).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Context size",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(end = 8.dp),
+            )
+            Slider(
+                value = sliderContext,
+                onValueChange = { sliderContext = it },
+                valueRange = 0f..CONTEXT_SIZE_OPTIONS.lastIndex.toFloat(),
+                steps = CONTEXT_SIZE_OPTIONS.size - 2,
+                onValueChangeFinished = {
+                    viewModel.setContextSizeRatio(
+                        CONTEXT_SIZE_OPTIONS[sliderContext.toInt()] / 100f,
+                    )
+                },
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${CONTEXT_SIZE_OPTIONS[sliderContext.toInt()]}%",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.padding(start = 8.dp),
@@ -152,29 +213,35 @@ fun ReaderSettingsPanel(
                 modifier = Modifier.padding(start = 8.dp),
             )
         }
-        // Style chip (RSVP Focus / Basic).
+        // Style (all four): Focus 1 / Focus 2 / Basic 1 / Basic 2.
+        Text(
+            text = "Reading style",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = "Reading style",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            FilterChip(
-                selected = uiState.style == ReaderStyle.Focus,
-                onClick = {
-                    viewModel.setStyle(
-                        if (uiState.style == ReaderStyle.Focus) ReaderStyle.Basic
-                        else ReaderStyle.Focus,
-                    )
-                },
-                label = {
-                    Text(if (uiState.style == ReaderStyle.Focus) "RSVP" else "Basic")
-                },
-            )
+            ReaderStyle.entries.take(2).forEach { style ->
+                FilterChip(
+                    selected = uiState.style == style,
+                    onClick = { viewModel.setStyle(style) },
+                    label = { Text(style.displayName) },
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            ReaderStyle.entries.drop(2).forEach { style ->
+                FilterChip(
+                    selected = uiState.style == style,
+                    onClick = { viewModel.setStyle(style) },
+                    label = { Text(style.displayName) },
+                )
+            }
         }
         // Sound switch.
         Row(
@@ -206,6 +273,28 @@ fun ReaderSettingsPanel(
             Switch(
                 checked = uiState.showContext,
                 onCheckedChange = { viewModel.setShowContext(it) },
+            )
+        }
+        // Dictionary open mode: Custom Tab now; choosing WebView falls
+        // back to the browser until commit 2 wires the embedded screen.
+        Text(
+            text = "Mở từ điển bằng",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilterChip(
+                selected = dictMode == AppFeaturePreferences.DICT_CUSTOM_TAB,
+                onClick = { setDictMode(AppFeaturePreferences.DICT_CUSTOM_TAB) },
+                label = { Text("Custom Tab") },
+            )
+            FilterChip(
+                selected = dictMode == AppFeaturePreferences.DICT_WEBVIEW,
+                onClick = { setDictMode(AppFeaturePreferences.DICT_WEBVIEW) },
+                label = { Text("WebView") },
             )
         }
     }

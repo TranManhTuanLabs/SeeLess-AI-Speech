@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-**Last Updated:** 2026-12-01
+**Last Updated:** 2026-12-02
 **Documentation checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`
 **Agent entry:** `docs/AGENT_HANDOFF.md`
 **Architecture SOT:** `docs/ARCHITECTURE.md` (detailed, source-aligned; long-form narrative kept as ARCHITECTURE-old-chatGPT-initial.md (source-aligned))
@@ -19,6 +19,58 @@ around-text while playing, Lite speech chaining, shared settings store +
 default WPM 236 + shared Reader speaker, speed chip→slider, English
 strings, Read Full / Read Lite names, icon top buttons, menu-close tuck,
 system Back exits Lite, Read Full gear, shorter bubble labels);
+**round #4** — in progress on the same branch (speak-skip fix:
+utteranceId fencing + retry phrase once then step one phrase + one voice
+both ways; four styles Focus 1/2 + Basic 1/2 with word tap + long-press
+system menu; horizontal-drag scrub with process bar);
+**round #5** — in progress on the same branch (scrub direction
+reversed: drag right = forward; Focus 1 playing around-text 3 lines;
+Focus 1 paused around-text is the whole document + vertical drag on the
+centred chunk resizes the font; Focus 2 long-press system menu fixed —
+tap detector no longer consumes the press; Tests #74 + Build #75 green
+on `adeae36`);
+**round #6** — in progress on the same branch ("Focus font size" +
+"Context size" slider, Mac % of focus, default 40%; showContext default
+on; Focus 1 paused keeps the focus line centred while scrubbing; Lite
+topbar open-main-app button (opens the main app straight to the Read tab); custom selection menus — icons only in
+both, Select All in both, ⋮ → Share / Search the web (icon + text)
+in both — the system menu never appears: overlay window has no DecorView,
+Compose's toolbar has no Translate; celebration on finish — Full:
+congratulations + hand-drawn Canvas confetti + 6-platform share row, Lite:
+congratulations + confetti ~3 s then exit, real word count + elapsed
+time);
+**round C (own selection, 2026-12-03)** — same branch: the drag-select
+copy-readback died 18/18 on device and round-B logging disproved the
+dispose theory, so the reader owns selection now (long-press + drag
+tracked in `WordSelectableText`, text captured while alive; no
+`SelectionContainer`, no clipboard readback); the temporary
+`SeeLessSelect` logs are removed.
+**Dictionary links, commit 1 (Custom Tab, 2026-12-03)** — same branch:
+a row of Oxford / Cambridge / Google / YouGlish / Cambridge Vi (copied
+verbatim from the Mac repo's `DictionaryLink.swift` defaults) appears
+when the user selects text, in Full (next to the share area) and Lite
+(above the controls); lookup word = the selected word, multi-word →
+first word; hidden while the celebration shows. Tapping a link opens a
+Chrome Custom Tab (`androidx.browser:browser:1.10.0`, fallback default
+browser); Settings has a "Mở từ điển bằng" chooser (Custom Tab /
+WebView, persisted, default Custom Tab) — WebView is a separate
+commit 2. URL building is unit-tested; opening a Custom Tab is
+live-test only.
+CI on the first round #6 push (head `56e5a35`) went red — Tests #81 +
+Build #82, both at the compile step: the injectable wall-clock param
+was named `clock`, colliding with the existing `CoroutineTicker`
+property of the same name (`ReaderViewModel.kt`). Fixed by renaming
+the param to `wallClock` (`293f5c2`, remote `8a2a133`); a second fix
+in the same round moved the menu host's `remember` calls before its
+hidden early return, so the hook count no longer changes between
+compositions (`3717be3`, remote `3cb5fc6`). The re-check on the new
+head is ALSO red — Tests #83 + Build #84, both at step 8, no test
+results, and the API annotations carry no error text; the real error
+is only visible in the job log (needs a live browser read). All round
+#6 main source was re-read line by line after the fix and no second
+compile error was found by inspection; a local Gradle build is not
+possible in this sandbox (direct TCP is denied, so the Gradle daemon
+cannot talk to its client).
 spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or
@@ -30,8 +82,10 @@ device-tested yet.
 
 | Field | Value |
 |-------|--------|
-| **versionName** | `0.9.12-FreePlan-Stable-Release-OK` |
-| **versionCode** | `40` |
+| **versionName** | `0.9.12 (Build N)` — computed per CI build from `GITHUB_RUN_NUMBER` (local builds: `0.9.12 (Build local)`) |
+| **versionCode** | `GITHUB_RUN_NUMBER` per CI build (local builds: `40`) |
+| **Baseline** | **Build #131 state** — branch `feature/lite-overlay-improvements` at `a6303537` (+ docs `b6bd8a49`): all round #6 + follow-up work, both 5 s timers at 6 s, panel UI frozen. Supersedes the 2026-12-02 baseline (main `a92b9d5` / build 62). |
+| **Baseline status** | CI running (check ~12:50, 2026-12-03); live test pending — the baseline is CONFIRMED once Build #131 is green + Manh live-tests it. |
 | **Role** | Stable **product source** baseline for release preparation |
 | **UX/UI color baseline** | **HomeUX-PureDark** (extends Homecolors.zip; do not overwrite Homecolors) |
 | **Google Play published** | **NO** |
@@ -47,6 +101,8 @@ device-tested yet.
 | DEVICE_TEST | NOT_STARTED at docs checkpoint |
 
 Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
+
+**Baseline rules (Manh 2026-12-03):** (1) every new feature added on top of the baseline is recorded in full in the docs (CHANGELOG + spec docs) in the same round; (2) later work — dictionary, WebView, … — goes on a NEW branch off the baseline, not on `feature/lite-overlay-improvements`. The dictionary Custom Tab commit (`44d30e4`, parked on local branch `dict-custom-tab`) moves to the new branch after the #131 `-saved` preview.
 
 ---
 
@@ -92,6 +148,7 @@ Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
 - OEM/Android may not deliver `OnPrimaryClipChanged` while SeeLess is background
 - Overlay coordinate space: use maximum/real metrics (DockRestore)
 - Without `FLAG_LAYOUT_NO_LIMITS`, half-retract uses **width shrink**, not negative X
+- Translate popup is a dialog-themed normal Activity: it opens UNDER the `TYPE_APPLICATION_OVERLAY` Lite panel, so Translate must hide the panel; the panel returns only by timer (6 s) + bubble tap — Android gives no signal for when the user closes the popup (trampoline rejected as fragile across Android versions/OEMs). The 6 s is a heuristic, not a guarantee (see READER_SPEC).
 
 ## Architecture locks (do not regress)
 
@@ -101,6 +158,7 @@ Stable source baseline ≠ APK verified ≠ device-tested ≠ Play Store live.
 - Experiment OFF clears manual voice selection
 - Provider apps own voice management
 - Source-first: conflicts → update docs, not silent source “to match old docs”
+- Panel UI frozen as of 2026-12-03 (Build #131 state, Manh): no further UI tweaks — update only when a new feature is added.
 
 ## Next phase
 

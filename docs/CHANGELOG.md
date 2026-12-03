@@ -1,4 +1,166 @@
-## Unreleased — branch `feature/lite-overlay-improvements`
+## Unreleased — branch `feature/dictionary-custom-tab`
+
+### Dictionary links show favicon + label (2026-12-03)
+- **Polish (Manh: "Cho đẹp"):** each dictionary button now shows the publisher's favicon (16dp, rounded corners) before the link name, Mac `DictionaryBarView` style — favicon loads async from Google's favicon service keyed by publisher domain only (the lookup text is never sent); while it loads (or when the fetch fails) the button shows the first letter of the name in a faint rounded tile. No new dependency: the fetch is a hand-rolled `HttpURLConnection` + `BitmapFactory` loader with an in-memory per-domain cache (Cambridge + Cambridge Vi share a host, so one fetch serves both). The text label is unchanged. URL building + fallback logic has unit tests; the actual network fetch is live-test only.
+
+### Dictionary links open in Custom Tab (2026-12-03)
+- **Feature (Manh's decision, try both paths):** a dictionary links row (Oxford, Cambridge, Google, YouGlish, Cambridge Vi) appears when the user selects text, in both Full (Read tab, next to the share area) and Lite (panel, above the controls). Lookup word = the user's selected word (drag selection first, else the tapped word); a multi-word selection looks up its first word. The row hides while the celebration shows the social share row, so the two never overlap. The links are copied verbatim from the Mac repo's built-in defaults (`TransPeek Sources/UI/PopupPanel/DictionaryLink.swift` — Manh: the structure already existed there, just copy it over), including the `{word}` (first word, lowercased) / `{text}` (whole selection) templates and RFC 3986 percent-encoding. Tapping a link opens a Chrome Custom Tab (`androidx.browser:browser:1.8.0`, `CustomTabsIntent.launchUrl`, pinned to a Custom Tabs-capable browser via `CustomTabsClient.getPackageName`); when no such browser exists it falls back to the default browser (ACTION_VIEW). (Build #132 failed on 1.10.0: it needs compileSdk 36 + AGP 8.9.1, app is on 35 / 8.7.2 — 1.9.0 needs 36 too, so 1.8.0 is the newest that fits; the Custom Tabs APIs used here exist since 1.0.) Settings has a "Mở từ điển bằng" chooser (Custom Tab / WebView, persisted in `AppFeaturePreferences`, default Custom Tab) — **choosing WebView still opens the browser in this commit; the embedded WebView screen arrives in a separate commit 2 (own commit, easy to revert).** URL building has unit tests (one per publisher, incl. multi-word → first word, café → caf%C3%A9); opening a Custom Tab is live-test only.
+
+### Baseline: Build #131 (2026-12-03)
+- **Decision (Manh):** the Build #131 state is the NEW stable baseline (branch `feature/lite-overlay-improvements` at `a6303537` + docs `b6bd8a49`; supersedes the 2026-12-02 baseline main `a92b9d5` / build 62). Status: Build #131 GREEN (run 47044751590); `-saved` `v0.9.12-131-saved` published — live test pending.
+- **Rules (Manh):** every new feature on top of the baseline is recorded in full in the docs in the same round; later work (dictionary, WebView, …) goes on a NEW branch off the baseline.
+
+### Spec: Translate hide/show limitation + panel UI frozen (2026-12-03)
+- **Spec (Manh):** READER_SPEC, FAST_READ, ARCHITECTURE (both files) and PROJECT_STATE now record WHY the panel must hide on Translate and return by timer: the Lite overlay sits above normal windows while the Translate popup is a dialog-themed normal Activity that opens under it; no close signal exists, so the 6 s timer + bubble tap is the only return path (6 s is a heuristic, not a guarantee).
+- **Decision (Manh):** panel UI is FROZEN as it is now (Build #131 state) — update it again only when a new feature is added.
+
+### Timers 5 s → 6 s (2026-12-03)
+- **Change (Manh):** both 5 s timers go to **6 s** — the Translate re-show delay (`RE_SHOW_DELAY_MS`, Lite comes back after translating) and the Lite celebration exit delay (panel stays after finishing so Share is tappable). The confetti burst itself stays ~3 s.
+
+### Celebration: turmeric congratulations + Lite stays 5 s (2026-12-03)
+- **Fix (Manh's live test):** Lite hid ~3 s after finishing — too fast to tap Share. The panel now stays **5 s** (confetti burst is still ~3 s; the congratulations + share row stay 2 s longer). **Colors:** the congratulations line is now a **turmeric fill (`#D97706`) with white text on both surfaces** (Lite: was dark pill + yellow text; Full: was plain onSurface text with no background — now the same turmeric pill, to try on device).
+
+### Re-show delay 3 s → 5 s (2026-12-03)
+- **Fix (Manh's live test):** with the 3 s timer the panel came back while the Google Translate popup was still open — translating a second word then sent the new text to a popup already holding the old text, and it did not take the new word. The delay is now **5 s**, so the user closes Translate first and the panel comes back just in time. If he stays in Translate longer than 5 s, the panel still returns while it is open (timer only, no close detection — the trampoline route was already rejected). Supersedes the 3 s in the "Hide Lite panel" section below.
+
+### Version advances per build (2026-12-03)
+- **Fix (Manh's live test):** at install time the app still showed the old version — `versionCode` (40) and `versionName` ("0.9.12-FreePlan-Stable-Release-OK") were static, so every CI build looked like the same version to the installer and app info. Now one CI build = one newer version: `versionCode` is the GitHub run number (127, 128, … — only grows, so upgrades always apply) and `versionName` is "0.9.12 (Build N)" — the same string the app already shows in Settings/Home. Local builds stay versionCode 40 / "0.9.12 (Build local)". The in-app display logic is unchanged (`SHORT_VERSION` is still "0.9.12" from the base name).
+- **PR-time note (do not lose):** main's workflow step "Read short version" greps `versionName =` for a quoted X.Y.Z — the `versionName` line is computed now, so when this branch syncs/merges to main that step must grep `appVersionName` instead, or its guard fails and no pre-release publishes.
+
+### Lite in-app button opens Read tab (2026-12-03)
+- **Correction (Manh's live test on Build #124):** he had asked for the Speak tab at 10:43 but meant **Read** — from the Lite reading panel the natural destination is the Read tab, not Speak. The Lite topbar in-app button now opens the main app straight to the **Read** tab (`extra_open_tab=read`, pager index 1); `TAB_SPEAK` is gone (was only used by this button) and "speak" is now an unknown name (ignored, never crashes the open). The bubble menu's open-app row stays plain (no tab). The actual tab switch on device is live-test only.
+
+### Hide Lite panel on Translate, auto re-show after 3 s (2026-12-03)
+- **Revert (Manh's live test on Build #123):** keeping the Lite panel visible while translating FAILED on device — the Translate popup is a normal app-window activity, so the overlay panel covers it. Translate hides the Lite panel again (reverses ff8dcdb; the `onHideLitePanel` plumbing is restored in the toolbar, Lite wiring, and Full no-op). The hide is improved over the old 05:08 behavior: it only **pauses** (never stops), so the position is kept.
+- **Return (Manh's choice: both timer + bubble):** after the hide, the panel comes back by itself after **3 s** at the same word, still paused — Play resumes from there (no auto-play). The timer is cancelled when a bubble tap, a full hide, or the main app opens; at fire time it only re-shows when the paused passage is still current (a load counter captured at hide time). Bubble tap keeps its existing behavior (reads the current clipboard, so new text wins naturally) plus one rule scoped to the hide episode: the same text resumes the paused panel instead of reloading from word 0. The on-device behavior (popup visible, panel back after 3 s at the same word, bubble resume) is live-test only.
+
+### Select All in Full + Lite in-app button opens Speak tab (2026-12-03)
+- **Change (Manh's live-test feedback on Build #123):** Select All is now in the Full menu too (was Lite only) — the same row (Translate, Copy, Select All, ⋮) on both surfaces; the `ReaderMenuVariant` split is gone (the host no longer takes a variant). Full's toolbar already had `getFullText` wired and both surfaces share `ReaderContent`'s `WordSelectableText`, so the whole-passage highlight works in Full with no extra plumbing. The highlight part is live-test only (unit tests cover the toolbar text only).
+- **Change:** the Lite topbar in-app button now opens the main app straight to the **Speak** tab (was: brings the app to front on the Home tab). The open intent carries an `extra_open_tab` extra ("speak"); `MainActivity` forwards it to a `requestedTabIndex` flow in `SeeLessApp`, and the root pager scrolls to it (handled in `onCreate` and `onNewIntent`, so it works whether the app was closed or already open). Bubble menu + launcher opens are unchanged (no extra).
+
+### Icon-only selection menu with Select All (2026-12-03)
+- **Change (Manh's decision):** the selection menu row is icons only,
+  no text labels, on both surfaces. Lite gains Select All + ⋮ (was
+  Translate + Copy icons only); Full drops the "Translate"/"Copy" text
+  labels (was icon + text buttons). The ⋮ dropdown keeps icon + text
+  (Share, Search the web) in both, now one shared `MenuOverflow`
+  composable — no duplicate.
+- **Feature:** Select All (Lite only) selects the whole passage in one
+  tap: the toolbar takes the full text (words joined, plumbed from the
+  ViewModel) and raises a counter the reader content watches to
+  highlight the passage (each mounted text highlights its own span, so
+  Basic 2 lines cover it together). Translate/Copy/Share/Search then
+  use the full text via the existing resolve path. Reverses the
+  2026-12-03 00:00 "no Select All anywhere" call — with own-selection
+  there are no system handles, so dragging a long passage was the only
+  way to grab it all. The highlight part is live-test only (unit tests
+  cover the toolbar text only).
+
+### Lite panel stays visible while translating (2026-12-03)
+- **Change (Manh's decision, reverses 2026-12-03 05:08):** tapping
+  Translate no longer hides the Lite panel — the panel stays visible
+  while Google Translate's popup is open, so closing the popup returns
+  to the reading position instead of restarting from word 0 (the hide
+  reset to word 0, which broke the reading flow). The reader still
+  pauses before the popup opens (no voice under it); Play resumes from
+  the same word. The `onHideLitePanel` plumbing is removed (toolbar,
+  Lite + Full wiring, tests). Live test must confirm whether the
+  dialog-style PROCESS_TEXT popup is covered by the overlay panel —
+  if it is, this reverses again (option B: hide but remember the
+  position).
+
+### Own text selection (round C, 2026-12-03)
+- **Fix:** the drag-select Copy/Translate path failed 18/18 on device
+  (Build #115: 12/12, Build #117: 6/6) — the copy-readback found
+  nothing while the menu stayed up. Round-B logging disproved the
+  dispose theory: the Text never left composition in any failing
+  window (zero `WordSelectableText disposed` between menu-show and a
+  failed tap), so the death is not observable or fixable from our
+  side. The reader now owns selection: long-press + drag is tracked
+  in `WordSelectableText` (word-snapped via `TextLayoutResult`, the
+  text is captured while the selection is alive, highlight drawn per
+  line), and the menu uses the captured text — no `SelectionContainer`,
+  no clipboard readback. Copy writes the captured text straight to
+  the clipboard (user intent only). A drag that starts after the
+  long-press timeout is a selection; an immediate drag is still a
+  scrub (the gesture loop checks the selection flag). Basic 2: a drag
+  cannot cross lines (each line is its own text). Pure offset/word
+  math has unit tests (`ReaderSelectionTest`); the gesture + menu
+  behavior is live-test only.
+- **Removed:** the temporary `SeeLessSelect` diagnostic logs (the
+  diagnosis landed — see below).
+
+### Pause when the selection menu opens (2026-12-03)
+- **Fix:** every successful lookup played the voice along with it —
+  the tap before the long-press seeks while playing, so the voice
+  kept speaking under the menu. The menu now pauses the reader the
+  moment it appears (Lite + Full; pause keeps the position, Play
+  resumes from the selected spot). A scrub that ends while the menu
+  is showing also stays paused instead of resuming under it.
+
+### Diagnostic logging for the drag-select race (2026-12-03, temporary)
+- **Temporary, remove after diagnosis:** `Log.d` lines under one tag
+  `SeeLessSelect` (Termux: `logcat -s SeeLessSelect`) at the exact
+  points that decide a Copy/Translate tap — menu shown (copy callback
+  present?), Copy tap (menu state?), `resolveText` (tapped word vs
+  copy-readback, clipboard length), Translate tap (resolved text,
+  panel opened?), and scrub start/end (was playing? word index).
+  The logs go through `runCatching` so unit tests (JVM, where
+  `Log.d` throws) never fail on a log line. Live test showed two
+  paths: voice + clipboard change = the copy-readback found the
+  selection; no voice + no clipboard change + panel still opens =
+  the stale tapped word fired instead. The log will show which
+  branch each attempt takes.
+- **Round B (2026-12-03):** two more points — `WordSelectableText`
+  dispose (the selectable Text leaving composition) and `isPlaying`
+  flips (playing↔paused view switches). Live test on Build #115
+  showed the copy path failing 12/12 while the tapped-word path
+  worked 3/3: the selection is dead at tap time while the menu stays
+  visible, which matches Compose's `afterSelectableUnsubscribe`
+  path (unsubscribe orphans the subselection; the toolbar update
+  returns early without hiding). These logs pin down what unsubscribes
+  the Text between menu-show and tap.
+- **Round C (2026-12-03):** the logs are removed — the diagnosis
+  landed (dispose disproved: zero dispose lines in any of the 6
+  failing windows on Build #117; the 3 dispose lines in that batch
+  all came after successful tapped-word taps, at Translate time) and
+  the selection mechanism was replaced (own selection, no
+  `SelectionContainer`, no clipboard readback).
+
+### Translate: keep clipboard + silence reader (2026-12-03)
+- **Fix:** translating a selected word replaced the user's clipboard
+  with that word (the menu reads a drag selection via copy + read
+  back) — the clipboard is now saved and restored around it, so
+  reopening Lite via the bubble shows the original long text again.
+  Not Google: Translate gets the text via EXTRA_PROCESS_TEXT, no
+  clipboard involved (live test).
+- **Fix:** the reader kept speaking while the Translate panel opened
+  (stop ran after the intent) — it now pauses/stops before the
+  panel opens, Lite and Full (live test).
+- **Lite celebration:** congratulations line now sits on a dark pill
+  with yellow text, so it no longer blends with the focus/around
+  text behind the confetti.
+
+### Overlay permission deep link on Xiaomi (2026-12-03)
+- **Reverted the same day:** the Xiaomi app-info detour (Build #112)
+  is gone — app info still needs permission → other permission →
+  display pop-up windows → always allow, and OEM menu paths differ
+  by manufacturer, so the direct overlay page (`package:` URI) is
+  back for all phones, Xiaomi included.
+
+### Celebration layout + dark theme (2026-12-03)
+- **Fix:** Lite celebration sat in the middle of the panel — the
+  congratulations line + share row now sit at the bottom, right above
+  the control bar.
+- **Fix:** Full congratulations line was black in the dark theme (no
+  `Surface` ancestor on the Read screen, so the ambient content color
+  stayed black) — the line now uses `onSurface` explicitly, same in
+  Lite for safety.
+
+### Contact email (2026-12-03)
+- **Change:** developer contact email `tuantran93hb@gmail.com` →
+  `tuanmanhtran.vn@gmail.com` (Home Developer card + Settings About &
+  Support mail links — all three read the one `DEVELOPER_EMAIL` const).
 
 ### Lite overlay improvements (2026-12-01)
 - **Fix:** Lite overlay was silent — it kept the empty startup speech
@@ -123,9 +285,305 @@
 - **Change:** font size max 48sp → 72sp (clamp in `setFontSizeSp` +
   settings slider; min 14sp, default 28sp; pinch/swipe clamp through the
   same setter).
-- **Docs only:** Lite light theme is a future maybe (Manh 2026-12-02) —
-  Lite may later follow light mode / light theme; its current colors are
-  the dark theme's. Not implemented, may never be done.
+- **Docs only (corrected 2026-12-02):** Lite already follows the app theme
+  (System/Light/Dark) via `SeeLessTheme` + `MaterialTheme.colorScheme` —
+  Manh observed it changing with dark/light live. The earlier "future
+  maybe" note was wrong; no separate light-theme work is needed.
+
+### Lite improvements round #4 (2026-12-02)
+- **Fix:** Basic skipped whole sentences when a phrase failed to speak —
+  the old fallback armed the WPM timer, which advanced a whole line (up
+  to 12 words) in Basic. A failed phrase is now retried once, then the
+  player steps exactly one phrase (never a line). Root cause: a stale
+  `onStop`/`onError` from a previous utterance was misattributed to the
+  new one (`AndroidTtsSpeechProvider` installed a fresh listener per
+  `speak()` but only `onDone` checked the utteranceId), so `speak()`
+  returned false spuriously. Stale callbacks are now fenced by
+  utteranceId; the redundant `provider.stop()` in the speak-cancellation
+  catch is removed.
+- **Fix:** Tests #67 red on the old test `speech failure falls back to
+  timer for that unit` — it asserted the removed timer fallback. The
+  test now asserts the new behavior (retry, then step one phrase) in
+  Slide mode, matching the Line-mode test.
+- **Change:** one voice works both ways now — Speak starting pauses the
+  reader (`SeeLessApp.pauseReaders()` — Lite + Read tab). Before, only
+  reader-start stopped Speak; Speak-start flushed the reader's audio
+  and the reader fell back to its timer.
+- **Change:** two reading styles become four — **Focus 1** (new: paused
+  shows the playing layout, around-text shown fully like a paper page),
+  **Focus 2** (the old RSVP Focus, renamed: paused shows the full
+  content, tap selects a word, around-text 3 lines each side while
+  playing), **Basic 1** (the old Basic Reading, renamed: tap selects a
+  line), **Basic 2** (new: tap selects a word). Default style is Focus
+  2. The style chip cycles Focus 1 → Focus 2 → Basic 1 → Basic 2; the
+  settings panel lists all four. Display label is Focus; "RSVP" stays
+  the engine name in code and docs.
+- **Add:** tap a word (Basic 2, Focus 2 paused) selects it (highlighted;
+  Play starts from it); long-press the word opens the Android system
+  text-selection menu (Google Translate) via `SelectionContainer`.
+- **Add:** horizontal-drag scrub (all four styles, Lite + Full, playing
+  or paused) — the single horizontal swipe type; the old sentence-jump
+  swipe is gone. The pointer steps with the finger (Focus ~1 word per
+  10px, Basic 1 line per 50dp, remainder carries over), the voice pauses
+  during the drag, the control row shows the process bar, and release
+  resumes only if it was playing. Basic auto-scroll glides to the focus
+  line while scrubbing.
+- **Docs only:** `ReaderViewModel.kt:59` KDoc corrected (style switch
+  keeps the word and the speaker — the old "stops the sound" line dated
+  from before round #3).
+
+### Lite improvements round #5 (2026-12-02)
+- **Change:** scrub direction reversed in all four styles — drag right
+  is now forward, drag left is back (live test 2026-12-02: the
+  page-turn direction felt backwards). Thresholds unchanged (Focus ~1
+  word per 10px, Basic 1 line per 50dp, remainder carries over). The
+  stepping is now a pure function (`scrubSteps`, `ReaderContent.kt`)
+  with a unit test asserting the new direction.
+- **Change:** Focus 1 playing around-text 2 → 3 lines each side (Focus
+  2 already showed 3).
+- **Change:** Focus 1 paused around-text is now the whole document
+  around the slide (scrollable, like a paper page) — it was capped at
+  20 words each side, which showed as 4–5 lines. The 20-word cap stays
+  while playing.
+- **Add:** Focus 1 paused — a vertical drag starting on the centred
+  chunk changes the font size smoothly (continuous, same path as
+  pinch); a drag starting on the around-text scrolls it instead. The
+  gesture loop takes the chunk drag before the axis locks so the text
+  does not scroll under the finger first.
+- **Fix:** Focus 2 long-press showed the selection handles but the
+  system menu never appeared (live test 2026-12-02). The word tap
+  detector used `detectTapGestures`, which consumes the press — the
+  only custom consumption in the selection path — so the
+  `SelectionContainer` long-press could not reliably reach the system
+  toolbar. The detector now never consumes the press and only fires
+  for short taps (a hold past the long-press timeout is a system
+  selection, not a tap). No custom menu: the system floating toolbar
+  (ActionMode) shows Google Translate.
+
+### Lite improvements round #6 (2026-12-03)
+
+- **Change:** settings "Font size" is now "Focus font size" (same slider,
+  14–72sp, default 28sp); new "Context size" slider — around-text size
+  as a % of the focus size, Mac-style (default 40%, options
+  25/30/35/40/50/60/75/100), replacing focus−8sp (floor 12sp kept).
+  New `contextSizeRatio` setting (`ReaderSettings` + store + setter).
+- **Change:** "Show surrounding text" defaults to on (was off). The
+  store is in-memory only, so the default applies on every launch.
+- **Change:** Focus 1 paused keeps the focus line centred between the
+  two around-texts while scrubbing — the `FocusWithContext` column
+  scrolls to follow the chunk as the word changes (pure
+  `focusCenterScrollTarget` + `FocusCenterScrollTest`).
+- **Add:** Lite topbar open-main-app button, left of the Settings gear
+  — opens the main app and closes Lite (same launch pattern as the
+  sidebar's `onOpenMainApp`).
+- **Fix:** the system selection menu never appears (live test 2026-12-02
+  + code/AOSP trace): the Lite overlay window has no `DecorView`, so
+  `ViewRootImpl.startActionModeForChild()` always returns null; and
+  Compose's toolbar only wires Copy/Paste/Cut/Select All and never
+  receives the selected text, so it cannot add Translate. Round #5's
+  detector fix was at the wrong layer. The app now draws its own menu
+  via a custom `TextToolbar` (`ReaderTextToolbar` +
+  `ReaderSelectionMenuHost`, `Popup` above the selection): Lite shows 2
+  icon buttons (Translate + Copy); Full shows Translate (icon + text),
+  Copy (icon + text), ⋮ opening Share + Search the web. No Select All
+  anywhere (the app already got the full text from the clipboard).
+  Translate opens Google Translate with the tapped word (drag selection:
+  copy → read clipboard → open, target Vietnamese). The stale comment
+  at `ReaderContent.kt` blaming the detector is corrected.
+- **Change (2026-12-03, Manh's choice):** in Lite, Translate also
+  hides the panel — the overlay would otherwise cover the browser's
+  Translate page. `ReaderTextToolbar` takes an `onHideLitePanel`
+  callback (same lambda pattern as `openUrl`); Lite wires the
+  manager's `hide()`, Full wires a no-op. Hiding is stop + exit, like
+  X: reading stops and the position resets to the start; the Smart
+  Bubble stays, and reopening Lite re-reads from the beginning (no
+  resume — nothing invented). Search the web and Share do not hide the
+  panel.
+- **Add:** celebration on finish (Mac §14.5 formats, SeeLess name +
+  repo link): Full shows "Congratulations! You just read X words in Y
+  minutes, Z seconds!" + Lottie party-popper confetti + a 6-platform
+  share row (Facebook, Threads, X, Reddit, LinkedIn, Mail) above the
+  progress bar; Lite shows congratulations + confetti in the panel for
+  ~3 s, then exits (bubble stays). Real word count + elapsed time
+  (`ReaderViewModel` tracks wall-clock seconds from first play to
+  `player.finished`, injectable clock for tests). Confetti is
+  `lottie-compose` 6.7.1 + `res/raw/confetti.json` ("Free confetti on
+  transparent background", Sportbank Design, LottieFiles, free under
+  the Lottie Simple License), played once.
+- **Change:** celebration confetti no longer uses Lottie —
+  `lottie-compose` 6.7.1 + `res/raw/confetti.json` are gone;
+  `CelebrationAnimation` is now a hand-drawn Canvas particle burst
+  (one 3 s upward burst: gold stars ~15%, streamers ~18%,
+  circles/rectangles; rotates, falls with gravity, fades out — the Mac
+  recipe). Why: Lottie was confirmed as the trigger of the CI lifecycle
+  failure — Build #92 went green without it, Build #93 went red with
+  the exact same `lifecycle-viewmodel-2.8.7.aar` error after restoring
+  it byte-identically; 6.7.1 is already the latest lottie-compose, so
+  no upgrade path. The dependency-tree dump (Build #95) was cancelled
+  as moot. UI-only change, no unit tests; live checklist — burst fires
+  once on finish in Full + Lite, shapes visible, Lite panel exits
+  after ~3 s.
+- **Fix:** first CI run on the round (Tests #81 + Build #82, head
+  `56e5a35`) failed at compile: the injectable wall-clock constructor
+  param was named `clock`, colliding with the existing `CoroutineTicker`
+  property of the same name in `ReaderViewModel` (conflicting
+  declarations). Renamed the param to `wallClock` (test updated the
+  same way).
+- **Fix:** `ReaderSelectionMenuHost` returned early before its
+  `remember` calls when the menu was hidden, so the hook count changed
+  between compositions — the menu could crash the first time it
+  appeared. The hooks now run before the early return.
+- **Fix:** celebration elapsed text said "1 minutes, 30 seconds" —
+  the formatter only singularized minutes when seconds were 0.
+  Singular for 1 in minutes and seconds now ("1 minute, 1 second");
+  `completionText` delegates to the same formatter so the
+  congratulations line matches.
+- **Fix (test):** Build #90's other 2 failures were a wrong test setup,
+  not production code — `ReaderViewModelTest` builds the ViewModel on
+  `backgroundScope`, and `advanceUntilIdle()` deliberately skips
+  background-scope tasks (coroutines-test 1.9.0 only runs foreground
+  events), so `uiState` stayed frozen at its initial value and the
+  ticker never ticked. Proven with a standalone repro of the same
+  `combine`+`stateIn` wiring and the 1.9.0 source; the player/ticker/
+  finish wiring is fine (`WordPlayerTest`). The tests now pump with
+  `runCurrent()` + `advanceTimeBy()`; expectations unchanged.
+
+### Lite improvements round #6 follow-up (2026-12-03)
+
+- **Correction:** the Translate text-loss bug is in BOTH Lite and
+  Full, not Full-only (Manh 2026-12-03 05:18: Lite opens the
+  Translate app empty too; the "ngon" in Lite was our own TTS
+  speaking the selected word correctly). The earlier "Lite works,
+  Full broken" framing is wrong — discarded. Suspected cause
+  (UNVERIFIED): the web URL
+  `translate.google.com/?sl=auto&tl=vi&text=...&op=translate` is
+  intercepted by the Google Translate app via App Links, which may
+  ignore the `text` param. No source found confirming it; needs a live
+  device test to confirm.
+- **Research (no code change yet):** Manh wants the Google Translate
+  FLOATING panel (Tap to Translate), not the full app. Findings
+  (Google Translate Help + Android docs): Tap to Translate cannot be
+  opened directly by another app — no public intent/API; it is
+  triggered by a CLIPBOARD CHANGE (the Translate app's service watches
+  the clipboard, then shows its bubble; tapping the bubble opens the
+  floating panel above every app, including our Lite panel). It needs
+  Tap to Translate enabled in the Translate app's settings +
+  "Display over other apps" allowed. Reliable text-delivery options:
+  (A) copy the text → Google's bubble appears → tap it (only path to
+  the floating panel; recommended); (B) `ACTION_PROCESS_TEXT` +
+  `EXTRA_PROCESS_TEXT` (opens the Translate app pre-filled, full app,
+  not the panel); (C) `ACTION_SEND` + `EXTRA_TEXT` (share sheet →
+  Translate pre-filled, full app); (D) keep the web URL (works in a
+  browser; App Links handoff unverified); (E) `ACTION_TRANSLATE`
+  (API 29+, system translate action, handler-dependent). Awaiting
+  Manh's decision — the Translate button is UNCHANGED.
+- **Paused:** "hide the Lite panel on Translate" (remote `a4a39a9`)
+  is PAUSED pending that decision — if Translate becomes copy →
+  Google's floating panel floats ABOVE our panel, hiding ours is
+  wrong. Do not revert yet; decide after the mechanism is chosen.
+- **Change (2026-12-03, mechanism chosen):** Translate now opens
+  Google Translate's FLOATING popup directly — no bubble, no clipboard
+  copy. `ReaderTextToolbar.translate()` fires an explicit
+  `ACTION_PROCESS_TEXT` intent to the Translate app's pop-over
+  activity `com.google.android.apps.translate.copydrop.CopyDropActivity`
+  with the selected text (`key_text_to_be_translated` + `to=vi`, plus
+  the standard `EXTRA_PROCESS_TEXT`) — the same popup the system
+  selection menu opens, and it works even with the Tap to Translate
+  bubble switched off, as Manh observed. Fallback: when the Translate
+  app (or its popup activity) is absent, the web URL opens instead
+  (`queryIntentActivities` guard also covers a renamed popup activity
+  in a newer Translate version; a `<queries>` PROCESS_TEXT entry was
+  added to the manifest). The "hide the Lite panel on Translate"
+  behavior is REMOVED (the `onHideLitePanel` plumbing is gone): the
+  popup floats ABOVE our panel, so closing it returns to the reading
+  position — hiding would have stopped playback and reset to word 0.
+  Research notes: the system menu's own Translate action is AOSP's
+  `IntentFactory.insertTranslateAction` — `Intent(ACTION_TRANSLATE)` +
+  `EXTRA_TEXT` — but the handler is the device's default translator
+  (the Google App in the 2019 XDA teardown), NOT verified to be the
+  popup, so the code targets the popup directly; the popup component +
+  extras come from textfairy's shipped `Translator.java`
+  (renard314/textfairy), corroborated by a KOReader report that
+  PROCESS_TEXT opens the overlay exactly like Tap to Translate. The
+  component + extras are the Translate app's undocumented internals —
+  live test on Manh's phone is the real verification. (This also
+  corrects the research note's option (B) above: generic implicit
+  PROCESS_TEXT opens the app, but the explicit intent to
+  CopyDropActivity opens the popup.)
+- **Change (2026-12-03, Manh's decision — supersedes the bullet
+  above):** the CopyDropActivity implementation (remote `aed769d`) is
+  REPLACED before live test — no hard-coded Translate activity class,
+  no internal `key_*` extras, no `ACTION_TRANSLATE`. Translate now
+  fires `ACTION_PROCESS_TEXT` (`EXTRA_PROCESS_TEXT` + readonly) and
+  resolves the Translate activity AT RUNTIME via
+  `queryIntentActivities` (the `com.google.android.apps.translate`
+  entry, pinned with `setClassName`, so no app chooser) — the same
+  intent the system selection menu fires, opening Translate's
+  dialog/floating-themed panel, working with Tap to Translate switched
+  off. Fallback: when the Translate app is absent, the web URL opens
+  instead (the URL is fallback-only now — it is also the confirmed
+  cause of the empty-open bug: `?text=` is a web-SPA parameter the
+  app's native handler does not read). The "hide the Lite panel on
+  Translate" behavior is KEPT (the `onHideLitePanel` plumbing is
+  restored): the PROCESS_TEXT panel is a dialog-style activity (a
+  normal app window, UNDER the overlay), so the panel must hide for
+  it to be visible. Evidence: research report
+  `research_notes/google-translate-floating-panel-triggers-20261202-2235`
+  (AOSP `Editor` PROCESS_TEXT chain, Google Developers Blog 2015,
+  dev.to 2021, cgeo live code; `ACTION_TRANSLATE` not evidenced to
+  reach Translate). **Test fix:** Builds #106/#107 went red at "Run
+  unit tests" because the new tests touched `Intent`/`ResolveInfo`
+  directly — android framework classes are stubs on the JVM (any call
+  throws). The intent-shape + resolver tests are removed; only the
+  toolbar wiring (lambda injection) is unit-tested, and the intent +
+  resolver are covered by live test (tap Translate → panel opens with
+  the word; no Translate app → web URL).
+- **Verified on device (2026-12-03, Android 17):** `pm
+  query-activities --user 0 --components -a
+  android.intent.action.PROCESS_TEXT -t text/plain` shows the
+  Translate entry as
+  `com.google.android.apps.translate/.copydrop.gm3.TapToTranslateActivity`
+  — the class name has changed across versions (TranslateActivity →
+  translation.TranslateActivity → copydrop.gm3.TapToTranslateActivity),
+  so runtime resolution (never a hard-coded class) is required, as
+  implemented. `ACTION_TRANSLATE` on the same phone also resolves to
+  the Google App
+  (`com.google.android.googlequicksearchbox/.ImplicitTranslateSearchEntrypointInternal`),
+  so it could land in the Google app or a chooser — PROCESS_TEXT
+  pinned to the Translate package stays the right path. SeeLess itself
+  is a PROCESS_TEXT handler
+  (`com.seeless.ai.speech/.clipboard.TextCaptureEntryActivity`), so the
+  package filter is essential — never take the first result.
+- **Change:** share icons are hand-drawn now (Mac `ShareRowView`
+  .`shareIcon`, same design — SF Symbols has no brand icons): a bold
+  letter in a 28dp colored circle (Facebook white "f" 15sp on
+  #1778F2; Threads "@" 15sp adaptive; X "X" 13sp adaptive; Reddit
+  white "R" 15sp on #FF4500; LinkedIn white "in" 11sp on #0A66C2;
+  Mail envelope 13dp on a faint circle). Adaptive colors follow the
+  theme (onSurface/surface). Same tap behavior (share URL / mail
+  app), no asset, no dependency (`Icons.Filled.Email` is in the
+  already-present material-icons-extended). `shareIconSpec` is a pure
+  function, covered by `ReaderCelebrationUiTest`.
+- **Add:** Lite celebration now has the same share row (Full already
+  had it) — confetti + congratulations + share icons in the panel for
+  ~3 s, then it exits as before (bubble stays). The exit timer is
+  UNCHANGED (Manh's decision).
+- **Change:** displayed version is now short version + CI build
+  number, e.g. "0.9.12 (Build 102)", in Settings About & Support and
+  the Home Developer / Project card (was the hand-written
+  `VERSION_NAME` const). `BuildConfig.SHORT_VERSION` is the leading
+  X.Y.Z of `versionName` and `CI_BUILD_NUMBER` is `GITHUB_RUN_NUMBER`
+  ("local" for local builds) — both set in `build.gradle.kts`, no
+  workflow change. `displayVersion` is a pure function, covered by
+  `HomeAppInfoTest`.
+- **Add:** the same share row (same `ShareRow` + hand-drawn icons, no
+  second copy) at the end of Settings About & Support and in the Home
+  Developer / Project card, after the version line — like Mac, whose
+  `ShareRowView` is in both the completion window and the About tab.
+  The text is the tagline (structured headline fields, same words as
+  `TAGLINE`; no read stats here), the shared link is the SeeLess repo
+  as always. `ShareRow` now takes the resolved `text` (callers pass
+  `shareText(...)` or the tagline).
 
 ## 0.9.12-FreePlan-Stable-Release-OK (2026-12-01)
 

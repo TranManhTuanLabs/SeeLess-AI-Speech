@@ -592,11 +592,37 @@ composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
 restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
 28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
-Focus, around-text off, Reader speaker off. Lite panel theme: its current
-colors are the dark theme's; a light theme that follows light mode is a
-future maybe (Manh 2026-12-02) — not implemented, may never be done.
+Focus, around-text off, Reader speaker off. Lite panel theme: it already
+follows the app theme (System/Light/Dark) — the panel is wrapped in
+SeeLessTheme and uses MaterialTheme.colorScheme colors (Manh observed it
+live 2026-12-02); no separate light-theme work needed.
 Details + settled names →
 `docs/FEATURES/FAST_READ.md`.
+Round #4 (2026-12-02, branch `feature/lite-overlay-improvements`):
+four styles — Focus 1, Focus 2 (default), Basic 1, Basic 2 ("RSVP" stays
+the engine name; "Focus" is the display label). The centre gesture loop's
+horizontal swipe is scrub only (no sentence jump): the pointer steps with
+the finger (Focus ~1 word per 10px, Basic 1 line per 50dp, remainder
+carries over), the voice pauses during the drag, the control row shows
+the process bar, and release resumes only if it was playing. A failed
+phrase is retried once, then the player steps exactly one phrase (never
+a whole line); stale TTS callbacks are fenced by utteranceId. One voice
+works both ways: Speak starting pauses the reader
+(`SeeLessApp.pauseReaders()`).
+Round #5 (2026-12-02, branch `feature/lite-overlay-improvements`,
+live test of Build #70): scrub direction reversed — drag right is
+forward, drag left is back (the page-turn direction felt backwards);
+the stepping is a pure function (`scrubSteps`) with a unit test.
+Focus 1 playing around-text is 3 lines each side (was 2); Focus 1
+paused around-text is the whole document around the slide (was capped
+at 20 words each side, which showed as 4–5 lines). Paused Focus 1: a
+vertical drag starting on the centred chunk resizes the font (the chunk
+reports its Y range to the gesture loop; a drag starting on the
+around-text scrolls it). Focus 2 long-press menu fixed: the word tap
+detector no longer consumes the press — correct, but at the wrong
+layer (the system toolbar never appears here at all); round #6
+replaced it with the app's own menu, and round C replaced
+`SelectionContainer` with the reader's own selection tracking (below).
 
 ⸻
 
@@ -2294,9 +2320,50 @@ around-text, Reader speaker). Content (`ReaderContent`), controls
 (`ReaderControls`) and settings (`ReaderSettingsPanel`) are shared
 composables; the surfaces differ only in layout (Lite compact, Full
 shows all). Reader settings are in-memory only (not persisted across
-restarts). Settled defaults: speed 236 WPM (range 50–2000), font size
-28sp (range 14–72sp), chunk size in words per slide (slider 1–6), style
-Focus, around-text off, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
+restarts). Settled defaults: speed 236 WPM (range 50–2000), Focus font size
+28sp (range 14–72sp), Context size 40% of the focus size (Mac options
+25/30/35/40/50/60/75/100), chunk size in words per slide (slider 1–6), style
+Focus, around-text on, Reader speaker off. Details + settled names → `docs/FEATURES/FAST_READ.md`.
+Round #6 (2026-12-03, branch `feature/lite-overlay-improvements`,
+Manh approved 00:04): settings "Font size" renamed "Focus font size" +
+new "Context size" slider (around-text as a % of the focus size, Mac
+options, default 40% — replaces focus−8sp); showContext defaults to on.
+Focus 1 paused keeps the focus line centred between the two
+around-texts while scrubbing (the `FocusWithContext` column scrolls to
+follow the chunk). Lite topbar gains an open-main-app button left of
+the Settings gear (opens the main app straight to the Read tab). The selection menu is now the app's own: the system
+menu never appears (the overlay window has no DecorView, so the
+floating ActionMode is never created; Compose's toolbar has only
+Copy/Select All, no Translate) — a custom `TextToolbar`
+(`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: menu row
+icons only in both — Translate + Copy + Select All icons + ⋮ →
+Share / Search the web (icon + text) on both surfaces. Select All
+selects the whole passage in one tap. The same layering forces
+Translate to hide the panel: the Translate popup is a dialog-themed
+normal Activity, so it opens under the overlay and can never float
+above it — the panel hides on Translate and returns only by the 6 s
+timer + bubble tap (Android gives no signal for when the user closes
+the popup; a trampoline to detect the close was rejected as fragile
+across Android versions/OEMs). Round C (2026-12-03): the selection itself is now
+the reader's own — long-press + drag tracked in `WordSelectableText`
+(word-snapped, text captured while alive, highlight drawn per line);
+no `SelectionContainer`, no clipboard readback (the Compose
+copy-readback died 18/18 on device: the selection was dead at tap time
+while the menu stayed up, and the Text never left composition).
+Celebration on finish: Full shows the
+congratulations line + hand-drawn Canvas party-popper confetti + a 6-platform
+share row above the progress bar; Lite shows congratulations + confetti
+for ~6 s, then exits (bubble stays). The congratulations line is a
+turmeric pill with white text on both surfaces (Manh 2026-12-03). Real word count + elapsed time
+come from `ReaderViewModel` (wall-clock from first play to
+`player.finished`); the text/URLs are pure functions in
+`ReaderCelebration.kt` (Mac formats, SeeLess name + repo link).
+Confetti is hand-drawn on Canvas (`CelebrationAnimation` in
+`ReaderCelebrationUi.kt`): one 3 s upward burst — gold 5-point stars
+~15%, streamers ~18%, circles/rectangles; particles rotate, fall with
+gravity, fade out (Mac recipe). No dependency, no asset file (Lottie
+was dropped 2026-12-03 — it was confirmed as the trigger of the CI
+lifecycle failure, Builds #83/#84/#93).
 
 ### Playback
 - PlaybackController owns session; SpeechProvider synthesizes only

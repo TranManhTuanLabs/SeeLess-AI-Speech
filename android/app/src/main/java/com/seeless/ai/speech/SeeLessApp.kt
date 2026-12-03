@@ -70,6 +70,24 @@ class SeeLessApp : Application() {
     lateinit var liteReaderOverlay: LiteReaderOverlayManager
     /** One reader settings object shared by the Lite overlay + Read tab. */
     val readerSettingsStore = ReaderSettingsStore()
+
+    // Read tab's reader pause (registered by ReadScreen; null until shown).
+    var fullReaderPause: (() -> Unit)? = null
+    // Tab the main app should open on (Lite in-app button → Read):
+    // set from the launch intent, consumed by the root pager once it
+    // scrolls there.
+    private val _requestedTabIndex = MutableStateFlow<Int?>(null)
+    val requestedTabIndex: StateFlow<Int?> = _requestedTabIndex.asStateFlow()
+
+    /** Queue a tab switch (no-op for unknown names). */
+    fun requestOpenTab(tab: String?) {
+        openTabIndex(tab)?.let { _requestedTabIndex.value = it }
+    }
+
+    /** Clear the queued tab switch after the pager has scrolled to it. */
+    fun consumeOpenTabRequest() {
+        _requestedTabIndex.value = null
+    }
     lateinit var entitlementResolver: EntitlementResolver
     private lateinit var sidebarOverlay: SmartSidebarOverlayManager
         private set
@@ -143,7 +161,11 @@ class SeeLessApp : Application() {
 
         providerResolver = DefaultProviderResolver(initial = emptyList(), preferred = null)
         speechProvider = FallbackSpeechProvider(providerResolver, primaryId = null)
-        playbackController = DefaultPlaybackController(speechProvider, activeTextHolder)
+        playbackController = DefaultPlaybackController(
+            speechProvider,
+            activeTextHolder,
+            onPlayStarting = { pauseReaders() },
+        )
 
         aiPreferences = AiPreferences(this)
         val cfg = aiPreferences.load()
@@ -183,19 +205,7 @@ class SeeLessApp : Application() {
                 playbackController.stop()
                 android.util.Log.i("SeeLessCapture", "STOP_REQUEST via_menu")
             },
-            onOpenMainApp = {
-                runCatching {
-                    val launch = packageManager.getLaunchIntentForPackage(packageName)
-                        ?: android.content.Intent(this, MainActivity::class.java)
-                    launch.addFlags(
-                        android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
-                            android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
-                    )
-                    startActivity(launch)
-                }.onFailure {
-                    android.util.Log.w("SeeLessSidebar", "OPEN_APP failed: ${it.message}")
-                }
-            },
+            onOpenMainApp = { openMainApp() },
             // Fast Read (step 9): tap mode reads the shared bubbleMode pref;
             // a Fast Read tap captures via the focused activity and opens Lite.
             isFastReadMode = {
@@ -222,7 +232,7 @@ class SeeLessApp : Application() {
         sidebarOverlay = overlay
         smartBubbleController = bubbleController
         // Lite reader overlay (Fast Read): same provider as Speak, one voice
-        // via onSpeechStarting; bubble launch wiring comes in a later step.
+        // both ways (reader start stops Speak; Speak start pauses readers).
         // Supplier, not the instance: the live provider is bound after TTS
         // discovery, so Lite must resolve it at speak time, not at startup.
         liteReaderOverlay = LiteReaderOverlayManager(
@@ -231,6 +241,11 @@ class SeeLessApp : Application() {
             scope = appScope,
             settingsStore = readerSettingsStore,
             onSpeechStarting = { playbackController.stop() },
+            // Lite in-app button: open the main app straight to the
+            // Read tab (Manh 2026-12-03; corrected from Speak — the
+            // reading panel's natural destination is Read); bubble +
+            // launcher stay as-is.
+            onOpenMainApp = { openMainApp(TAB_READ) },
         )
         entitlementResolver = EntitlementResolver(
             DevTestEntitlementSource(
@@ -309,6 +324,25 @@ class SeeLessApp : Application() {
             .launchIn(appScope)
 
         appScope.launch { bootstrapTtsEngines() }
+    }
+
+    // Open the main app (bubble menu + Lite topbar): bring the launch
+    // Activity to the front, never force a new task. `tab` names a tab
+    // to open on (Lite in-app button → Speak); null opens as-is
+    // (launcher, bubble menu).
+    private fun openMainApp(tab: String? = null) {
+        runCatching {
+            val launch = packageManager.getLaunchIntentForPackage(packageName)
+                ?: android.content.Intent(this, MainActivity::class.java)
+            if (tab != null) launch.putExtra(EXTRA_OPEN_TAB, tab)
+            launch.addFlags(
+                android.content.Intent.FLAG_ACTIVITY_NEW_TASK or
+                    android.content.Intent.FLAG_ACTIVITY_REORDER_TO_FRONT,
+            )
+            startActivity(launch)
+        }.onFailure {
+            android.util.Log.w("SeeLessSidebar", "OPEN_APP failed: ${it.message}")
+        }
     }
 
     /** Master gate: Active ON and not in forced-off path. */
@@ -774,6 +808,12 @@ class SeeLessApp : Application() {
         return text
     }
 
+    /** Pause both readers (Lite + Read tab) before Speak starts (one voice). */
+    fun pauseReaders() {
+        liteReaderOverlay.pauseReading()
+        fullReaderPause?.invoke()
+    }
+
     /** Speak current ActiveText from beginning (Replay / Share-ProcessText). */
     suspend fun speakCurrentActiveText(): Boolean {
         if (!isPipelineActive() || !isTtsReady()) return false
@@ -794,5 +834,17 @@ class SeeLessApp : Application() {
         private const val TAG = "SeeLessApp"
         /** Capture-activity extra: open Lite with the text instead of Speaking. */
         const val EXTRA_OPEN_LITE_READER = "extra_open_lite_reader"
+        /** Main-activity extra: open the app on a named tab. */
+        const val EXTRA_OPEN_TAB = "extra_open_tab"
+        /** Tab name for the Read tab (index 1 in SeeLessAppRoot's Tabs). */
+        const val TAB_READ = "read"
+
+        // Tab index for an open-tab request; null = no tab (open as-is).
+        // Only Read is mapped for now — the Lite in-app button targets
+        // it; unknown names are ignored, never crash the open.
+        fun openTabIndex(tab: String?): Int? = when (tab) {
+            TAB_READ -> 1
+            else -> null
+        }
     }
 }

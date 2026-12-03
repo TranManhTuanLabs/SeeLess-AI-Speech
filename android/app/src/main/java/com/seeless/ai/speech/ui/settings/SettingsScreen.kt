@@ -65,6 +65,7 @@ import com.seeless.ai.speech.SeeLessApp
 import com.seeless.ai.speech.entitlement.EntitlementPlan
 import com.seeless.ai.speech.overlay.OverlayPermission
 import com.seeless.ai.speech.ui.home.HomeAppInfo
+import com.seeless.ai.speech.ui.read.ShareRow
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -686,10 +687,13 @@ fun SettingsScreen(showTopTitle: Boolean = true) {
                     }
                 }
                 Text(
-                    "Version ${HomeAppInfo.VERSION_NAME}",
+                    "Version ${HomeAppInfo.DISPLAY_VERSION}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Share row (same component + icons as the celebration
+                // screen): the tagline, no read stats here.
+                ShareRow(text = HomeAppInfo.SHARE_TAGLINE)
             }
         }
 

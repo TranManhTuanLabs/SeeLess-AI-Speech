@@ -4,6 +4,17 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose") version "2.0.21"
 }
 
+// Base version name (single source for the short "0.9.12").
+// versionCode + versionName below advance per CI build, so the
+// installer and app info show the new version: they were both static
+// (40 / "0.9.12-FreePlan-Stable-Release-OK"), so every build looked
+// like the same old version at install time (live test 2026-12-03).
+val appVersionName = "0.9.12-FreePlan-Stable-Release-OK"
+val appShortVersion = appVersionName.substringBefore("-") // "0.9.12"
+
+// CI build number (GitHub run number); null for local builds.
+val ciBuildNumber = System.getenv("GITHUB_RUN_NUMBER")
+
 // Gói lifecycle thường là vỏ KMP rỗng: thay bằng gói -android thật cho mọi đường dẫn.
 configurations.all {
     resolutionStrategy.dependencySubstitution {
@@ -20,8 +31,18 @@ android {
         applicationId = "com.seeless.ai.speech"
         minSdk = 26
         targetSdk = 35
-        versionCode = 40
-        versionName = "0.9.12-FreePlan-Stable-Release-OK"
+        // One CI build = one newer version (run numbers only grow):
+        // local builds stay 40 / "0.9.12 (Build local)".
+        versionCode = ciBuildNumber?.toIntOrNull() ?: 40
+        versionName = "$appShortVersion (Build ${ciBuildNumber ?: "local"})"
+        // Display version ("0.9.12 (Build 102)"): same value as
+        // versionName above. PR-time note: main's workflow step "Read
+        // short version" greps `versionName =` for a quoted X.Y.Z —
+        // this line is computed now, so that step must grep
+        // `appVersionName` instead, or its guard fails and no
+        // pre-release publishes.
+        buildConfigField("String", "SHORT_VERSION", "\"$appShortVersion\"")
+        buildConfigField("String", "CI_BUILD_NUMBER", "\"${ciBuildNumber ?: "local"}\"")
     }
 
     buildTypes {
@@ -77,6 +98,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.viewmodel.android)
     implementation(libs.androidx.savedstate)
     implementation(libs.androidx.activity.compose)
+    // Chrome Custom Tab for the dictionary links (no WebView in commit 1).
+    implementation(libs.androidx.browser)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.compose.ui)
     implementation(libs.androidx.compose.ui.tooling.preview)

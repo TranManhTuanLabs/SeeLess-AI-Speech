@@ -107,6 +107,11 @@ class AppFeaturePreferences(context: Context) {
         get() = prefs.getFloat(KEY_PITCH, 1.0f)
         set(value) = prefs.edit().putFloat(KEY_PITCH, value).apply()
 
+    /** Dictionary links open with: custom_tab | webview (default Custom Tab). */
+    var dictionaryOpenMode: String
+        get() = prefs.getString(KEY_DICT_MODE, DICT_CUSTOM_TAB) ?: DICT_CUSTOM_TAB
+        set(value) = prefs.edit().putString(KEY_DICT_MODE, value).apply()
+
     /** 0.01f .. 1.0f UI volume preference (Android TTS may not honor fully). */
     var speechVolume: Float
         get() = prefs.getFloat(KEY_VOLUME, 1.0f)
@@ -227,6 +232,9 @@ class AppFeaturePreferences(context: Context) {
         private const val KEY_BS_INTERVAL = "bubble_sidebar_rotate_interval_ms"
         private const val KEY_DEV_PAID_ON = "dev_paid_features_enabled"
         private const val KEY_DEV_PLAN = "dev_test_plan"
+        private const val KEY_DICT_MODE = "dictionary_open_mode"
+        const val DICT_CUSTOM_TAB = "custom_tab"
+        const val DICT_WEBVIEW = "webview"
         const val MODE_AUTO = "auto"
         const val MODE_MANUAL = "manual"
         const val MODE_SPEAK = "speak"

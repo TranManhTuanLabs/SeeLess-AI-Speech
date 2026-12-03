@@ -101,11 +101,27 @@ jobs:
             echo "ARTIFACT_NAME=SeeLess-Android-${{ github.run_number }}-branch" >> "$GITHUB_ENV"
           fi
 
+      # Rename the APK inside the artifact so the file Manh installs
+      # carries the version + build number (was plain app-debug.apk).
+      # Version is read from appVersionName first (branch), falling back
+      # to versionName (main still has the literal versionName); the step
+      # fails loudly if neither parses as X.Y.Z.
+      - name: Rename APK
+        run: |
+          SHORT_VERSION=$(grep -m1 'appVersionName' app/build.gradle.kts | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          if ! echo "$SHORT_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            SHORT_VERSION=$(grep -m1 'versionName *=' app/build.gradle.kts | sed -E 's/.*"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          fi
+          if ! echo "$SHORT_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then echo "Could not read short version"; exit 1; fi
+          APK_NAME="SeeLess-AI-Speech-${SHORT_VERSION}-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$APK_NAME"
+          echo "APK_NAME=$APK_NAME" >> "$GITHUB_ENV"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: android/${{ env.APK_NAME }}
           retention-days: 30
 
       # --- Public pre-release, main pushes only (Windows-style) ---
@@ -116,13 +132,13 @@ jobs:
       # versionName is the single source of truth (app/build.gradle.kts);
       # the tag uses its leading X.Y.Z only (0.9.12, not the full
       # "-FreePlan-Stable-Release-OK" suffix).
-      - name: Read short version from versionName
+      - name: Read short version from appVersionName
         if: github.ref == 'refs/heads/main'
         id: version
         run: |
-          VERSION=$(grep -m1 'versionName *=' app/build.gradle.kts | sed -E 's/.*versionName *= *"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
+          VERSION=$(grep -m1 'appVersionName *=' app/build.gradle.kts | sed -E 's/.*appVersionName *= *"([0-9]+\.[0-9]+\.[0-9]+).*/\1/')
           if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "Could not parse short version from versionName: $VERSION" >&2
+            echo "Could not parse short version from appVersionName: $VERSION" >&2
             exit 1
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"

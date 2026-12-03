@@ -1,6 +1,7 @@
 package com.seeless.ai.speech.ui.read
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +16,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.seeless.ai.speech.SeeLessApp
@@ -46,6 +50,25 @@ fun ReadScreen(showTopTitle: Boolean = true) {
     val speaker = remember { SpeechProviderSpeaker { app.speechProvider } }
     val viewModel = remember { ReaderViewModel(scope, speaker, app.readerSettingsStore) }
     val uiState by viewModel.uiState.collectAsState()
+    // Custom selection menu (Full): Compose's toolbar has only
+    // Copy/Select All, no Translate — the app draws its own.
+    val textToolbar = remember(context, viewModel) {
+        createReaderTextToolbar(
+            context,
+            // Pause the reader before the Translate panel opens, so
+            // the voice does not keep speaking under it.
+            onPauseReading = { viewModel.pause() },
+            // No panel to hide in Full: the Translate popup opens over
+            // the app itself, so this stays a no-op.
+            onHideLitePanel = {},
+            // Full passage text for Select All (menu button): one tap
+            // selects the whole passage being read.
+            getFullText = { viewModel.uiState.value.words.joinToString(" ") },
+        ) {
+            val state = viewModel.uiState.value
+            selectedWordText(state.selectedWordIndex, state.words)
+        }
+    }
     val activeText by app.activeTextHolder.changes.collectAsState()
     var loaded by remember { mutableStateOf(false) }
     // Speed slider replaces the control row while open (item 7b).
@@ -57,6 +80,12 @@ fun ReadScreen(showTopTitle: Boolean = true) {
     LaunchedEffect(viewModel) {
         viewModel.speechStarting.collect { app.playbackController.stop() }
     }
+    // One voice, other direction: Speak pauses this reader (registered
+    // with the app; cleared when the tab leaves composition).
+    DisposableEffect(viewModel) {
+        app.fullReaderPause = { viewModel.pause() }
+        onDispose { app.fullReaderPause = null }
+    }
     // First non-blank ActiveText loads once; later changes need Reload.
     LaunchedEffect(activeText) {
         val text = activeText?.value
@@ -66,99 +95,134 @@ fun ReadScreen(showTopTitle: Boolean = true) {
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        // Topbar: title (when shown) + reload + open Lite + settings gear.
-        // The icon row is always shown: the tab hides only the headline.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (showTopTitle) {
-                Text(
-                    "Read Full",
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
+    // Finished read: congratulations + confetti + share (not while the
+    // settings panel covers the content).
+    val elapsedSeconds = uiState.elapsedSeconds
+    val showCelebration = uiState.isFinished && elapsedSeconds != null && !showSettings
+
+    // Confetti overlays the whole tab when a read finishes (play once).
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+            // Topbar: title (when shown) + reload + open Lite + settings gear.
+            // The icon row is always shown: the tab hides only the headline.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (showTopTitle) {
+                    Text(
+                        "Read Full",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                } else {
+                    // Active text lives in the top row (1 line): saves a row.
+                    Text(
+                        text = activeText?.value ?: "(none)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val text = activeText?.value
+                        if (!text.isNullOrBlank()) {
+                            viewModel.loadText(text, app.defaultSpeakOptions().languageTag)
+                            loaded = true
+                        }
+                    },
+                    enabled = !activeText?.value.isNullOrBlank(),
+                ) {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = "Reload active text",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val text = activeText?.value
+                        if (!text.isNullOrBlank()) {
+                            app.liteReaderOverlay.show(text, app.defaultSpeakOptions().languageTag)
+                        }
+                    },
+                    enabled = !activeText?.value.isNullOrBlank(),
+                ) {
+                    Icon(
+                        Icons.Filled.OpenInNew,
+                        contentDescription = "Open Lite overlay",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                IconButton(onClick = { showSettings = !showSettings }) {
+                    Icon(
+                        Icons.Filled.Settings,
+                        contentDescription = "Reading settings",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+            }
+            if (showSettings) {
+                ReaderSettingsPanel(
+                    viewModel = viewModel,
+                    uiState = uiState,
+                    onBack = { showSettings = false },
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
                 )
             } else {
-                // Active text lives in the top row (1 line): saves a row.
-                Text(
-                    text = activeText?.value ?: "(none)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            IconButton(
-                onClick = {
-                    val text = activeText?.value
-                    if (!text.isNullOrBlank()) {
-                        viewModel.loadText(text, app.defaultSpeakOptions().languageTag)
-                        loaded = true
+                // Selection menu host: the custom toolbar's menu floats above
+                // the selection (same Box as the content it anchors to).
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                ) {
+                    CompositionLocalProvider(LocalTextToolbar provides textToolbar) {
+                        ReaderContent(
+                            viewModel = viewModel,
+                            uiState = uiState,
+                            modifier = Modifier.fillMaxSize(),
+                            onCentreTap = { showSpeedSlider = false },
+                            isSelectionMenuShowing = { textToolbar.menuState != null },
+                        )
                     }
-                },
-                enabled = !activeText?.value.isNullOrBlank(),
-            ) {
-                Icon(
-                    Icons.Filled.Refresh,
-                    contentDescription = "Reload active text",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            IconButton(
-                onClick = {
-                    val text = activeText?.value
-                    if (!text.isNullOrBlank()) {
-                        app.liteReaderOverlay.show(text, app.defaultSpeakOptions().languageTag)
-                    }
-                },
-                enabled = !activeText?.value.isNullOrBlank(),
-            ) {
-                Icon(
-                    Icons.Filled.OpenInNew,
-                    contentDescription = "Open Lite overlay",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            IconButton(onClick = { showSettings = !showSettings }) {
-                Icon(
-                    Icons.Filled.Settings,
-                    contentDescription = "Reading settings",
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    ReaderSelectionMenuHost(toolbar = textToolbar)
+                }
+                // Dictionary links: show for the selected word (hidden
+                // while the celebration shows the social share row, so
+                // the two never overlap).
+                val lookupText = textToolbar.lookupText()
+                if (lookupText != null && !showCelebration) {
+                    DictionaryLinksRow(lookupText = lookupText)
+                }
+                // Finished read: congratulations + share, above the bar.
+                if (showCelebration && elapsedSeconds != null) {
+                    CompletionBlock(
+                        wordCount = uiState.totalWords,
+                        elapsedSeconds = elapsedSeconds,
+                    )
+                }
+                ReaderControls(
+                    viewModel = viewModel,
+                    uiState = uiState,
+                    showSpeedSlider = showSpeedSlider,
+                    onShowSpeedSliderChange = { showSpeedSlider = it },
                 )
             }
         }
-        if (showSettings) {
-            ReaderSettingsPanel(
-                viewModel = viewModel,
-                uiState = uiState,
-                onBack = { showSettings = false },
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-            )
-        } else {
-            ReaderContent(
-                viewModel = viewModel,
-                uiState = uiState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                onCentreTap = { showSpeedSlider = false },
-            )
-            ReaderControls(
-                viewModel = viewModel,
-                uiState = uiState,
-                showSpeedSlider = showSpeedSlider,
-                onShowSpeedSliderChange = { showSpeedSlider = it },
-            )
+        if (showCelebration) {
+            CelebrationAnimation(modifier = Modifier.fillMaxSize())
         }
     }
 }

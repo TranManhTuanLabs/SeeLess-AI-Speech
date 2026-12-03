@@ -9,8 +9,35 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
-/** Reading style: one chunk centred (Focus) or the full page (Basic). */
-enum class ReaderStyle { Focus, Basic }
+/** Reading style: Focus (one chunk centred) or Basic (the full page).
+ * Internal ids stay rsvp1/rsvp2 (RSVP is the engine name); the
+ * user-facing label shows Focus (Focus 1 / Focus 2 / Basic 1 / Basic 2). */
+enum class ReaderStyle {
+    Rsvp1, Rsvp2, Basic1, Basic2;
+
+    /** User-facing name (single source for every style label). */
+    val displayName: String
+        get() = when (this) {
+            Rsvp1 -> "Focus 1"
+            Rsvp2 -> "Focus 2"
+            Basic1 -> "Basic 1"
+            Basic2 -> "Basic 2"
+        }
+
+    /** Focus family: one chunk centred (slides advance the pointer). */
+    val isFocus: Boolean get() = this == Rsvp1 || this == Rsvp2
+
+    /** Basic family: the full page (lines advance the pointer). */
+    val isBasic: Boolean get() = !isFocus
+
+    /** Next style in the control-row cycle (Focus 1 → Focus 2 → Basic 1 → Basic 2). */
+    fun next(): ReaderStyle = when (this) {
+        Rsvp1 -> Rsvp2
+        Rsvp2 -> Basic1
+        Basic1 -> Basic2
+        Basic2 -> Rsvp1
+    }
+}
 
 /** Everything a reader screen renders, derived from the player + settings. */
 data class ReaderUiState(
@@ -22,21 +49,35 @@ data class ReaderUiState(
     val pivotCharIndex: Int = -1,
     val currentLineIndex: Int = 0,
     val lineText: String = "",
-    val lines: List<String> = emptyList(),    val positionText: String = "0 / 0",
+    val lines: List<String> = emptyList(),
+    /** First word index of each line (word taps map through it). */
+    val lineStartWordIndices: List<Int> = emptyList(),    val positionText: String = "0 / 0",
     val remainingMs: Long = 0L,
     val isPlaying: Boolean = false,
     val isFinished: Boolean = false,
+    /** Wall-clock seconds from first play to finish (null until finished). */
+    val elapsedSeconds: Long? = null,
+    /** The pointer follows the finger (sound off); controls show the bar. */
+    val isScrubbing: Boolean = false,
+    /** Pointer as a fraction of the document (process bar while scrubbing). */
+    val progressFraction: Float = 0f,
     val speechEnabled: Boolean = false,
-    val style: ReaderStyle = ReaderStyle.Focus,
+    val style: ReaderStyle = ReaderStyle.Rsvp2,
     val wpm: Int = RsvpEngine.DEFAULT_WPM,
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
     val fontSizeSp: Float = 28f,
+    /** Around-text size as a fraction of the focus size (Mac-style). */
+    val contextSizeRatio: Float = 0.40f,
     /** Words around the current slide (pause view + Focus playing view). */
     val slideContext: RsvpEngine.RsvpContext? = null,
+    /** Global word index of slideContext.words[0] (word taps map through it). */
+    val slideContextStartWordIndex: Int = 0,
     /** Line the user tapped (paused only); play starts from its first word. */
     val selectedLineIndex: Int? = null,
+    /** Word the user tapped (paused only); play starts from it. */
+    val selectedWordIndex: Int? = null,
     /** Show the words around the current slide while paused. */
-    val showContext: Boolean = false,
+    val showContext: Boolean = true,
 ) {
     companion object {
         val EMPTY = ReaderUiState()
@@ -46,22 +87,26 @@ data class ReaderUiState(
 data class ReaderSettings(
     val wpm: Int = RsvpEngine.DEFAULT_WPM,
     val chunkSize: Int = RsvpEngine.DEFAULT_CHUNK_SIZE,
-    val style: ReaderStyle = ReaderStyle.Focus,
+    val style: ReaderStyle = ReaderStyle.Rsvp2,
     val fontSizeSp: Float = 28f,
+    /** Around-text size as a fraction of the focus size (Mac-style). */
+    val contextSizeRatio: Float = 0.40f,
     /** Pause view shows the words around the current slide (Focus only). */
-    val showContext: Boolean = false,
+    val showContext: Boolean = true,
     /** Reader speaker on/off (Lite + Full share it; NOT Speak's speaker). */
     val speechEnabled: Boolean = false,
 )
 
 // One ViewModel per reader surface (Lite panel + Read tab); each surface
 // builds its own. Owns its document and WordPlayer pointer; screens only
-// render uiState. Style switch keeps the word and stops the sound.
+// render uiState. Style switch keeps the word and the speaker state.
 // Settings live in one shared store: both surfaces see the same values.
 class ReaderViewModel(
     private val scope: CoroutineScope,
     private val speaker: WordPlayerSpeaker,
     private val settingsStore: ReaderSettingsStore = ReaderSettingsStore(),
+    // Wall clock for the finished-read timer (injectable for tests).
+    private val wallClock: () -> Long = System::currentTimeMillis,
 ) {
     private val clock = CoroutineTicker(scope)
     private val player: WordPlayer = DefaultWordPlayer(scope, clock, speaker)
@@ -72,6 +117,12 @@ class ReaderViewModel(
         // The other surface's speaker toggle arrives via the store; the
         // forward is a no-op when the player already has the value.
         scope.launch { settings.collect { player.setSpeechEnabled(it.speechEnabled) } }
+        // Reading finished: freeze the elapsed time for the celebration.
+        scope.launch {
+            player.finished.collect {
+                readStartMs?.let { _elapsedSeconds.value = (wallClock() - it) / 1000 }
+            }
+        }
     }
 
     private val _document = MutableStateFlow<RsvpEngine.RsvpDocument?>(null)
@@ -80,7 +131,38 @@ class ReaderViewModel(
     // current line). Cleared on play, load, and sentence seeks.
     private val _selectedLine = MutableStateFlow<Int?>(null)
 
+    // Word the user tapped; shown only while paused (playing follows the
+    // current word). Cleared on play, load, and sentence seeks.
+    private val _selectedWord = MutableStateFlow<Int?>(null)
+
+    // Scrubbing: the pointer follows the finger, sound off. Set by the
+    // gesture loop; the controls show the process bar while it is on.
+    private val _isScrubbing = MutableStateFlow(false)
+
+    // Wall-clock seconds of the finished read (null until it finishes):
+    // the clock starts on first play, pauses included.
+    private val _elapsedSeconds = MutableStateFlow<Long?>(null)
+    private var readStartMs: Long? = null
+
+    // Fresh read: forget the finished read's clock (replay / tap / reload).
+    private fun resetElapsed() {
+        readStartMs = null
+        _elapsedSeconds.value = null
+    }
+
+    // True when the scrub started while playing (release resumes then).
+    private var wasPlayingBeforeScrub = false
+
     private var rawText: String = ""
+
+    // Passage currently loaded (for the bubble same-text resume rule).
+    val currentText: String get() = rawText
+
+    // Load counter: the Lite re-show timer captures it at hide time and
+    // skips a stale re-show when a newer passage has been loaded since.
+    var textGeneration: Int = 0
+        private set
+
     private var languageTag: String? = null
 
     /** Fires when speech starts (one-voice hook: stop other playback first). */
@@ -90,12 +172,15 @@ class ReaderViewModel(
     val finished: SharedFlow<Unit> = player.finished
 
     // Player pointer grouped for combine: coroutines 1.9.0 has no 6-flow
-    // combine overload (max 5), so the 4 player flows combine first.
+    // combine overload (max 5), so the 4 player flows combine first (the
+    // 2 transient UI flows group the same way).
     private data class PlayerState(
         val word: Int,
         val playing: Boolean,
         val finished: Boolean,
         val speech: Boolean,
+        val scrubbing: Boolean,
+        val elapsedSeconds: Long?,
     )
 
     val uiState: StateFlow<ReaderUiState> = combine(
@@ -105,15 +190,22 @@ class ReaderViewModel(
             player.isPlaying,
             player.isFinished,
             player.speechEnabled,
-        ) { word, playing, finished, speech -> PlayerState(word, playing, finished, speech) },
+            combine(_isScrubbing, _elapsedSeconds) { scrubbing, elapsed ->
+                scrubbing to elapsed
+            },
+        ) { word, playing, finished, speech, (scrubbing, elapsed) ->
+            PlayerState(word, playing, finished, speech, scrubbing, elapsed)
+        },
         settingsStore.settings,
         _selectedLine,
-    ) { doc, playerState, settings, selectedLine ->
+        _selectedWord,
+    ) { doc, playerState, settings, selectedLine, selectedWord ->
         if (doc == null || doc.totalWords == 0) {
             ReaderUiState.EMPTY.copy(
                 style = settings.style,
                 wpm = settings.wpm,
                 fontSizeSp = settings.fontSizeSp,
+                contextSizeRatio = settings.contextSizeRatio,
                 showContext = settings.showContext,
             )
         } else {
@@ -126,9 +218,11 @@ class ReaderViewModel(
             val pivotWord = RsvpEngine.pivotWordIndex(slideRange.wordCount)
             val lineIndex = doc.map.lineIndexForWord(playerState.word)
             val lineRange = doc.map.lineRange(lineIndex)
-            val remaining = when (settings.style) {
-                ReaderStyle.Focus -> doc.remainingDurationMs(slideIndex)
-                ReaderStyle.Basic -> doc.map.lines.drop(lineIndex).sumOf { line ->
+            val context = doc.context(slideIndex)
+            val remaining = if (settings.style.isFocus) {
+                doc.remainingDurationMs(slideIndex)
+            } else {
+                doc.map.lines.drop(lineIndex).sumOf { line ->
                     RsvpEngine.computeLineDelay(line.wordCount, settings.wpm)
                 }
             }
@@ -143,17 +237,28 @@ class ReaderViewModel(
                 currentLineIndex = lineIndex,
                 lineText = doc.lineText(lineIndex),
                 lines = doc.map.lines.indices.map { doc.lineText(it) },
+                lineStartWordIndices = doc.map.lines.map { it.startWordIndex },
                 positionText = "${playerState.word + 1} / ${doc.totalWords}",
                 remainingMs = remaining,
                 isPlaying = playerState.playing,
                 isFinished = playerState.finished,
+                elapsedSeconds = playerState.elapsedSeconds,
+                isScrubbing = playerState.scrubbing,
+                progressFraction = if (doc.totalWords > 1) {
+                    playerState.word.toFloat() / (doc.totalWords - 1)
+                } else {
+                    0f
+                },
                 speechEnabled = playerState.speech,
                 style = settings.style,
                 wpm = settings.wpm,
                 chunkSize = settings.chunkSize,
                 fontSizeSp = settings.fontSizeSp,
-                slideContext = doc.context(slideIndex),
+                contextSizeRatio = settings.contextSizeRatio,
+                slideContext = context,
+                slideContextStartWordIndex = slideRange.startWordIndex - context.currentStart,
                 selectedLineIndex = if (!playerState.playing) selectedLine else null,
+                selectedWordIndex = if (!playerState.playing) selectedWord else null,
                 showContext = settings.showContext,
             )
         }
@@ -161,8 +266,11 @@ class ReaderViewModel(
 
     fun loadText(text: String, languageTag: String?) {
         rawText = text
+        textGeneration++
         this.languageTag = languageTag
         _selectedLine.value = null
+        _selectedWord.value = null
+        resetElapsed()
         val settings = settingsStore.settings.value
         val doc = RsvpEngine.build(text, settings.wpm, settings.chunkSize)
         _document.value = doc
@@ -171,6 +279,10 @@ class ReaderViewModel(
 
     fun play() {
         _selectedLine.value = null
+        _selectedWord.value = null
+        // Replay after a finish starts a fresh read (new clock).
+        if (player.isFinished.value) resetElapsed()
+        if (readStartMs == null) readStartMs = wallClock()
         player.play()
     }
 
@@ -183,17 +295,21 @@ class ReaderViewModel(
     /** Stop reading and return to the first word (used by the Lite X button). */
     fun stop() {
         _selectedLine.value = null
+        _selectedWord.value = null
+        resetElapsed()
         player.pause()
         player.seekToWord(0)
     }
 
     fun seekToNextSentence() {
         _selectedLine.value = null
+        _selectedWord.value = null
         player.seekToNextSentence()
     }
 
     fun seekToPreviousSentence() {
         _selectedLine.value = null
+        _selectedWord.value = null
         player.seekToPreviousSentence()
     }
 
@@ -202,8 +318,71 @@ class ReaderViewModel(
         val doc = _document.value ?: return
         val range = doc.map.lineRange(lineIndex)
         if (range.wordCount <= 0) return
+        // Tap after a finish starts over: hide the celebration.
+        if (player.isFinished.value) resetElapsed()
         player.seekToWord(range.startWordIndex)
         _selectedLine.value = lineIndex
+        _selectedWord.value = null
+    }
+
+    /** Tap a word: jump the pointer to it; play starts there. */
+    fun selectWord(wordIndex: Int) {
+        val doc = _document.value ?: return
+        if (wordIndex !in 0 until doc.totalWords) return
+        // Tap after a finish starts over: hide the celebration.
+        if (player.isFinished.value) resetElapsed()
+        player.seekToWord(wordIndex)
+        _selectedWord.value = wordIndex
+        _selectedLine.value = null
+    }
+
+    /** Clear the tap selection (scrubbing moves the pointer past it). */
+    fun clearSelection() {
+        _selectedLine.value = null
+        _selectedWord.value = null
+    }
+
+    /** Scrub (Basic): move the pointer one line forward. */
+    fun seekToNextLine() {
+        val doc = _document.value ?: return
+        val lineIdx = doc.map.lineIndexForWord(player.currentWordIndex.value)
+        if (lineIdx + 1 >= doc.map.lines.size) return
+        player.seekToWord(doc.map.lineRange(lineIdx + 1).startWordIndex)
+    }
+
+    /** Scrub (Basic): move the pointer one line back. */
+    fun seekToPreviousLine() {
+        val doc = _document.value ?: return
+        val lineIdx = doc.map.lineIndexForWord(player.currentWordIndex.value)
+        if (lineIdx <= 0) return
+        player.seekToWord(doc.map.lineRange(lineIdx - 1).startWordIndex)
+    }
+
+    /** Scrub (Focus): move the pointer one word forward. */
+    fun seekToNextWord() {
+        player.seekToWord(player.currentWordIndex.value + 1)
+    }
+
+    /** Scrub (Focus): move the pointer one word back. */
+    fun seekToPreviousWord() {
+        player.seekToWord(player.currentWordIndex.value - 1)
+    }
+
+    /** Scrub start: silence the voice, keep the pointer; the loop steps it. */
+    fun beginScrub() {
+        if (_isScrubbing.value) return
+        if (_document.value == null) return
+        wasPlayingBeforeScrub = player.isPlaying.value
+        clearSelection()
+        _isScrubbing.value = true
+        if (wasPlayingBeforeScrub) player.pause()
+    }
+
+    /** Scrub end: play again only if it was playing before the scrub. */
+    fun endScrub() {
+        if (!_isScrubbing.value) return
+        _isScrubbing.value = false
+        if (wasPlayingBeforeScrub && !player.isFinished.value) play()
     }
 
     /** Tap the centre (no line row hit): select the current line. */
@@ -245,6 +424,13 @@ class ReaderViewModel(
         settingsStore.update { it.copy(fontSizeSp = clamped) }
     }
 
+    /** Around-text size as a fraction of the focus size (Mac options). */
+    fun setContextSizeRatio(ratio: Float) {
+        val clamped = ratio.coerceIn(0.25f, 1.0f)
+        if (settingsStore.settings.value.contextSizeRatio == clamped) return
+        settingsStore.update { it.copy(contextSizeRatio = clamped) }
+    }
+
     /** Pause view: whole text, or only the words around the current slide. */
     fun setShowContext(show: Boolean) {
         if (settingsStore.settings.value.showContext == show) return
@@ -271,19 +457,19 @@ class ReaderViewModel(
             map = doc.map,
             phrases = RsvpEngine.buildPhrases(RsvpEngine.splitParagraphs(rawText)),
             unitDelayForWord = { word ->
-                when (settings.style) {
-                    ReaderStyle.Focus -> doc.slideDelaysMs.getOrNull(
+                if (settings.style.isFocus) {
+                    doc.slideDelaysMs.getOrNull(
                         doc.map.slideIndexForWord(word),
                     ) ?: RsvpEngine.MIN_SLIDE_MS
-                    ReaderStyle.Basic -> {
-                        val line = doc.map.lineRange(doc.map.lineIndexForWord(word))
-                        RsvpEngine.computeLineDelay(line.wordCount, settings.wpm)
-                    }
+                } else {
+                    val line = doc.map.lineRange(doc.map.lineIndexForWord(word))
+                    RsvpEngine.computeLineDelay(line.wordCount, settings.wpm)
                 }
             },
-            advanceBy = when (settings.style) {
-                ReaderStyle.Focus -> WordPlayerAdvance.Slide
-                ReaderStyle.Basic -> WordPlayerAdvance.Line
+            advanceBy = if (settings.style.isFocus) {
+                WordPlayerAdvance.Slide
+            } else {
+                WordPlayerAdvance.Line
             },
             languageTag = languageTag,
             speechRate = speechRateFor(settings.wpm),

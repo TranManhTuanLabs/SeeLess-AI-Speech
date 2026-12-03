@@ -64,6 +64,10 @@ class MainActivity : ComponentActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         if (intent == null) return
         val app = application as SeeLessApp
+        // Tab request (Lite in-app button → Speak): action-independent —
+        // the launch intent's action is MAIN, so check the extra first.
+        // Runs from onCreate and onNewIntent (activity already open).
+        intent.getStringExtra(SeeLessApp.EXTRA_OPEN_TAB)?.let { app.requestOpenTab(it) }
         when (intent.action) {
             ClipboardCaptureNotifier.ACTION_CAPTURE_CLIPBOARD -> {
                 scope.launch { captureClipboardWithFocus(app) }

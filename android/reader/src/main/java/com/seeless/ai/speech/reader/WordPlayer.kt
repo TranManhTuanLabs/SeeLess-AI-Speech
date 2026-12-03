@@ -49,6 +49,11 @@ class DefaultWordPlayer(
     private var firstPhraseSpoken = false
     private var rangeSeenInPhrase = false
     private var phraseModeLatched = false
+    // Failure accounting for the phrase being spoken: retry it once,
+    // then step one phrase (never a whole line — the old timer
+    // fallback skipped a line in Basic).
+    private var lastAttemptedPhraseIndex: Int = -1
+    private var phraseFailures: Int = 0
 
     // Background collectors, owned by the player so close() can release them.
     private val collectorJobs: List<Job> = listOf(
@@ -74,6 +79,8 @@ class DefaultWordPlayer(
         phraseModeLatched = false
         currentUtteranceId = null
         speechActive = false
+        lastAttemptedPhraseIndex = -1
+        phraseFailures = 0
     }
 
     override fun play() {
@@ -132,7 +139,7 @@ class DefaultWordPlayer(
         if (_isPlaying.value) restartPacing()
     }
 
-    // Timer tick: advance one unit, then re-pace (speech retries on next unit).
+    // Timer tick: advance one unit, then re-pace.
     private fun onTick() {
         val inp = input ?: return
         if (!_isPlaying.value || _isFinished.value) return
@@ -213,6 +220,11 @@ class DefaultWordPlayer(
         val inp = input ?: return
         val phraseIndex = inp.map.phraseIndexForWord(_currentWordIndex.value)
         val phrase = inp.phrases.getOrNull(phraseIndex) ?: return
+        // A new phrase resets the failure count; a retry keeps it.
+        if (phraseIndex != lastAttemptedPhraseIndex) {
+            lastAttemptedPhraseIndex = phraseIndex
+            phraseFailures = 0
+        }
         if (!speechActive) {
             _speechStarting.tryEmit(Unit)
             speechActive = true
@@ -223,10 +235,30 @@ class DefaultWordPlayer(
         speakJob = scope.launch {
             val ok = speaker.speak(phrase.text, inp.languageTag, inp.speechRate, utteranceId)
             if (!ok && _isPlaying.value && !_isFinished.value) {
-                // Speech failed: timer fallback for this unit only.
-                clock.start(inp.unitDelayForWord(_currentWordIndex.value))
+                // Speech failed: retry this phrase once, then step exactly
+                // one phrase. This job is finishing, so pace directly
+                // (no stopPacing — it would cancel this job itself).
+                if (phraseFailures < 1) {
+                    phraseFailures++
+                    speakCurrentPhrase()
+                } else {
+                    advanceOnePhrase(phraseIndex)
+                }
             }
         }
+    }
+
+    // Step one phrase forward after a repeated failure (speech is on
+    // here: this only runs from speakCurrentPhrase's job).
+    private fun advanceOnePhrase(phraseIndex: Int) {
+        val inp = input ?: return
+        val nextPhrase = phraseIndex + 1
+        if (nextPhrase >= inp.phrases.size) {
+            finish()
+            return
+        }
+        setWordIndex(inp.map.phraseRange(nextPhrase).startWordIndex)
+        speakCurrentPhrase()
     }
 
     // Next unit's first word, or null on the last unit.

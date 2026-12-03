@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +22,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,12 +34,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.unit.dp
 import com.seeless.ai.speech.reader.ReaderUiState
 import com.seeless.ai.speech.reader.ReaderViewModel
+import com.seeless.ai.speech.ui.read.CelebrationOverlay
+import com.seeless.ai.speech.ui.read.DictionaryLinksRow
 import com.seeless.ai.speech.ui.read.ReaderContent
 import com.seeless.ai.speech.ui.read.ReaderControls
+import com.seeless.ai.speech.ui.read.ReaderSelectionMenuHost
 import com.seeless.ai.speech.ui.read.ReaderSettingsPanel
+import com.seeless.ai.speech.ui.read.ReaderTextToolbar
+import kotlinx.coroutines.delay
 
 // Lite reader panel: floating panel over other apps (topbar + content +
 // bottom bar). The panel chrome lives here; content, controls and the
@@ -51,6 +60,8 @@ fun LiteReaderPanel(
     viewModel: ReaderViewModel,
     onClose: () -> Unit,
     onTopBarDrag: (Offset) -> Unit,
+    onOpenMainApp: () -> Unit,
+    textToolbar: ReaderTextToolbar,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsState()
@@ -81,7 +92,7 @@ fun LiteReaderPanel(
                         .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)),
                 )
             }
-            // Topbar: title + position + settings + X (top-right stops + exits).
+            // Topbar: title + position + open app + settings + X (top-right stops + exits).
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -104,6 +115,10 @@ fun LiteReaderPanel(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // Shortcut to the main app (left of Settings): open it, then close Lite.
+                IconButton(onClick = { onOpenMainApp(); onClose() }) {
+                    Icon(Icons.Filled.OpenInNew, contentDescription = "Open main app")
+                }
                 IconButton(onClick = { showSettings = !showSettings }) {
                     Icon(Icons.Filled.Settings, contentDescription = "Settings")
                 }
@@ -122,14 +137,45 @@ fun LiteReaderPanel(
                         .fillMaxWidth(),
                 )
             } else {
-                ReaderContent(
-                    viewModel = viewModel,
-                    uiState = uiState,
+                // Selection menu (custom toolbar): the overlay window has
+                // no DecorView, so the system menu never appears here.
+                Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
-                    onCentreTap = { showSpeedSlider = false },
-                )
+                ) {
+                    CompositionLocalProvider(LocalTextToolbar provides textToolbar) {
+                        ReaderContent(
+                            viewModel = viewModel,
+                            uiState = uiState,
+                            modifier = Modifier.fillMaxSize(),
+                            onCentreTap = { showSpeedSlider = false },
+                            isSelectionMenuShowing = { textToolbar.menuState != null },
+                        )
+                    }
+                    ReaderSelectionMenuHost(toolbar = textToolbar)
+                    // Finished read: congratulations + confetti + share
+                    // row, then exit after ~6 s (raised from 5 s);
+                    // the bubble stays.
+                    val elapsedSeconds = uiState.elapsedSeconds
+                    if (uiState.isFinished && elapsedSeconds != null) {
+                        CelebrationOverlay(
+                            wordCount = uiState.totalWords,
+                            elapsedSeconds = elapsedSeconds,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                        LaunchedEffect(Unit) {
+                            delay(6000)
+                            onClose()
+                        }
+                    }
+                }
+                // Dictionary links: show for the selected word (hidden
+                // while the celebration shows, so the two never overlap).
+                val lookupText = textToolbar.lookupText()
+                if (lookupText != null && !uiState.isFinished) {
+                    DictionaryLinksRow(lookupText = lookupText)
+                }
                 ReaderControls(
                     viewModel = viewModel,
                     uiState = uiState,
