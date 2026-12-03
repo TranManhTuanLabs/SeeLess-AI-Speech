@@ -39,6 +39,12 @@ Compose's toolbar has no Translate; celebration on finish — Full:
 congratulations + hand-drawn Canvas confetti + 6-platform share row, Lite:
 congratulations + confetti ~3 s then exit, real word count + elapsed
 time);
+**round C (own selection, 2026-12-03)** — same branch: the drag-select
+copy-readback died 18/18 on device and round-B logging disproved the
+dispose theory, so the reader owns selection now (long-press + drag
+tracked in `WordSelectableText`, text captured while alive; no
+`SelectionContainer`, no clipboard readback); the temporary
+`SeeLessSelect` logs are removed.
 CI on the first round #6 push (head `56e5a35`) went red — Tests #81 +
 Build #82, both at the compile step: the injectable wall-clock param
 was named `clock`, colliding with the existing `CoroutineTicker`

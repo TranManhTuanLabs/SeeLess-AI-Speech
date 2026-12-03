@@ -150,12 +150,15 @@ Summarize + Speak (placeholder) → Hide sidebar → Open AI Speech.
 **F10 — Tap to select.** Basic 1: tap a line → it is selected (stronger
 highlight + orange bar at its left start) and play starts from its first
 word. Basic 2: tap a word → it is selected (highlighted) and play starts
-from it; long-press a word opens the app's own selection menu (round #6
-custom `TextToolbar` — Lite: Translate + Copy icons; Full: Translate +
-Copy + ⋮ → Share / Search the web; no Select All). Focus 1: tap the centre → the current line is
-selected the same way. Focus 2 (paused): tap a word → it is selected and
-play starts from it; long-press a word opens the app's own menu. Play, load,
-or a scrub clears the selection.
+from it; long-press + drag selects a passage and opens the app's own
+selection menu (round #6 custom `TextToolbar` — Lite: Translate + Copy
+icons; Full: Translate + Copy + ⋮ → Share / Search the web; no Select
+All; round C own selection tracking — the text is captured while the
+selection is alive, no `SelectionContainer`, no clipboard readback).
+Focus 1: tap the centre → the current line is selected the same way.
+Focus 2 (paused): tap a word → it is selected and play starts from it;
+long-press + drag selects a passage and opens the app's own menu. Play,
+load, or a scrub clears the selection.
 
 **F11 — Centre gestures (both styles).** Tap, pinch and swipe share one
 pointer loop (§6): pinch changes font size in both styles, playing or
@@ -209,7 +212,7 @@ four. Default: **Focus 2**.
 | Around-text ON | Playing: ≤20 words above + ≤20 words below the chunk (smaller, `onSurfaceVariant`, max **3** lines each). Paused: **like playing, around-text shown fully — the whole document around the slide** (scrollable, like a paper page) | Playing: same as Focus 1. Paused: ±150 words around the slide, slide words highlighted (orange 35% + bold), scrollable | N/A — the full text is already visible; the toggle only affects Focus | Same as Basic 1 |
 | Around-text OFF | Playing: chunk only. Paused: like playing (Focus 1 always shows the playing layout when paused) | Playing: chunk only. Paused: full text, current word highlighted | Same as ON | Same as ON |
 | Tap (paused) | Centre tap selects the current line | Tap a word selects it (play starts from it) | Tap a line selects it | Tap a word selects it (play starts from it) |
-| Long-press (paused) | — (menu not offered on the chunk view) | Opens the app's own selection menu (round #6) | — | Opens the app's own selection menu (round #6) |
+| Long-press (paused) | — (menu not offered on the chunk view) | Opens the app's own selection menu (round #6 menu, round C selection) | — | Opens the app's own selection menu (round #6 menu, round C selection) |
 | Gestures | Pinch + vertical-swipe font (playing anywhere; paused on the centred chunk), horizontal-drag scrub (§6); paused drag scrolls except a chunk drag | Pinch + vertical-swipe font while playing, horizontal-drag scrub (§6); paused drag scrolls | Pinch font (§6); drag scrolls only while paused (scroll locked while playing); horizontal-drag scrub (§6); rows are clickable, so the gesture loop takes the down event unconsumed | Same as Basic 1, except rows are not line-clickable (words are tappable instead) |
 
 - **Dark mode:** Read tab uses explicit `onSurface` text + icon tints
@@ -233,9 +236,13 @@ four. Default: **Focus 2**.
   `ReaderContent` on each surface). Lite: 2 icon buttons (Translate +
   Copy). Full: Translate (icon + "Translate"), Copy (icon + "Copy"), ⋮
   opening Share + Search the web. No Select All anywhere (the app
-  already got the full text from the clipboard). Translate resolves the
-  tapped word first, else copies the drag selection → reads the
-  clipboard → opens Google Translate's floating panel (target
+  already got the full text from the clipboard). Round C: the selection
+  itself is the reader's own — long-press + drag tracked in
+  `WordSelectableText` (word-snapped, text captured while alive,
+  highlight drawn per line); no `SelectionContainer`, no clipboard
+  readback (the Compose copy-readback died 18/18 on device). Translate
+  resolves the captured drag selection first, else the tapped word,
+  and opens Google Translate's floating panel (target
   Vietnamese) — an `ACTION_PROCESS_TEXT` intent (`EXTRA_PROCESS_TEXT`
   + readonly) whose activity is resolved at runtime via
   `queryIntentActivities` (the `com.google.android.apps.translate`

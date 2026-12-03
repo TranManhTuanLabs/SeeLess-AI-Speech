@@ -1,5 +1,26 @@
 ## Unreleased — branch `feature/lite-overlay-improvements`
 
+### Own text selection (round C, 2026-12-03)
+- **Fix:** the drag-select Copy/Translate path failed 18/18 on device
+  (Build #115: 12/12, Build #117: 6/6) — the copy-readback found
+  nothing while the menu stayed up. Round-B logging disproved the
+  dispose theory: the Text never left composition in any failing
+  window (zero `WordSelectableText disposed` between menu-show and a
+  failed tap), so the death is not observable or fixable from our
+  side. The reader now owns selection: long-press + drag is tracked
+  in `WordSelectableText` (word-snapped via `TextLayoutResult`, the
+  text is captured while the selection is alive, highlight drawn per
+  line), and the menu uses the captured text — no `SelectionContainer`,
+  no clipboard readback. Copy writes the captured text straight to
+  the clipboard (user intent only). A drag that starts after the
+  long-press timeout is a selection; an immediate drag is still a
+  scrub (the gesture loop checks the selection flag). Basic 2: a drag
+  cannot cross lines (each line is its own text). Pure offset/word
+  math has unit tests (`ReaderSelectionTest`); the gesture + menu
+  behavior is live-test only.
+- **Removed:** the temporary `SeeLessSelect` diagnostic logs (the
+  diagnosis landed — see below).
+
 ### Pause when the selection menu opens (2026-12-03)
 - **Fix:** every successful lookup played the voice along with it —
   the tap before the long-press seeks while playing, so the voice
@@ -30,6 +51,12 @@
   path (unsubscribe orphans the subselection; the toolbar update
   returns early without hiding). These logs pin down what unsubscribes
   the Text between menu-show and tap.
+- **Round C (2026-12-03):** the logs are removed — the diagnosis
+  landed (dispose disproved: zero dispose lines in any of the 6
+  failing windows on Build #117; the 3 dispose lines in that batch
+  all came after successful tapped-word taps, at Translate time) and
+  the selection mechanism was replaced (own selection, no
+  `SelectionContainer`, no clipboard readback).
 
 ### Translate: keep clipboard + silence reader (2026-12-03)
 - **Fix:** translating a selected word replaced the user's clipboard

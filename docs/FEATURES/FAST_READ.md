@@ -103,9 +103,10 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   Focus 1 paused keeps the focus line centred between the two
   around-texts while scrubbing (round #6 — the `FocusWithContext`
   column scrolls to follow the chunk as the word changes).
-- **Word tap + selection menu** (round #6; round #5's fix was at the
-  wrong layer): tap a word selects it (highlighted; Play starts from
-  it); long-press opens the app's own menu, drawn via a custom
+- **Word tap + selection menu** (round #6 menu, round C selection;
+  round #5's fix was at the wrong layer): tap a word selects it
+  (highlighted; Play starts from it); long-press + drag selects a
+  passage and opens the app's own menu, drawn via a custom
   `TextToolbar` (`ReaderTextToolbar` + `ReaderSelectionMenuHost`) — the
   system floating menu never appears here, for two platform reasons
   (traced in real code + AOSP/Compose source 2026-12-02): the Lite
@@ -263,15 +264,19 @@ so the user can listen or read. One shared RSVP engine drives two surfaces:
   Speak's speaker); each ViewModel forwards store changes to its own
   player, and writes the player at once locally plus the store. Settings
   are in-memory only (no persistence). `RsvpEngine.DEFAULT_WPM` is 236.
-- **Custom selection menu (round #6):** `ui.read.ReaderSelectionMenu`
+- **Custom selection menu (round #6 menu, round C selection):** `ui.read.ReaderSelectionMenu`
   (`ReaderTextToolbar` implements `TextToolbar`; `ReaderSelectionMenuHost`
   renders the menu as a `Popup` above the selection, positioned from the
   `showMenu` rect in root-view coords). The toolbar is provided via
   `CompositionLocalProvider(LocalTextToolbar ...)` above `ReaderContent`
   on each surface (Lite: manager-owned toolbar; Full: remembered in
-  `ReadScreen`). Actions resolve the text as the tapped word first, else
-  copy → read the clipboard → act (Translate: Google Translate web,
-  target Vietnamese; Share: system sheet; Web search: Google search).
+  `ReadScreen`). The selection itself is the reader's own (round C):
+  long-press + drag tracked in `WordSelectableText`, the text captured
+  while alive — no `SelectionContainer`, no clipboard readback. Actions
+  resolve the text as the captured drag selection first, else the tapped
+  word → act (Translate: Google Translate floating panel via
+  `ACTION_PROCESS_TEXT`, target Vietnamese; Share: system sheet; Web
+  search: Google search).
   Tests: `ReaderSelectionMenuTest` (toolbar state + action wiring +
   URL helpers, no Context needed — intents/clipboard are injected
   lambdas).

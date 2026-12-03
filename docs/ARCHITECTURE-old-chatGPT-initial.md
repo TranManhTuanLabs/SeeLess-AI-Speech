@@ -619,8 +619,10 @@ at 20 words each side, which showed as 4–5 lines). Paused Focus 1: a
 vertical drag starting on the centred chunk resizes the font (the chunk
 reports its Y range to the gesture loop; a drag starting on the
 around-text scrolls it). Focus 2 long-press menu fixed: the word tap
-detector no longer consumes the press, so the `SelectionContainer`
-long-press reaches the system toolbar (no custom menu).
+detector no longer consumes the press — correct, but at the wrong
+layer (the system toolbar never appears here at all); round #6
+replaced it with the app's own menu, and round C replaced
+`SelectionContainer` with the reader's own selection tracking (below).
 
 ⸻
 
@@ -2335,7 +2337,13 @@ floating ActionMode is never created; Compose's toolbar has only
 Copy/Select All, no Translate) — a custom `TextToolbar`
 (`ReaderTextToolbar` + `ReaderSelectionMenuHost`) draws it: Lite
 Translate + Copy icons, Full Translate + Copy + ⋮ → Share / Search the
-web, no Select All. Celebration on finish: Full shows the
+web, no Select All. Round C (2026-12-03): the selection itself is now
+the reader's own — long-press + drag tracked in `WordSelectableText`
+(word-snapped, text captured while alive, highlight drawn per line);
+no `SelectionContainer`, no clipboard readback (the Compose
+copy-readback died 18/18 on device: the selection was dead at tap time
+while the menu stayed up, and the Text never left composition).
+Celebration on finish: Full shows the
 congratulations line + hand-drawn Canvas party-popper confetti + a 6-platform
 share row above the progress bar; Lite shows congratulations + confetti
 for ~3 s, then exits (bubble stays). Real word count + elapsed time
