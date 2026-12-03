@@ -17,7 +17,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Pause
@@ -32,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -50,6 +49,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalTextToolbar
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
@@ -147,12 +147,11 @@ fun ReaderContent(
     val isPlayingNow by rememberUpdatedState(uiState.isPlaying)
     val onCentreTapNow by rememberUpdatedState(onCentreTap)
     val isSelectionMenuShowingNow by rememberUpdatedState(isSelectionMenuShowing)
-    // Temp diag: playing↔paused flips swap the rendered view (the
-    // selectable text leaves composition when playing starts) — a
-    // suspect for the selection dying while the menu stays up.
-    LaunchedEffect(uiState.isPlaying) {
-        selectLog("isPlaying=${uiState.isPlaying}")
-    }
+    // Own selection: a drag that starts after the long-press timeout is
+    // a selection drag, not a scrub — the loop reads this flag (set by
+    // the text's own detector) and must not step the pointer under it.
+    val selectionActive = remember { mutableStateOf(false) }
+    val isSelectionActiveNow by rememberUpdatedState(selectionActive.value)
     val gestureModifier = Modifier.pointerInput(uiState.style) {
         awaitPointerEventScope {
             while (true) {
@@ -207,10 +206,12 @@ fun ReaderContent(
                         ) {
                             swipeVertical = abs(dragTotal.y) > abs(dragTotal.x)
                         }
-                        if (swipeVertical == false) {
+                        if (swipeVertical == false && !isSelectionActiveNow) {
                             // Horizontal drag = scrub: silence the voice on
                             // the first step, then move the pointer with the
                             // finger (remainder carries over between events).
+                            // Skipped while a selection drag runs: the drag
+                            // belongs to the text's own detector then.
                             if (!scrubbing) {
                                 scrubbing = true
                                 viewModel.beginScrub()
@@ -364,6 +365,7 @@ fun ReaderContent(
                     selectedWordIndex = uiState.selectedWordIndex,
                     onWordTap = { viewModel.selectWord(it) },
                     fontSizeSp = uiState.fontSizeSp,
+                    onSelectionActiveChange = { selectionActive.value = it },
                 )
             } else {
                 FullTextView(
@@ -372,6 +374,7 @@ fun ReaderContent(
                     selectedWordIndex = uiState.selectedWordIndex,
                     onWordTap = { viewModel.selectWord(it) },
                     fontSizeSp = uiState.fontSizeSp,
+                    onSelectionActiveChange = { selectionActive.value = it },
                 )
             }
         } else {
@@ -384,6 +387,7 @@ fun ReaderContent(
                     onCentreTap?.invoke()
                 },
                 onWordTap = { viewModel.selectWord(it) },
+                onSelectionActiveChange = { selectionActive.value = it },
             )
         }
     }
@@ -502,12 +506,16 @@ private fun wordsText(
 }
 
 // Tappable + long-press-selectable word text (Basic 2 lines, Focus 2 pause
-// views): tap selects a word (Play starts there); long-press selects via
-// SelectionContainer and shows the app's own menu (custom TextToolbar —
-// the system floating toolbar never appears here: the Lite overlay window
-// has no DecorView, and Compose's toolbar has only Copy/Select All, no
-// Translate). The tap detector never consumes the press and only fires for
-// short taps, so the same press drives the container's long-press.
+// views): tap selects a word (Play starts there); long-press + drag
+// selects a passage with the app's own tracking and shows the app's own
+// menu (custom TextToolbar). No SelectionContainer: Compose's selection
+// died 18/18 on device — copy found nothing while the menu stayed up —
+// and round-B logging proved the Text never leaves composition in the
+// failing window, so the death is not fixable from our side. The reader
+// captures the text itself while the selection is alive. The tap detector
+// never consumes the press: a hold past the long-press timeout is a
+// selection, not a tap — and an immediate drag is a scrub, not a selection
+// (the gesture loop checks the selection flag before scrubbing).
 @Composable
 private fun WordSelectableText(
     text: AnnotatedString,
@@ -519,51 +527,143 @@ private fun WordSelectableText(
     fontWeight: FontWeight = FontWeight.Normal,
     color: Color = MaterialTheme.colorScheme.onSurface,
     textAlign: TextAlign = TextAlign.Start,
+    // Tells the reader's gesture loop a selection drag is running, so
+    // it does not start a scrub under the finger.
+    onSelectionActiveChange: (Boolean) -> Unit = {},
 ) {
     var layoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
-    // Temp diag: the selectable Text leaving composition (branch flip,
-    // playing↔paused switch) orphans the selection while the menu
-    // stays — the suspected death path.
-    DisposableEffect(Unit) {
-        onDispose { selectLog("WordSelectableText disposed") }
+    var textCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    // Char range of the drag selection (inclusive); null = no selection.
+    // The highlight is drawn from it, so it updates live with the drag.
+    var selection by remember { mutableStateOf<IntRange?>(null) }
+    // Callbacks must not restart the detector when they change identity.
+    val onWordTapNow by rememberUpdatedState(onWordTap)
+    val onSelectionActiveChangeNow by rememberUpdatedState(onSelectionActiveChange)
+    // The app's own toolbar (provided above the reader on both surfaces):
+    // the selection reports to it directly, no SelectionManager between.
+    val toolbar = LocalTextToolbar.current as? ReaderTextToolbar
+    // The menu hiding clears the highlight (dismiss, action, outside tap).
+    LaunchedEffect(toolbar?.menuState) {
+        if (toolbar?.menuState == null) selection = null
     }
-    SelectionContainer(modifier = modifier) {
-        Text(
-            text = text,
-            fontSize = fontSizeSp.sp,
-            lineHeight = lineHeightSp.sp,
-            fontWeight = fontWeight,
-            color = color,
-            textAlign = textAlign,
-            onTextLayout = { layoutResult = it },
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(wordRanges) {
-                    // Tap only, and never consume the down: the press also
-                    // belongs to the SelectionContainer's long-press (the
-                    // app's selection menu), so a consuming tap detector
-                    // would starve it. A hold past the long-press timeout
-                    // is a selection, not a tap — never fire onWordTap
-                    // for it (before, a long hold + lift also tapped).
-                    awaitEachGesture {
-                        awaitFirstDown(requireUnconsumed = false)
-                        val up = withTimeoutOrNull(
-                            viewConfiguration.longPressTimeoutMillis,
-                        ) {
-                            waitForUpOrCancellation()
+    Text(
+        text = text,
+        fontSize = fontSizeSp.sp,
+        lineHeight = lineHeightSp.sp,
+        fontWeight = fontWeight,
+        color = color,
+        textAlign = textAlign,
+        onTextLayout = { layoutResult = it },
+        modifier = modifier
+            .fillMaxSize()
+            .drawBehind {
+                // Drag-selection highlight, one translucent rect per
+                // line (the text scrolls, so the rects come from the
+                // current layout, not the annotated string).
+                val range = selection ?: return@drawBehind
+                val layout = layoutResult ?: return@drawBehind
+                val highlight = Color(0xFFF6861F).copy(alpha = 0.5f)
+                val firstLine = layout.getLineForOffset(range.first)
+                val lastLine = layout.getLineForOffset(range.last)
+                for (line in firstLine..lastLine) {
+                    val lineStart = maxOf(range.first, layout.getLineStart(line))
+                    val lineEnd = minOf(range.last + 1, layout.getLineEnd(line))
+                    if (lineStart >= lineEnd) continue
+                    val left = layout.getBoundingBox(lineStart).left
+                    val right = layout.getBoundingBox(lineEnd - 1).right
+                    drawRect(
+                        color = highlight,
+                        topLeft = Offset(left, layout.getLineTop(line)),
+                        size = Size(
+                            right - left,
+                            layout.getLineBottom(line) - layout.getLineTop(line),
+                        ),
+                    )
+                }
+            }
+            .onGloballyPositioned { textCoords = it }
+            .pointerInput(wordRanges) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val up = withTimeoutOrNull(
+                        viewConfiguration.longPressTimeoutMillis,
+                    ) {
+                        waitForUpOrCancellation()
+                    }
+                    if (up != null) {
+                        // Short tap: clear any stale selection highlight,
+                        // then select the word under the finger.
+                        selection = null
+                        val layout = layoutResult ?: return@awaitEachGesture
+                        val charOffset = layout.getOffsetForPosition(up.position)
+                        val wordIndex = wordIndexForOffset(charOffset, wordRanges)
+                        if (wordIndex >= 0) onWordTapNow(wordIndex)
+                    } else {
+                        // Long-press: the finger is still down — select
+                        // the word under it, then extend with the drag
+                        // until the finger lifts. (No tap-selection clear
+                        // here: clearing would recompute the text and
+                        // restart this detector mid-gesture. The toolbar
+                        // prefers the drag text over a stale tapped word.)
+                        val layout = layoutResult ?: return@awaitEachGesture
+                        val anchorWord = wordIndexForOffset(
+                            layout.getOffsetForPosition(down.position), wordRanges,
+                        )
+                        if (anchorWord < 0) return@awaitEachGesture
+                        onSelectionActiveChangeNow(true)
+                        var range = selectionRangeForWords(anchorWord, anchorWord, wordRanges)
+                        selection = range
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull() ?: break
+                            if (!change.pressed) break
+                            val current = layoutResult ?: break
+                            val word = wordIndexForOffset(
+                                current.getOffsetForPosition(change.position), wordRanges,
+                            )
+                            if (word >= 0) {
+                                range = selectionRangeForWords(anchorWord, word, wordRanges)
+                                selection = range
+                            }
                         }
-                        if (up != null) {
-                            val layout = layoutResult ?: return@awaitEachGesture
-                            val charOffset = layout.getOffsetForPosition(up.position)
-                            // Nearest word at or before the tap (a tap on a
-                            // space still picks the word to its left).
-                            val wordIndex = wordRanges.indexOfLast { it.first <= charOffset }
-                            if (wordIndex >= 0) onWordTap(wordIndex)
+                        onSelectionActiveChangeNow(false)
+                        // Finger lifted: capture the text now (the
+                        // selection is alive) and show the menu with it.
+                        // The current layout, not the long-press one: the
+                        // text may have scrolled under the finger.
+                        val finalLayout = layoutResult ?: layout
+                        val coords = textCoords
+                        val selected = selectionTextForRange(text.text, range)
+                        if (selected.isNotBlank() && coords != null) {
+                            toolbar?.showSelectionMenu(
+                                selectionRect(finalLayout, range, coords),
+                                selected,
+                            )
+                        } else {
+                            selection = null
                         }
                     }
-                },
-        )
-    }
+                }
+            },
+    )
+}
+
+// Menu rect for a char range, in root-view coords (the toolbar's space):
+// first/last char boxes, translated by the text's root position.
+private fun selectionRect(
+    layout: TextLayoutResult,
+    range: IntRange,
+    coords: LayoutCoordinates,
+): Rect {
+    val firstBox = layout.getBoundingBox(range.first)
+    val lastBox = layout.getBoundingBox(range.last)
+    val local = Rect(
+        minOf(firstBox.left, lastBox.left),
+        firstBox.top,
+        maxOf(firstBox.right, lastBox.right),
+        maxOf(firstBox.bottom, lastBox.bottom),
+    )
+    return local.translate(coords.localToRoot(Offset.Zero))
 }
 
 // Style 1 (RSVP Focus) playing with "Show surrounding text" on: the words
@@ -733,7 +833,8 @@ private fun OrpChunkText(
 
 // Style 1 paused, "Hiện text xung quanh" on: only the words around the
 // current slide (radius 150 words each side), slide words highlighted.
-// Focus 2 only: tap a word to select it; long-press for the system menu.
+// Focus 2 only: tap a word to select it; long-press + drag selects a
+// passage for the app's own menu.
 @Composable
 private fun ContextTextView(
     context: RsvpEngine.RsvpContext,
@@ -741,6 +842,8 @@ private fun ContextTextView(
     selectedWordIndex: Int?,
     onWordTap: (Int) -> Unit,
     fontSizeSp: Float,
+    // Selection drag running (the gesture loop must not scrub under it).
+    onSelectionActiveChange: (Boolean) -> Unit = {},
 ) {
     val (annotated, ranges) = remember(context, selectedWordIndex) {
         wordsText(context.words) { i ->
@@ -766,6 +869,7 @@ private fun ContextTextView(
         onWordTap = { onWordTap(contextStartWordIndex + it) },
         fontSizeSp = (fontSizeSp - 6f).coerceAtLeast(14f),
         lineHeightSp = fontSizeSp,
+        onSelectionActiveChange = onSelectionActiveChange,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -774,7 +878,8 @@ private fun ContextTextView(
 }
 
 // Style 1 paused: the full text, current word highlighted, scrollable.
-// Focus 2 only: tap a word to select it; long-press for the system menu.
+// Focus 2 only: tap a word to select it; long-press + drag selects a
+// passage for the app's own menu.
 @Composable
 private fun FullTextView(
     words: List<String>,
@@ -782,6 +887,8 @@ private fun FullTextView(
     selectedWordIndex: Int?,
     onWordTap: (Int) -> Unit,
     fontSizeSp: Float,
+    // Selection drag running (the gesture loop must not scrub under it).
+    onSelectionActiveChange: (Boolean) -> Unit = {},
 ) {
     val (annotated, ranges) = remember(words, currentWordIndex, selectedWordIndex) {
         wordsText(words) { i ->
@@ -804,6 +911,7 @@ private fun FullTextView(
         onWordTap = onWordTap,
         fontSizeSp = (fontSizeSp - 6f).coerceAtLeast(14f),
         lineHeightSp = fontSizeSp,
+        onSelectionActiveChange = onSelectionActiveChange,
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
@@ -814,8 +922,9 @@ private fun FullTextView(
 // Style 2 (Basic Reading): full page of lines, current line highlighted.
 // Basic 1: tap a line to select it (play starts from its first word); the
 // selected line gets a stronger highlight + an orange bar at its left start.
-// Basic 2: tap a word to select it (play starts from it); long-press a
-// word for the system selection menu.
+// Basic 2: tap a word to select it (play starts from it); long-press +
+// drag selects words on that line for the app's own menu (a drag cannot
+// cross lines: each line is its own text).
 @Composable
 private fun LinesView(
     uiState: ReaderUiState,
@@ -823,6 +932,8 @@ private fun LinesView(
     selectedWordIndex: Int?,
     onLineClick: (Int) -> Unit,
     onWordTap: (Int) -> Unit,
+    // Selection drag running (the gesture loop must not scrub under it).
+    onSelectionActiveChange: (Boolean) -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     // While playing or scrubbing, keep the current line visible (each step
@@ -895,6 +1006,7 @@ private fun LinesView(
                         fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                         color = if (current) MaterialTheme.colorScheme.onSurface
                         else MaterialTheme.colorScheme.onSurfaceVariant,
+                        onSelectionActiveChange = onSelectionActiveChange,
                         modifier = Modifier.weight(1f),
                     )
                 } else {
