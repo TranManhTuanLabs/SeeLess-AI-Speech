@@ -102,10 +102,12 @@ fun ReadScreen(showTopTitle: Boolean = true) {
 
     // Confetti overlays the whole tab when a read finishes (play once).
     Box(modifier = Modifier.fillMaxSize()) {
+        // Slim top padding so the topbar takes less reading space;
+        // bottom + horizontal padding and the gaps stay as they are.
         Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
             // Topbar: title (when shown) + reload + open Lite + settings gear.
@@ -207,10 +209,10 @@ fun ReadScreen(showTopTitle: Boolean = true) {
                     )
                 }
                 // Bottom bar: the dictionary row lives with the controls,
-                // never up in the reading area.
+                // never up in the reading area — and sits tight above them.
                 Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     // Dictionary links: show for the selected word (hidden
                     // while the celebration shows the social share row, so

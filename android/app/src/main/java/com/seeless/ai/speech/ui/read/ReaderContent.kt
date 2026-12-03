@@ -410,10 +410,12 @@ fun ReaderControls(
     var sliderWpm by remember { mutableStateOf(uiState.wpm.toFloat()) }
     LaunchedEffect(uiState.wpm) { sliderWpm = uiState.wpm.toFloat() }
 
+    // Tight vertical padding: the dictionary row sits close above
+    // the controls (shared by Full + Lite).
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

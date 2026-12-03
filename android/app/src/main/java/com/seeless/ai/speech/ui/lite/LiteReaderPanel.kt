@@ -78,10 +78,11 @@ fun LiteReaderPanel(
     ) {
         Column(Modifier.fillMaxSize()) {
             // Drag handle (the only way to move the panel).
+            // Slim top chrome: the topbar takes less reading space.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
+                    .padding(top = 4.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Box(
@@ -102,7 +103,7 @@ fun LiteReaderPanel(
                             onTopBarDrag(dragAmount)
                         }
                     }
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
+                    .padding(horizontal = 12.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
