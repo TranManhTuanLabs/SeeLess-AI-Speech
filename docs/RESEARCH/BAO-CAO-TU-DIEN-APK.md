@@ -3,6 +3,7 @@
 - File APK phân tích: `dict-app.apk` (6.353.343 byte), tải từ Google Drive ngày 2026-12-03
 - Công cụ: `androguard` 4.1.4 + `unzip` + `strings` + `openssl` (không dùng Java/apktool/jadx — máy phân tích không có Java)
 - Ngày báo cáo: 2026-12-03
+- Bổ sung 2026-12-08: 2 file Manh gửi qua Drive ("Cambridge Dictionary Lookup", "All-in-One Cambridge Dictionary") — kiểm chứng là **Chrome extension (.crx v3), không phải APK**. Phân tích 2 extension + kế hoạch nhúng từ điển trong panel TransPeek đã dời sang doc riêng ở repo mac: `TranManhTuanLabs/TransPeek`, `docs/RESEARCH/dictionary-in-panel/report.md` (xem §D). §A–§C giữ nguyên.
 - Kết luận gói gọn: **app này chỉ là một cái WebView bọc trang web Cambridge + vài trò học từ, KHÔNG có dữ liệu từ điển offline, KHÔNG có API, và chỉ nhận text từ app khác qua nút Share (ACTION_SEND) — không hiện được trong menu chọn text của Android.** Muốn menu SeeLess có từ điển thì đừng bắt chước nó; mở tab trình duyệt là rẻ và bền nhất.
 
 ---
@@ -122,6 +123,16 @@ Lưu ý: các mẫu trên là URL của **trang web** từng hãng — dùng cho
 
 ---
 
+## D. Phân tích 2 extension + kế hoạch nhúng từ điển trong panel TransPeek — xem doc repo mac
+
+2 file Manh gửi 08/12/2026 ("Cambridge Dictionary Lookup", "All-in-One Cambridge Dictionary") kiểm chứng là **Chrome extension (.crx v3), không phải APK** — không file nào là APK `com.deneme.myswipe` v10.0 ở §A. Phân tích chi tiết 2 extension (cách mở popup, chiều cao popup, những gì TransPeek học được) + kế hoạch nhúng từ điển trong panel TransPeek (WebView làm mặc định; mở tạm ở vị trí right panel, nút Back góc trên trái về center; nút chọn cách mở link ở tab Dictionary trong Settings) đã dời sang doc riêng ở repo mac:
+
+- **Repo:** `TranManhTuanLabs/TransPeek` — `docs/RESEARCH/dictionary-in-panel/report.md` (tiếng Anh)
+
+Doc này (repo SeeLess) chỉ giữ lại phần phân tích APK (§A–§C) và bằng chứng của nó ở Phụ lục.
+
+---
+
 ## Phụ lục: bằng chứng đã trích (để đối chiếu lại)
 
 | Khẳng định | Nguồn trong APK |
@@ -139,7 +150,6 @@ Lưu ý: các mẫu trên là URL của **trang web** từng hãng — dùng cho
 | Nhắc từ mỗi ngày, game treo cổ/tìm từ, tab BBC → newsinlevels.com | `AlarmReciever`, `BootReciever`, `NotificationHelper`, `HangmanActivity`, `FindWordActivity`, `BBCActivity` + URL `http://www.newsinlevels.com` |
 | AdMob 1 mã; Firebase App Measurement; Google Analytics | `classes.dex`: `ca-app-pub-8547835304582038/4624816705`; `AppMeasurementService/Receiver/Provider`; `google-analytics.com` |
 | Không có Oxford/Collins/Longman/Macmillan/Merriam | `strings classes.dex` grep = 0 lần cho tất cả các tên đó |
-
 ### Chưa xác minh (ghi rõ để khỏi nhầm là kết luận)
 
 - APK có chạy được và tra từ được trên Android 17 không (chỉ phân tích tĩnh, không cài/chạy thử).
