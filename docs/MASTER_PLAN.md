@@ -1,13 +1,14 @@
 # 🚀 SeeLess AI Speech — Master Plan
 
-Version: v0.6 (roadmap note for 0.9.12 baseline)
-Status: Active — Free Plan source stable; release preparation next
-Based on: v0.5 / product 0.9.12-FreePlan-Stable-Release-OK (versionCode 40)
+Version: v0.7 (adds Fast Read merged to main + status by feature)
+Status: Active — 0.9.12 baseline + Fast Read merged to main 2026-12-01; Lite improvements in progress on branch `feature/lite-overlay-improvements`; release preparation next
+Based on: v0.6 / product 0.9.12-FreePlan-Stable-Release-OK (versionCode 40)
 Project: SeeLess AI Speech
-Last Updated: 2026-09-17
+Last Updated: 2026-12-09
 
 **Current product baseline:** `0.9.12-FreePlan-Stable-Release-OK` — stable **source** for release prep.  
-**Next phase:** Play Store / release preparation (not feature redesign).  
+**Fast Read (RSVP) merged to main** 2026-12-01 (PR #1, `7b3c9dd`; Tests #41 + Build #42 green; pre-release `v0.9.12-preview-1`; live-tested by Manh 2026-12-01).  
+**Next phase:** Lite improvements (branch) + Play Store / release preparation (not feature redesign).  
 See `docs/PROJECT_STATE.md` for gates (SOURCE / PREBUILD / APK_BUILD / DEVICE_TEST).
 
 ⸻
@@ -140,6 +141,22 @@ Do **not** big-bang rewrite between M1 and M2.
 
 See: docs/ARCHITECTURE.md · AI_CONTEXT.md Canonical Architecture Summary
 
+⸻
+
+## Status by feature — what is done (updated 2026-12-09)
+
+Branch note: statuses marked "main" refer to `main` (0.9.12 baseline + Fast Read PR #1). Statuses marked "branch" refer to `feature/dictionary-custom-tab` (dictionary work) and `feature/lite-overlay-improvements` (Lite / RSVP improvements) — not yet merged. The working queue is `docs/TASK_QUEUE.md`; this section is the summary, not the queue.
+
+| Feature | Status | Evidence |
+|---|---|---|
+| Highlight | **Shipped on main (core); in progress on branch** | Word highlight driven by the voice via `TextToSpeech.onRangeStart` → `RangeStart` → `currentWordIndex` (`:reader` module, `WordPlayer` with one shared word pointer; PR #1, merged 2026-12-01, `7b3c9dd`). Tap-to-select word/line (highlight + orange bar) on branch `feature/lite-overlay-improvements`. Engine-dependent: Google TTS reports word positions well; Samsung/Xiaomi engines may report nothing or only sentence positions, so word sync can degrade to "advance on utterance end" on some engines (`docs/RESEARCH/AUTO_SWITCH_VOICE_ANDROID.md`, verdict). Per-word highlight inside other apps is not possible (Android exposes only whole-block frames there). |
+| Word-sync | **Shipped on main** | Same mechanism as Highlight (PR #1, 2026-12-01; live-tested by Manh 2026-12-01). WPM timer driver as the fallback when the speaker is OFF (silent pacing). Architecture in `docs/ARCHITECTURE.md` §15.1 (2026-12-04). |
+| OCR | **Not started (planned, spec only)** | No OCR engine in the app. OCR Screen Translate is a deferred spec in `docs/TASK_QUEUE.md` (`FEAT-OCR-SCREEN`, Manh 2026-12-04) + `docs/ARCHITECTURE.md` §19 + §33: capture the screen (MediaProjection or Accessibility `takeScreenshot()` API 30+), OCR, translate, overlay in place like Google Lens. Research 2026-12-01 proved no official Intent opens Lens in Translate mode. |
+| TTS | **Shipped on main (core); in progress on branch** | System Android TTS behind a `SpeechProvider` abstraction (system Android TTS, Google engine, local, cloud — `docs/ARCHITECTURE.md` §15.1). One voice works both ways (Speak starting pauses Read and vice versa); the Reader speaker is one shared value across Lite + Full; tap in Fast Read mode auto-plays (PR #1, 2026-12-01). Lite speaker fixes + shared settings store in progress on branch `feature/lite-overlay-improvements` (rounds #2–#6; see `docs/PROJECT_STATE.md` for the latest round / CI state). |
+| Auto-switch voice | **Research done; not started** | Research report `docs/RESEARCH/AUTO_SWITCH_VOICE_ANDROID.md` (2026-12-07): the mac design ports 1:1 (per-word language segmenter, one utterance + one voice per segment, queue upfront, one shared word cursor); SeeLess already has the seams (`SpeakListener.onRangeStart`, per-utterance `SpeakOptions.languageTag` / `voiceId`). Blocker: no Android TTS engine is guaranteed to report word timings. No implementation yet. |
+| RSVP / Fast Read | **Shipped on main (core); in progress on branch** | Core merged to main 2026-12-01 (PR #1, `7b3c9dd`; Tests #41 + Build #42 green; pre-release `v0.9.12-preview-1`). `:reader` module (`RsvpEngine`, `TokenIndexMap`, `WordPlayer`); Lite overlay (floating mid-screen panel, topbar drag handle) + Smart Bubble (tap in Fast Read mode auto-plays). Four styles (Focus 1/2, Basic 1/2), horizontal-drag scrub, tap-to-select, and Lite improvements in progress on branch `feature/lite-overlay-improvements` (rounds #2–#6, round C). |
+
+Mac status for the same features lives in the TransPeek repo, `docs/MASTER_PLAN.md` (§3 "Status by feature").
 
 ⸻
 
