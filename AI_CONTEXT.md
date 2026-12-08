@@ -5,7 +5,7 @@ Status: DOCUMENTATION BASELINE aligned to source 0.9.12
 Product versionName: 0.9.12-FreePlan-Stable-Release-OK
 versionCode: 40
 Source checkpoint: 0.9.12-FreePlan-Stable-Release-OK-Icon2-v1
-Last Updated: 2026-11-29
+Last Updated: 2026-12-09
 Document Role: Current product context — authoritative agent contract  
 **New agent start:** `docs/AGENT_HANDOFF.md` → then this file → `docs/PROJECT_STATE.md`.  
 **If source and docs conflict → source is truth; update docs after verification.**
@@ -33,6 +33,19 @@ AI Text to Speech layer for Android. Clipboard-first / focused capture, Smart Bu
 | Play published | NO |
 
 Stable **source** baseline ≠ APK verified ≠ device-tested ≠ Play live.
+
+-----
+
+## December 2026 catch-up (added 2026-12-09 — this file was stale at 2026-11-29)
+
+- **Fast Read merged to main 2026-12-01** (PR #1, `7b3c9dd`; Tests #41 + Build #42 green on main; pre-release `v0.9.12-preview-1`). Main now includes Fast Read (Focus 1/2 + Basic 1/2 styles, Lite overlay, Smart Bubble tap-to-read). Lite improvements continue on branch `feature/lite-overlay-improvements` (rounds #2–#6, round C, dictionary Custom Tab commit 1); round #6 CI was red at last check (Tests #83 + Build #84) — not re-verified since, do not claim green.
+- **Baseline Build #131 (2026-12-03):** branch `feature/lite-overlay-improvements` at `a6303537` — all round #6 + follow-up work, both 5 s timers at 6 s, panel UI frozen. Baseline confirmation (Build #131 green + Manh live test) is **not verified** — do not claim it confirmed.
+- **Branch pre-release rule (2026-12-04):** a green `feature/**` build publishes its own pre-release (`v<version>-<run>-branch`); workflow-only changes no longer trigger CI (`.github/workflows/**` in `paths-ignore`).
+- **Dictionary:** links row (Oxford / Cambridge / Google / YouGlish / Cambridge Vi) opens in a Chrome Custom Tab (commit 1); direction decided 2026-12-07 — embedded WebView is main/default, Custom Tab stays a choice in Full, Lite is WebView only. The real embedded WebView is **not implemented yet** (choosing WebView currently opens the external browser).
+- **Research 2026-12-07** (commit `71bcafd0`, branch `feature/dictionary-custom-tab`): dictionary APK report (`docs/RESEARCH/BAO-CAO-TU-DIEN-APK.md`), T2S 75-feature inventory (`docs/RESEARCH/T2S_FEATURE_INVENTORY.md`), autoswitch research (`docs/RESEARCH/AUTO_SWITCH_VOICE_ANDROID.md` — word highlight via `onRangeStart` is engine-dependent).
+- **T2S plan items 2026-12-09** (commit `36b507eb`): `FEAT-T2S-READ-FROM-WORD` + `PLAN-T2S-PORT-LIST` in `docs/TASK_QUEUE.md` — awaiting Manh's re-test of the T2S app to specify which features to port.
+- **OCR screen translate + Circle to Search (deferred specs, 2026-12-09):** `FEAT-OCR-SCREEN` — Lens-style in-place overlay, self-captured (no Intent opens Lens Translate mode); Xiaomi HyperOS 3 changelog says its Translate app does "continuous translation as you scroll" (second-hand — the Xiaomi APK could not be downloaded). The live scroll & re-translate model is a Pro feature on TransPeek (flag-gated, one-time purchase). `FEAT-CIRCLE-SEARCH` — same overlay screen as `FEAT-OCR-SCREEN`: circle a region → image search via Lens `ACTION_SEND`; PC deferred. Shared design home: TransPeek mac repo `docs/RESEARCH/screenshot-capture/report.md` §7.
+- **`docs/MASTER_PLAN.md` updated to v0.7 (2026-12-09)** with a "Status by feature" section (highlight, word-sync, OCR, TTS, auto-switch, RSVP — mac vs Android).
 
 -----
 

@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-**Last Updated:** 2026-12-02
+**Last Updated:** 2026-12-09
 **Documentation checkpoint:** `0.9.12-FreePlan-Stable-Release-OK-Icon2-v1`
 **Agent entry:** `docs/AGENT_HANDOFF.md`
 **Architecture SOT:** `docs/ARCHITECTURE.md` (detailed, source-aligned; long-form narrative kept as ARCHITECTURE-old-chatGPT-initial.md (source-aligned))
@@ -75,6 +75,8 @@ spec + step progress →
 `docs/FEATURES/FAST_READ.md`; queue → `docs/TASK_QUEUE.md` (Fast Read
 section). CI runs on the branch; nothing in this section is merged or
 device-tested yet.
+
+**Docs work on branch `feature/dictionary-custom-tab` (2026-12-07 – 2026-12-09, docs-only, no code):** three research reports pushed 2026-12-07 (`71bcafd0` — dictionary APK report, T2S 75-feature inventory, autoswitch research; `1018d000` trims the dictionary report to the APK + SeeLess menu and points to the Mac doc for the TransPeek in-panel plan); T2S plan items added 2026-12-09 (`36b507eb` — `FEAT-T2S-READ-FROM-WORD` + `PLAN-T2S-PORT-LIST`, awaiting Manh's T2S re-test); OCR screen translate row extended with Xiaomi scroll findings + Pro note (`38323c7c`); Circle to Search added as a new row (`b190f6e7`, `283b5ef7` — same overlay screen as `FEAT-OCR-SCREEN`); `MASTER_PLAN.md` updated to v0.7 with a "Status by feature" section (`241ec18b`). Branch pre-release rule (2026-12-04): green `feature/**` builds publish their own pre-release. Baseline Build #131 confirmation (green + Manh live test) is still **unverified** — do not claim it confirmed. Round #6 CI (Tests #83 + Build #84 red at last check) is also unverified since.
 
 ---
 

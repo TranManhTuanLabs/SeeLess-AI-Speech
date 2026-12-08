@@ -3,7 +3,7 @@
 **Version:** 1.1
 **Status:** LOCKED (ops) · product baseline 0.9.12
 **Project:** SeeLess AI Speech
-**Last Updated:** 2026-11-29
+**Last Updated:** 2026-12-09
 ---
 # 0. Read order
 1. AGENTS.md → 2. **docs/AGENT_HANDOFF.md** → 3. AI_CONTEXT.md → 4. docs/PROJECT_STATE.md → 5. docs/TASK_QUEUE.md → 6. MASTER_PLAN / ARCHITECTURE → 7. STRUCTURE_MAP → 8. feature/state docs → 9. **inspect source** before architecture claims.
@@ -364,6 +364,29 @@ ADR/
 Create/update an ADR for significant architectural decisions.
 
 Do not update documentation mechanically with meaningless changes.
+
+**Status docs stay current — same round as the work (Manh 2026-12-09):** the
+per-file triggers above say "when it changes", but in practice only feature /
+workflow docs got updated — the status docs (`PROJECT_STATE.md`,
+`MASTER_PLAN.md`, `TASK_QUEUE.md`, `AI_CONTEXT.md`, `CHANGELOG.md`) went stale
+silently (e.g. `AI_CONTEXT.md` still said 2026-11-29 while Fast Read had merged
+to main 2026-12-01 and three research reports had landed 2026-12-07). No CI
+checks docs, so staleness is silent. Rule: after every release (version
+change), milestone, or PR merge to main, update the status docs **in the same
+round** — `TASK_QUEUE.md` (done items closed), `MASTER_PLAN.md` (version +
+roadmap), `PROJECT_STATE.md` (snapshot), `AI_CONTEXT.md` (version line +
+decided facts), `CHANGELOG.md`. "Done" = code + status docs both done.
+**When Manh asks a status question, read the repo's status docs FIRST**
+(`TASK_QUEUE` / `MASTER_PLAN` / `PROJECT_STATE` / `CHANGELOG`) and answer from
+what they say; if docs and memory disagree, say so and fix the docs — do not
+answer from memory alone.
+
+**Architecture / spec / UI-UX changes update their related docs in the same
+round (Manh 2026-12-09):** architecture change → `ARCHITECTURE.md` (+ the
+old-file mirror, two-file rule above); spec / decision change → the feature
+doc + `MASTER_PLAN.md`; UI/UX change → the UX doc (`UI_DESIGN.md`, the
+feature's UX doc) + `STRUCTURE_MAP.md` if a doc is added. Purpose: no missed
+updates, no fragmented code with docs drifting apart.
 
 ⸻
 

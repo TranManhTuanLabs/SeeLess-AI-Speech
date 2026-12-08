@@ -1,5 +1,17 @@
 ## Unreleased — branch `feature/dictionary-custom-tab`
 
+### Master plan v0.7 + T2S plan + OCR / Circle to Search rows (2026-12-09)
+
+- **Docs (`241ec18b`):** `docs/MASTER_PLAN.md` updated to v0.7 with a "Status by feature" section — highlight, word-sync, OCR, TTS, auto-switch voice, RSVP, each with mac vs Android status.
+- **Plan (`36b507eb`):** two T2S items added to `docs/TASK_QUEUE.md` — `FEAT-T2S-READ-FROM-WORD` (read from the selected word to the end of the page, in-app Full/Lite only) and `PLAN-T2S-PORT-LIST` (Manh re-tests the T2S app, then specifies which features to port from the 75-feature inventory).
+- **Plan (`38323c7c`):** `FEAT-OCR-SCREEN` row extended — Xiaomi HyperOS 3 changelog says its Translate app does "continuous translation as you scroll" (second-hand; the Xiaomi APK could not be downloaded from any mirror). The live scroll & re-translate model is a Pro feature on TransPeek (flag-gated, one-time purchase); the frozen one-shot stays free. Shared design home: Mac repo `docs/RESEARCH/screenshot-capture/report.md` §7.
+- **Plan (`b190f6e7`, `283b5ef7`):** `FEAT-CIRCLE-SEARCH` added — select a region → image search, on the SAME overlay screen as `FEAT-OCR-SCREEN` (not a separate feature). Android self-build: capture the region, send the image to Lens via `ACTION_SEND` (Lens accepts shared images); PC deferred (drag a square like OCR capture → new tab in the default browser). Open question (Manh to check live on the Xiaomi app): when the circled region contains text, does it capture the translated text or revert to the original?
+
+### Three research reports (2026-12-07)
+
+- **Research (`71bcafd0`):** three reports pushed to `docs/RESEARCH/` — dictionary APK report (Connect Cambridge Dictionaries v10.0: a WebView wrapper around Cambridge + JS scraping, no offline data, no API), T2S 75-feature inventory (conclusion: embedded WebView + JS bridge, not a TTS engine), autoswitch research (`onRangeStart` is engine-dependent; word highlight may be lost on some engines).
+- **Docs (`1018d000`):** the dictionary APK report is trimmed to the APK + SeeLess menu material, with a pointer to the Mac repo doc for the TransPeek in-panel dictionary plan.
+
 ### Branch builds publish their own pre-release (2026-12-04)
 
 - **Feature (Manh 2026-12-04):** a green `feature/**` build now publishes its own pre-release on the Releases page — tag `v<version>-<Build run>-branch` (e.g. `v0.9.12-151-branch`), asset `SeeLess-AI-Speech-<run>-branch.apk` — so a branch build is a direct download, no more digging into the Actions run page. The tag carries no branch name (Manh: "-branch is enough, looking at CI tells you which branch"). A later build deletes only older previews of THAT branch (filtered by the branch each release targets — `target_commitish`), never main's, never another branch's, never `-saved`. Same pattern as the Mac and Windows repos. First live proof: Build #151 attempt 2 GREEN published `v0.9.12-151-branch` (attempt 1 failed on a Maven Central 429 at "Build debug APK" — infra, not code; re-ran the failed jobs).
