@@ -91,7 +91,8 @@ Document responsibilities (summary):
 | MASTER_PLAN.md | Product roadmap (M1 / M2) |
 | ARCHITECTURE.md | Technical architecture |
 | CONTRACTS/ | Technical contracts (playback states owned by PLAYBACK_CONTROLLER) |
-| ADR/ | Architectural decisions only when required |
+| DECISIONS.md | Locked decisions + reasons (one log; ADR/ is a signpost only) |
+| TROUBLESHOOTING.md | Hard-bug lessons only (symptom, root cause, fix, ruled out) |
 | CHANGELOG.md | Meaningful history |
 | BUILD.md / BUILD_FROM_ZERO.md | Build setup |
 
@@ -120,7 +121,7 @@ TASK_QUEUE
   ↓
 MASTER_PLAN / ARCHITECTURE
   ↓
-contracts / ADR
+contracts / DECISIONS
 
 When creating or significantly changing a document:
 
@@ -149,7 +150,7 @@ Read:
 
 * docs/ARCHITECTURE.md
 * Relevant contracts
-* Relevant ADRs
+* docs/DECISIONS.md
 * Relevant section of MASTER_PLAN.md
 
 Architecture work
@@ -157,7 +158,7 @@ Architecture work
 Read:
 
 * docs/ARCHITECTURE.md
-* docs/ADR/
+* docs/DECISIONS.md
 * docs/MASTER_PLAN.md
 * Relevant contracts
 
@@ -187,7 +188,7 @@ When information conflicts, prefer:
 
 1. Git history / committed repository state
 2. Current source code / working tree
-3. Locked architecture / ADR
+3. Locked architecture / DECISIONS.md
 4. PROJECT_STATE.md
 5. TASK_QUEUE.md
 6. MASTER_PLAN.md
@@ -359,9 +360,22 @@ maintained — every architecture change goes in both files with the same
 content. Full sync of the old file to the source was done 2026-12-02 (audit
 round); from now on, mirror new changes in both files.
 
-ADR/
+DECISIONS.md / TROUBLESHOOTING.md — doc roles (Manh 2026-12-12)
 
-Create/update an ADR for significant architectural decisions.
+* New locked decision → record it in `docs/DECISIONS.md` in the same
+  round, with the reason. `docs/ADR/` is a signpost only, not a
+  parallel record (see `docs/ADR/README.md` for the triggers that
+  would justify per-file ADR later).
+* Hard-bug lesson (resisted 2–3 fix attempts, or non-obvious platform
+  behaviour) → `docs/TROUBLESHOOTING.md`: symptom, root cause, fix,
+  ruled out. Routine bugs get a commit message + one CHANGELOG line.
+* Feature doc changes only when behaviour/spec actually changes.
+* `TASK_QUEUE.md` holds open / waiting / deferred work only; closed
+  items are removed, not archived there.
+* `CHANGELOG.md` records what changed, 1–2 lines per entry — not the
+  investigation diary.
+* Raw test feedback and crash logs are not recorded in docs; only the
+  lesson from a hard bug is.
 
 Do not update documentation mechanically with meaningless changes.
 
@@ -432,7 +446,7 @@ A task is complete when applicable:
 * Project state updated
 * Task queue updated
 * Changelog updated when appropriate
-* Relevant architecture/contracts/ADR updated
+* Relevant architecture/contracts/DECISIONS updated
 * Git checkpoint created
 * Next task documented when work continues
 
@@ -473,7 +487,7 @@ Agents must follow:
 * docs/MASTER_PLAN.md
 * docs/ARCHITECTURE.md
 * Relevant contracts
-* Locked ADRs
+* Locked decisions (`docs/DECISIONS.md`)
 
 Do not silently:
 
@@ -485,7 +499,7 @@ Do not silently:
 
 For architecture changes:
 
-Inspect → document → request approval when required → implement → update ADR/docs
+Inspect → document → request approval when required → implement → update DECISIONS/docs
 
 ⸻
 
@@ -508,7 +522,7 @@ Detailed implementation belongs in:
 
 * ARCHITECTURE.md
 * Contracts
-* ADRs
+* DECISIONS.md
 * MASTER_PLAN.md
 
 not in this file.

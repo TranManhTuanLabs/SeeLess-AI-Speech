@@ -1,28 +1,44 @@
-# ADR Directory
+# ADR Directory — signpost only
 
-**Project:** SeeLess AI Speech  
-**Last Updated:** 2026-09-07
+**Project:** SeeLess AI Speech
+**Last Updated:** 2026-12-12
 
-## ADR Policy
+> **Decisions are recorded in [`../DECISIONS.md`](../DECISIONS.md), not
+> here.** This folder is kept as a reference for big-project ADR
+> (Architecture Decision Record) practice and as a signpost, so a new
+> agent does not start a parallel decision record. Do not add ADR
+> files while this policy stands.
 
-Create an Architecture Decision Record only when:
+## Current policy (Manh, 2026-12-12)
 
-1. A significant architectural or product decision needs historical recording, and
-2. The decision is not already sufficiently captured in locked architecture/docs, and
-3. Future agents would genuinely benefit from knowing *why* the decision was made.
+All three TransPeek-family repos record locked decisions in one
+`docs/DECISIONS.md`. The project is still small (one human + AI), and
+its decisions cover product and UX as well as architecture, so a
+single searchable log beats one file per decision.
 
-Do **not** create ADRs merely to fill this directory.
+Switch to per-file ADR only when a real trigger appears:
 
-## DOC-023 Conclusion (Documentation Foundation)
+1. Many people review decisions together, or
+2. `DECISIONS.md` grows too long to search comfortably, or
+3. An architecture decision is disputed and needs its own record.
 
-After reviewing the locked foundation and the drafted Documentation Foundation set:
+Then split the large entries into numbered ADR files here and turn
+`DECISIONS.md` into the index. Nothing is lost by waiting: entries
+already record context, rejected options, and revisit conditions.
 
-**No ADR files are required at this time.**
+## History — DOC-023 conclusion (2026-09-07, summarised)
 
-Rationale:
+The original ADR policy (2026-09-07) concluded **no ADR files were
+required at that time**: provider-first speech, AI/Speech separation,
+ActiveText (no History), Smart Bubble contextual lifecycle,
+PlaybackController boundary, and clipboard-first capture were already
+recorded in `ARCHITECTURE.md`, `AI_CONTEXT.md`, and `MASTER_PLAN.md`,
+and parallel ADRs would only duplicate locked content. That
+conclusion held — this folder stayed empty — and the 2026-12-12
+policy above now gives those decisions one home in `DECISIONS.md`.
 
-- Provider-first speech, AI/Speech separation, ActiveText (no History), Smart Bubble contextual lifecycle, PlaybackController boundary, and clipboard-first capture are already recorded in ARCHITECTURE.md, AI_CONTEXT.md, and MASTER_PLAN.md with clear intent.
-- Creating parallel ADRs now would duplicate locked content without adding decision history value.
-- When implementation surfaces a real trade-off (e.g. specific clipboard strategy under Android restrictions, OEM foreground rules, provider resolver policy), an ADR should be written *then*.
+## Links
 
-If a future change conflicts with locked architecture, write an ADR **before** changing the locked docs.
+- [Decisions](../DECISIONS.md)
+- [Troubleshooting](../TROUBLESHOOTING.md)
+- [Architecture](../ARCHITECTURE.md)

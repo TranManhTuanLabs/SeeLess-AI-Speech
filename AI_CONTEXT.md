@@ -8,6 +8,7 @@ Source checkpoint: 0.9.12-FreePlan-Stable-Release-OK-Icon2-v1
 Last Updated: 2026-11-29
 Document Role: Current product context — authoritative agent contract  
 **New agent start:** `docs/AGENT_HANDOFF.md` → then this file → `docs/PROJECT_STATE.md`.  
+**Locked decisions + reasons:** `docs/DECISIONS.md`. **Hard-bug lessons:** `docs/TROUBLESHOOTING.md`. (`docs/ADR/` is a signpost only.)  
 **If source and docs conflict → source is truth; update docs after verification.**
 
 ⸻
@@ -91,6 +92,8 @@ Canonical tree (must match the repository; update this map in the same change wh
     ├── PLAY_STORE_READINESS.md
     ├── UI_DESIGN.md
     ├── CLOUD_TTS_ARCHITECTURE.md
+    ├── DECISIONS.md              # locked decisions + reasons
+    ├── TROUBLESHOOTING.md        # hard-bug lessons only
     ├── SMART_BUBBLE_EVOLUTION.md
     │
     ├── DESIGN_SYSTEM/
@@ -151,7 +154,9 @@ Documentation ownership:
 * STATE_MACHINE/ → formal presentation/session state machines (Bubble, speech session)
 * CONTRACTS/ → technical interfaces; **PLAYBACK_CONTROLLER owns playback states**
 * RESEARCH/ → research notes (not product contracts)
-* ADR/ → architectural decision records only when required
+* DECISIONS.md → locked decisions + reasons (one log, Manh 2026-12-12)
+* TROUBLESHOOTING.md → hard-bug lessons only
+* ADR/ → signpost only, not a parallel decision record
 * Changelog SOT: `docs/CHANGELOG.md` (includes historical WEB_REPORT migration)
 
 Do **not** maintain a second full-tree index (e.g. STRUCTURE_MAP). Do **not** create isolated docs outside this map.

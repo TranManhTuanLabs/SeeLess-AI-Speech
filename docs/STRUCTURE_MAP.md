@@ -78,6 +78,8 @@ docs/
 ├── TASK_QUEUE.md
 ├── CHANGELOG.md
 ├── ARCHITECTURE.md           # Canonical architecture SOT (source-aligned)
+├── DECISIONS.md              # Locked decisions + reasons
+├── TROUBLESHOOTING.md        # Hard-bug lessons only
 ├── ARCHITECTURE-old-chatGPT-initial.md  # Long-form narrative (same 0.9.12 truth)
 ├── STRUCTURE_MAP.md          # This file
 ├── UI_DESIGN.md
@@ -102,7 +104,7 @@ docs/
 │   ├── SMART_BUBBLE_STATE.md
 │   └── SPEECH_SESSION_STATE.md
 ├── RESEARCH/
-└── ADR/
+└── ADR/                      # Signpost only — decisions live in DECISIONS.md
 ```
 
 Root agent entry: `AGENTS.md` → `AI_CONTEXT.md` → `docs/PROJECT_STATE.md` → `docs/ARCHITECTURE.md` → this map → feature docs.
